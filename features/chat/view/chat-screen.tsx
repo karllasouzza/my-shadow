@@ -10,6 +10,7 @@ import React, { memo, useCallback, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { MessagesList } from "../components/messages-list";
+import { WebSearchConsent } from "../components/web-search-consent";
 
 const ChatScreenInner = observer(function ChatScreenInner() {
   const ScreenContainer = KeyboardAvoidingView;
@@ -138,6 +139,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
           toggleReasoning={chat.toggleReasoning}
         />
       </ScreenContainer>
+      <WebSearchConsent />
     </View>
   );
 });

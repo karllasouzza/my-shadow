@@ -30,6 +30,7 @@ export const webSearchDefinition: ToolRegistration = {
   },
   handler: webSearchHandler,
   enabled: true,
+  requiresConsent: true,
 };
 
 export async function webSearchHandler(
