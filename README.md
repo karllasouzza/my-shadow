@@ -83,6 +83,12 @@ Models are selected based on available device RAM (60% budget).
 
 The app uses `llama.rn` for both LLM inference and vector embeddings (unified architecture). Embedding generation via GGUF model (multi-qa-MiniLM-L6-cos-v1).
 
+## Chat Storage
+
+Conversations are stored in an MMKV file encrypted with AES-256 (`database/chat`). The key is generated on the device and kept in the Android Keystore / iOS Keychain through `expo-secure-store`; it is never backed up or moved to another device. Conversations saved in plain text by earlier versions are migrated on first launch and then erased from the old file.
+
+If the key cannot be read, the app shows a warning and keeps new conversations in memory only. It never falls back to unencrypted storage. The web build has no secure storage, so conversations are not saved there.
+
 ## Runtime Optimization
 
 My Shadow automatically adapts to your device's hardware. No configuration needed — the app detects available RAM, CPU cores, and GPU capabilities at model load time.
