@@ -23,8 +23,8 @@
 **Solução:** Aguardar carregamento atual terminar
 
 ### Contexto permanentemente reduzido
-**Causa:** OOM recovery sem recuperação
-**Solução:** O sistema agora recupera automaticamente via `recoverFromOOMDegradation()`
+**Causa:** Depois de uma falta de memória na geração, o modelo é recarregado com metade do contexto e continua assim
+**Solução:** Descarregar e carregar o modelo de novo. No código, `recoverFromOOMDegradation()` recarrega com o contexto original, mas o app ainda não chama essa função
 
 ## Debug
 

@@ -15,6 +15,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   MODEL_NOT_LOADED: "Nenhum modelo carregado.",
   CONVERSATION_LOAD_FAILED: "Falha ao carregar conversa.",
   GENERATION_FAILED: "Falha ao gerar resposta.",
+  INSUFFICIENT_MEMORY:
+    "Memória insuficiente. Use um modelo menor ou feche outros apps.",
+  NOT_READY: "Nenhum modelo carregado.",
 };
 
 export function UserBubble({ message, onRetry }: UserBubbleProps) {

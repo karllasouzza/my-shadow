@@ -1,3 +1,5 @@
+import type { RuntimeConfig } from "./types";
+
 export function isLikelyOOMError(error: unknown): boolean {
   if (!error) return false;
   try {
@@ -33,4 +35,18 @@ export function isLikelyOOMError(error: unknown): boolean {
     // ignore parsing failures
   }
   return false;
+}
+
+/** Abaixo disso, reduzir o contexto deixa o modelo inutilizável. */
+export const MIN_N_CTX = 512;
+
+/**
+ * Configuração para recarregar o modelo depois de uma falta de memória, com
+ * metade do contexto. Retorna null quando o contexto já está no mínimo.
+ */
+export function degradeConfigForOOM(
+  config: RuntimeConfig,
+): RuntimeConfig | null {
+  const n_ctx = Math.max(MIN_N_CTX, Math.floor(config.n_ctx / 2));
+  return n_ctx < config.n_ctx ? { ...config, n_ctx } : null;
 }
