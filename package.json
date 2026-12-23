@@ -9,11 +9,10 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
     "ci": "bun install --frozen-lockfile",
     "test": "bun test",
     "test:unit": "bun test tests/unit",
-    "test:integration": "bun test tests/integration",
-    "test:e2e": "bun test tests/e2e",
     "test:watch": "bun test --watch"
   },
   "dependencies": {
@@ -102,16 +101,17 @@
   },
   "devDependencies": {
     "@testing-library/react-native": "^13.3.3",
+    "@types/bun": "latest",
     "@types/react": "~19.2.14",
     "eslint": "^9.39.4",
     "eslint-config-expo": "~55.0.0",
+    "fast-check": "^4.7.0",
     "react-native-builder-bob": "^0.41.0",
     "react-native-monorepo-config": "^0.3.3",
     "react-native-svg-transformer": "^1.5.3",
     "tailwindcss": "^3.4.19",
     "ts-node": "^10.9.2",
-    "typescript": "~5.9.3",
-    "@types/bun": "latest"
+    "typescript": "~5.9.3"
   },
   "trustedDependencies": [
     "llama.rn"

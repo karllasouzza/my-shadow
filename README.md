@@ -193,10 +193,10 @@ This command will move the starter code to the **app-example** directory and cre
 
 | Dependency                    | Version | Purpose           |
 | ----------------------------- | ------- | ----------------- |
-| jest                          | ^30.3.0 | Test runner       |
-| @testing-library/react-native | ^13.3.3 | Component testing |
+| Bun                           | 1.4.5   | Test runner       |
+| fast-check                    | ^4.7.0  | Property testing  |
 
-> Note: Test suite also supports Bun (`bun test`) for faster execution.
+See [docs/TESTING.md](docs/TESTING.md).
 
 ## Join the community
 
