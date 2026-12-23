@@ -21,41 +21,55 @@ import { Keyboard, Pressable, ScrollView, View } from "react-native";
 interface ModelSelectorProps {
   models: AvailableModel[];
   selectedModelId: string | null;
+  selectedWhisperModelId: string | null;
   isLoading: boolean;
   error: string | null;
-  onSelect: (modelId: string) => void;
+  onSelectLlm: (modelId: string) => void;
+  onSelectWhisper: (modelId: string) => void;
 }
 
 export function ModelSelector({
   models,
   selectedModelId,
+  selectedWhisperModelId,
   isLoading,
   error,
-  onSelect,
+  onSelectLlm,
+  onSelectWhisper,
 }: ModelSelectorProps) {
   const [open, setOpen] = useState(false);
   const isKeyboardVisibleRef = useRef(false);
   const pendingOpenRef = useRef(false);
 
-  const selectedModel = useMemo(
-    () => models.find((model) => model.id === selectedModelId),
-    [models, selectedModelId],
+  const llmModels = useMemo(
+    () => models.filter((m) => m.modelType === "gguf"),
+    [models],
+  );
+  const whisperModels = useMemo(
+    () => models.filter((m) => m.modelType === "bin"),
+    [models],
+  );
+
+  const selectedLlm = useMemo(
+    () => llmModels.find((m) => m.id === selectedModelId),
+    [llmModels, selectedModelId],
+  );
+  const selectedWhisper = useMemo(
+    () => whisperModels.find((m) => m.id === selectedWhisperModelId),
+    [whisperModels, selectedWhisperModelId],
   );
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener("keyboardDidShow", () => {
       isKeyboardVisibleRef.current = true;
     });
-
     const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
       isKeyboardVisibleRef.current = false;
-
       if (pendingOpenRef.current) {
         pendingOpenRef.current = false;
         setOpen(true);
       }
     });
-
     return () => {
       showSubscription.remove();
       hideSubscription.remove();
@@ -68,24 +82,15 @@ export function ModelSelector({
       Keyboard.dismiss();
       return;
     }
-
     setOpen(true);
   }, []);
-
-  const displayText = selectedModel?.displayName ?? "Selecionar modelo";
-
-  const handleSelect = useCallback(
-    (modelId: string) => {
-      setOpen(false);
-      onSelect(modelId);
-    },
-    [onSelect],
-  );
 
   const handleOpenChange = useCallback((nextOpen: boolean) => {
     pendingOpenRef.current = false;
     setOpen(nextOpen);
   }, []);
+
+  const displayText = selectedLlm?.displayName ?? "Selecionar modelo";
 
   if (models.length === 0) return null;
 
@@ -94,21 +99,35 @@ export function ModelSelector({
       <Button
         onPress={handleOpen}
         disabled={isLoading}
-        className="!bg-transparent"
+        className="!bg-transparent max-w-48 truncate"
         variant="outline"
         accessibilityRole="button"
         accessibilityLabel="Selecionar modelo"
         id="mode-selector"
       >
-        <Text className="text-foreground text-sm font-medium" numberOfLines={1}>
-          {isLoading ? "Carregando modelo" : displayText}
+        <Text
+          className={cn(
+            "font-medium text-foreground text-sm",
+            isLoading ? "text-muted-foreground" : "",
+          )}
+          numberOfLines={1}
+        >
+          {displayText}
         </Text>
-        {selectedModel && !isLoading && (
+        {selectedLlm && !isLoading && (
           <Text
-            className="text-muted-foreground text-xs ml-1"
+            className="ml-1 text-muted-foreground text-xs"
             numberOfLines={1}
           >
-            ({selectedModel.bytes})
+            ({selectedLlm.bytes})
+          </Text>
+        )}
+        {selectedWhisper && !isLoading && (
+          <Text
+            className="ml-1 text-muted-foreground text-xs"
+            numberOfLines={1}
+          >
+            · {selectedWhisper.displayName}
           </Text>
         )}
         <Icon
@@ -118,7 +137,7 @@ export function ModelSelector({
               : require("lucide-react-native").ChevronUp
           }
           className={cn(
-            "text-muted-foreground size-4",
+            "size-4 text-muted-foreground",
             isLoading ? "animate-spin" : "animate-none",
           )}
         />
@@ -127,55 +146,108 @@ export function ModelSelector({
       <AppModal open={open} onOpenChange={handleOpenChange}>
         <AppModalContent>
           <AppModalHandle />
-          <AppModalHeader title="Selecionar modelo" />
+          <AppModalHeader title="Selecionar modelos" />
 
-          <ScrollView className="max-h-80 px-4">
+          <ScrollView className="px-4 max-h-[70vh]">
             <View className="gap-2 pb-4">
-              {models.map((model) => {
-                const isSelected = model.id === selectedModelId;
-
-                return (
-                  <Pressable
-                    key={model.id}
-                    onPress={() => handleSelect(model.id)}
-                    className={cn(
-                      "flex-row items-center gap-3 rounded-2xl border px-4 py-3",
-                      isSelected
-                        ? "border-primary bg-primary/10"
-                        : "border-border bg-card",
-                    )}
-                    accessibilityRole="button"
-                    accessibilityLabel={model.displayName}
-                  >
-                    <View className="flex-1 flex-row gap-2 items-center">
-                      <Text
-                        className="text-foreground font-medium"
-                        numberOfLines={1}
+              {/* LLM section */}
+              {llmModels.length > 0 && (
+                <>
+                  <Text className="px-1 pt-2 pb-1 text-muted-foreground text-xs uppercase tracking-wide">
+                    Modelo de Linguagem
+                  </Text>
+                  {llmModels.map((model) => {
+                    const isSelected = model.id === selectedModelId;
+                    return (
+                      <Pressable
+                        key={model.id}
+                        onPress={() => {
+                          onSelectLlm(model.id);
+                        }}
+                        className={cn(
+                          "flex-row items-center gap-3 px-4 py-3 border rounded-2xl",
+                          isSelected
+                            ? "border-primary bg-primary/10"
+                            : "border-border bg-card",
+                        )}
+                        accessibilityRole="button"
+                        accessibilityLabel={model.displayName}
                       >
-                        {model.displayName}
-                      </Text>
-                      <Text
-                        className="text-muted-foreground text-xs"
-                        numberOfLines={1}
+                        <View className="flex-row flex-1 items-center gap-2">
+                          <Text
+                            className="font-medium text-foreground"
+                            numberOfLines={1}
+                          >
+                            {model.displayName}
+                          </Text>
+                          <Text
+                            className="text-muted-foreground text-xs"
+                            numberOfLines={1}
+                          >
+                            ({model.bytes})
+                          </Text>
+                        </View>
+                        {isSelected && (
+                          <Icon
+                            as={require("lucide-react-native").Check}
+                            className="size-4 text-primary"
+                          />
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </>
+              )}
+
+              {/* Whisper section */}
+              {whisperModels.length > 0 && (
+                <>
+                  <Text className="px-1 pt-4 pb-1 text-muted-foreground text-xs uppercase tracking-wide">
+                    Modelo de Voz (Whisper)
+                  </Text>
+                  {whisperModels.map((model) => {
+                    const isSelected = model.id === selectedWhisperModelId;
+                    return (
+                      <Pressable
+                        key={model.id}
+                        onPress={() => {
+                          onSelectWhisper(model.id);
+                        }}
+                        className={cn(
+                          "flex-row items-center gap-3 px-4 py-3 border rounded-2xl",
+                          isSelected
+                            ? "border-primary bg-primary/10"
+                            : "border-border bg-card",
+                        )}
+                        accessibilityRole="button"
+                        accessibilityLabel={model.displayName}
                       >
-                        ({model.bytes})
-                      </Text>
-                    </View>
-
-                    <View></View>
-
-                    {isSelected && (
-                      <Icon
-                        as={require("lucide-react-native").Check}
-                        className="text-primary size-4"
-                      />
-                    )}
-                  </Pressable>
-                );
-              })}
+                        <View className="flex-row flex-1 items-center gap-2">
+                          <Icon
+                            as={require("lucide-react-native").Mic}
+                            className="size-4 text-muted-foreground"
+                          />
+                          <Text
+                            className="font-medium text-foreground"
+                            numberOfLines={1}
+                          >
+                            {model.displayName}
+                          </Text>
+                        </View>
+                        {isSelected && (
+                          <Icon
+                            as={require("lucide-react-native").Check}
+                            className="size-4 text-primary"
+                          />
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </>
+              )}
 
               {!!error && (
-                <Text className="px-1 pt-1 text-sm text-destructive">
+                <Text className="px-1 pt-1 text-destructive text-sm">
                   {error}
                 </Text>
               )}
