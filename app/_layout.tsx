@@ -1,15 +1,25 @@
 import UserPreferencesProvider from "@/context/user-preferences/provider";
+import { areChatsPersisted } from "@/database/chat";
 import "@/lib/reanimated-config";
 import { PortalHost } from "@rn-primitives/portal";
 import { Stack } from "expo-router";
-import React from "react";
+import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { Toaster } from "sonner-native";
+import { toast, Toaster } from "sonner-native";
 import "../global.css";
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (areChatsPersisted) return;
+    toast.error("Não foi possível abrir suas conversas com segurança.", {
+      description:
+        "O que você escrever agora não será salvo. Feche e abra o app para tentar de novo.",
+      duration: Infinity,
+    });
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>
