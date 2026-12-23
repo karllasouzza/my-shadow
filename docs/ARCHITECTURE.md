@@ -17,17 +17,18 @@ O módulo shared AI é responsável pelo gerenciamento de modelos, carregamento 
 - Verificação de existência
 - Removeção de modelos
 
-### AI Runtime (`runtime.ts`)
+### Text Engine (`text-generation/engine.ts`)
 - Carrega e descarrega modelos
 - Gera texto via streaming
 - Gerencia estado do modelo
 - Fila de carregamento para evitar race conditions
-- Recuperação de OOM (Out of Memory)
+- Recuperação de OOM (Out of Memory): recarrega com contexto menor e tenta mais uma vez
+- Chamadas de ferramentas (`tool-execution.ts`), como a busca na web
 
-### Config Builder (`config-builder.ts`)
-- Cria configurações baseadas no dispositivo
-- Valida configurações
-- Aplica overrides
+### Config (`text-generation/config.ts`)
+- Cria a configuração a partir da memória livre no momento do carregamento
+- Recusa modelos que não cabem na memória
+- Valida a configuração
 
 ### Model Validator (`model-validator.ts`)
 - Valida modelo antes de carregar
@@ -54,7 +55,7 @@ O módulo shared AI é responsável pelo gerenciamento de modelos, carregamento 
    - `loadModel()` → `ModelLoadResult`
 
 4. **Geração de Texto**
-   - `streamCompletion()` → `Result<CompletionOutput>`
+   - `getTextEngine().generate()` → `Result<CompletionOutput>`
 
 ## Diagrama de Componentes
 
@@ -78,7 +79,7 @@ O módulo shared AI é responsável pelo gerenciamento de modelos, carregamento 
 ┌─────────────────────────────────────────────────┐
 │              Shared AI Layer                     │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────┐ │
-│  │model-loader │  │  runtime    │  │ manager │ │
+│  │model-loader │  │ TextEngine  │  │ manager │ │
 │  └──────┬──────┘  └──────┬──────┘  └────┬────┘ │
 └─────────┼────────────────┼──────────────┼───────┘
           │                │              │
@@ -86,7 +87,7 @@ O módulo shared AI é responsável pelo gerenciamento de modelos, carregamento 
 ┌─────────────────────────────────────────────────┐
 │              Device Layer                        │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────┐ │
-│  │   device    │  │config-builder│ │model-paths│ │
+│  │   device    │  │   config    │  │model-paths│ │
 │  └─────────────┘  └─────────────┘  └─────────┘ │
 └─────────────────────────────────────────────────┘
 ```
