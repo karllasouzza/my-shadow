@@ -5,18 +5,11 @@ import { initLlama, LlamaContext, TokenData } from "llama.rn";
 import { detectDevice, type DeviceProfile } from "../../device";
 import { buildConfig, validateRuntimeConfig } from "./config";
 import { STOP_WORDS } from "./constants";
-import { isLikelyOOMError } from "./oom-detection";
+import { degradeConfigForOOM, isLikelyOOMError } from "./oom-detection";
 import { ThinkTagParser } from "./think-tag-parser";
 import { CompletionOutput, RuntimeConfig, StreamCompletionOptions } from "./types";
 
 let instance: AIRuntime | null = null;
-
-interface LoadRequest {
-  modelId: string;
-  path: string;
-  fileSizeBytes: number;
-  resolve: (result: Result<{ id: string }>) => void;
-}
 
 export class AIRuntime {
   private context: LlamaContext | null = null;
@@ -25,10 +18,11 @@ export class AIRuntime {
   private loadingPromise: Promise<any> | null = null;
   private config: RuntimeConfig | null = null;
   private originalConfig: RuntimeConfig | null = null;
-  private oomDegraded = false;
+  private flashAttention = false;
   private device: DeviceProfile | null = null;
-  private loadQueue: LoadRequest[] = [];
-  private isProcessingQueue = false;
+  // Carregar, recarregar e descarregar passam por esta fila, um por vez, para
+  // nunca haver dois modelos na memória.
+  private queue: Promise<unknown> = Promise.resolve();
 
   isModelLoaded(id?: string): boolean {
     if (!this.context) return false;
@@ -52,28 +46,13 @@ export class AIRuntime {
       return err(createError("BUSY", "Modelo já está sendo carregado."));
     }
 
-    return new Promise((resolve) => {
-      this.loadQueue.push({ modelId, path, fileSizeBytes, resolve });
-      this.processQueue();
-    });
+    return this.enqueue(() => this._doLoad(modelId, path, fileSizeBytes));
   }
 
-  private async processQueue(): Promise<void> {
-    if (this.isProcessingQueue || this.loadQueue.length === 0) return;
-
-    this.isProcessingQueue = true;
-
-    while (this.loadQueue.length > 0) {
-      const request = this.loadQueue.shift()!;
-      const result = await this._doLoad(
-        request.modelId,
-        request.path,
-        request.fileSizeBytes,
-      );
-      request.resolve(result);
-    }
-
-    this.isProcessingQueue = false;
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task);
+    this.queue = run.catch(() => {});
+    return run;
   }
 
   private async _doLoad(
@@ -95,7 +74,7 @@ export class AIRuntime {
         return ok({ id: modelId });
       }
 
-      await this.unloadModel();
+      await this._doUnload();
 
       // Check memory: file * 1.5 for KV cache + activations
       this.device ??= await detectDevice();
@@ -135,18 +114,11 @@ export class AIRuntime {
         flashAttention: enableFlashAttn,
       });
 
-      this.context = await initLlama({
-        ...config,
-        flash_attn: enableFlashAttn,
-        flash_attn_type: enableFlashAttn ? "on" : "auto",
-      });
-
-      await this.context.parallel.enable({ n_parallel: 1 });
-
+      this.flashAttention = enableFlashAttn;
+      this.context = await this._initContext(config);
       this.modelId = modelId;
       this.config = config;
       this.originalConfig = { ...config };
-      this.oomDegraded = false;
 
       // Warm up the model to reduce TTFT on first inference
       // This does a single token completion to initialize caches and JIT compilation
@@ -181,17 +153,87 @@ export class AIRuntime {
     }
   }
 
+  private async _initContext(config: RuntimeConfig): Promise<LlamaContext> {
+    const context = await initLlama({
+      ...config,
+      flash_attn: this.flashAttention,
+      flash_attn_type: this.flashAttention ? "on" : "auto",
+    });
+
+    try {
+      await context.parallel.enable({ n_parallel: 1 });
+    } catch (error) {
+      await context.release().catch(() => {});
+      throw error;
+    }
+
+    return context;
+  }
+
+  private async _releaseContext(): Promise<void> {
+    const context = this.context;
+    this.context = null;
+    await context?.parallel?.disable?.().catch(() => {});
+    await context?.release?.().catch(() => {});
+  }
+
+  /**
+   * Recarrega o modelo atual com outra configuração. O n_ctx só tem efeito
+   * quando o contexto nativo é criado, então mudar `this.config` não basta.
+   * O contexto antigo é liberado antes, para não ocupar memória em dobro.
+   */
+  private _reload(
+    config: RuntimeConfig,
+    expectedContext: LlamaContext,
+  ): Promise<Result<void>> {
+    return this.enqueue(async () => {
+      if (this.context !== expectedContext) {
+        return err(
+          createError("NOT_READY", "O modelo foi trocado ou descarregado."),
+        );
+      }
+
+      const start = Date.now();
+      aiInfo("RELOAD:start", `modelId=${this.modelId} n_ctx=${config.n_ctx}`);
+
+      await this._releaseContext();
+
+      try {
+        this.context = await this._initContext(config);
+        this.config = config;
+        aiInfo("RELOAD:done", `duration_ms=${Date.now() - start}`);
+        return ok(undefined);
+      } catch (error) {
+        aiError("RELOAD:error", `modelId=${this.modelId}`, {
+          error: (error as Error)?.message,
+        });
+        this.modelId = null;
+        this.config = null;
+        this.originalConfig = null;
+        return err(
+          createError(
+            "INSUFFICIENT_MEMORY",
+            "Memória insuficiente para recarregar o modelo. Use um modelo menor ou feche outros apps.",
+            { n_ctx: config.n_ctx },
+            error as Error,
+          ),
+        );
+      }
+    });
+  }
+
   async unloadModel(): Promise<Result<void>> {
+    return this.enqueue(() => this._doUnload());
+  }
+
+  private async _doUnload(): Promise<Result<void>> {
     const start = Date.now();
     aiInfo("UNLOAD:start", `modelId=${this.modelId}`);
     try {
       await this.cancelGeneration();
-      await this.context?.parallel?.disable?.().catch(() => {});
-      await this.context?.release?.().catch(() => {});
-      this.context = null;
+      await this._releaseContext();
       this.modelId = null;
       this.config = null;
-      this.oomDegraded = false;
       this.originalConfig = null;
       const duration = Date.now() - start;
       aiInfo("UNLOAD:done", `duration_ms=${duration}`);
@@ -239,7 +281,8 @@ export class AIRuntime {
     options?: StreamCompletionOptions,
     _retryCount = 0,
   ): Promise<Result<CompletionOutput>> {
-    if (!this.context || !this.modelId) {
+    const context = this.context;
+    if (!context || !this.modelId) {
       return err(createError("NOT_READY", "Nenhum modelo carregado."));
     }
 
@@ -276,7 +319,7 @@ export class AIRuntime {
     let firstTokenAt: number | null = null;
 
     try {
-      const { promise, stop } = await this.context.parallel.completion(
+      const { promise, stop } = await context.parallel.completion(
         {
           messages: filteredMessages,
           jinja: true,
@@ -364,20 +407,24 @@ export class AIRuntime {
         return err(createError("ABORTED", "Geração cancelada."));
       }
 
-      // OOM recovery: degrade context size and retry once
-      if (isLikelyOOMError(error) && this.config && _retryCount < 1) {
-        const degraded = {
-          ...this.config,
-          n_ctx: Math.floor(this.config.n_ctx / 2),
-        };
-        this.config = degraded;
-        this.oomDegraded = true;
+      // Falta de memória: recarrega com metade do contexto e tenta mais uma vez
+      const degraded =
+        isLikelyOOMError(error) && this.config && _retryCount < 1
+          ? degradeConfigForOOM(this.config)
+          : null;
 
+      if (degraded) {
         aiWarn(
           "INFERENCE:oom-degraded",
-          `n_ctx reduzido de ${this.originalConfig?.n_ctx} para ${degraded.n_ctx}`,
+          `n_ctx reduzido de ${this.config?.n_ctx} para ${degraded.n_ctx}`,
           { original: this.originalConfig?.n_ctx, degraded: degraded.n_ctx },
         );
+
+        const reloaded = await this._reload(degraded, context);
+        if (abortController.signal.aborted) {
+          return err(createError("ABORTED", "Geração cancelada."));
+        }
+        if (!reloaded.success) return reloaded;
 
         return this.streamCompletion(messages, options, _retryCount + 1);
       }
@@ -406,15 +453,17 @@ export class AIRuntime {
     this.stopFn = null;
   }
 
-  async recoverFromOOMDegradation(): Promise<void> {
-    if (this.oomDegraded && this.originalConfig) {
-      aiInfo(
-        "INFERENCE:oom-recovery",
-        `Restaurando n_ctx de ${this.config?.n_ctx} para ${this.originalConfig.n_ctx}`,
-      );
-      this.config = { ...this.originalConfig };
-      this.oomDegraded = false;
-    }
+  /** Recarrega o modelo com o contexto original, se ele foi reduzido. */
+  async recoverFromOOMDegradation(): Promise<Result<void>> {
+    const { context, config, originalConfig } = this;
+    if (!context || !config || !originalConfig) return ok(undefined);
+    if (config.n_ctx === originalConfig.n_ctx) return ok(undefined);
+
+    aiInfo(
+      "INFERENCE:oom-recovery",
+      `Restaurando n_ctx de ${config.n_ctx} para ${originalConfig.n_ctx}`,
+    );
+    return this._reload(originalConfig, context);
   }
 }
 
