@@ -7,6 +7,7 @@ import type {
 import { getTextEngine } from "@/shared/ai/text-generation";
 import type { ToolDefinition } from "@/shared/ai/tools";
 import { getToolEngine, webSearchDefinition } from "@/shared/ai/tools";
+import { denyPendingConsents, requestConsent } from "@/shared/ai/tools/consent";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner-native";
@@ -109,7 +110,9 @@ export function useChat() {
       name: string,
       params: Record<string, unknown>,
     ): Promise<ToolResultForEngine | null> => {
-      const result = await toolEngine.execute(name, params);
+      const result = await toolEngine.execute(name, params, {
+        requestConsent,
+      });
       if (result.ok) {
         return { success: true, data: result.data };
       }
@@ -269,6 +272,7 @@ export function useChat() {
   ]);
 
   const cancelGeneration = useCallback(() => {
+    denyPendingConsents();
     stream.cancel();
   }, [stream]);
 
@@ -277,6 +281,7 @@ export function useChat() {
   }, []);
 
   const resetChatState = useCallback(() => {
+    denyPendingConsents();
     stream.cancel();
     stream.clearStreamingState();
     conversation.init(null);
