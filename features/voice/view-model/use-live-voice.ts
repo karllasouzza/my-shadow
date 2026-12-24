@@ -32,7 +32,10 @@ import {
   type MicrophoneBlocker,
 } from "@/features/voice/service/microphone-access";
 import { createSpeaker } from "@/features/voice/service/speaker";
-import { transcribeTurn } from "@/features/voice/service/transcriber";
+import {
+  isTurnFinished,
+  transcribeTurn,
+} from "@/features/voice/service/transcriber";
 import {
   loadVoiceModels,
   type MissingModel,
@@ -259,7 +262,12 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       );
 
       const speaker = createSpeaker(() => sessionRef.current?.pause());
-      const ears = createEars(transcribeTurn, (value) => level.set(value));
+      const ears = createEars(
+        transcribeTurn,
+        (value) => level.set(value),
+        undefined,
+        isTurnFinished,
+      );
       const session = new LiveVoiceSession({
         listen: async (options) => {
           speaker.rest();

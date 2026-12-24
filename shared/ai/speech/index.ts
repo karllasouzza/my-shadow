@@ -1,4 +1,5 @@
 export {
+  hasReliablePeriods,
   loadListening,
   loadSpeaking,
   loadSpeech,

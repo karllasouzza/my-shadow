@@ -76,6 +76,7 @@ mock.module("@/shared/ai/stt", () => ({
 }));
 
 const {
+  hasReliablePeriods,
   loadListening,
   releaseListening,
   loadSpeaking,
@@ -118,6 +119,13 @@ describe("speech", () => {
     phone.memory = NEEDED - 500 * MB;
     expect(await loadSpeech()).toEqual({ success: true, data: "full" });
     expect(calls).toEqual(["load trial", "load speaking"]);
+    // The turn must not end early at a period in the middle of a sentence
+    expect(hasReliablePeriods()).toBe(false);
+    await releaseSpeech();
+    phone.isTrial = false;
+    phone.memory = NEEDED;
+    await loadSpeech();
+    expect(hasReliablePeriods()).toBe(true);
   });
 
   it("usa o Whisper quando a memória não basta", async () => {
