@@ -7,7 +7,10 @@ config.transformer.babelTransformerPath =
   require.resolve("react-native-svg-transformer");
 
 const { assetExts, sourceExts } = config.resolver;
-config.resolver.assetExts = assetExts.filter((ext) => ext !== "svg");
+config.resolver.assetExts = [
+  ...assetExts.filter((ext) => ext !== "svg"),
+  "glb",
+];
 config.resolver.sourceExts = [...sourceExts, "svg"];
 
 config.resolver.unstable_enablePackageExports = true;

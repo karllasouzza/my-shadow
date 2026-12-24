@@ -1,8 +1,11 @@
-import { CatFigure, type CatPose } from "@/components/cat/cat-figure";
+import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { openConversation } from "@/features/chat/navigation";
+import {
+  openConversation,
+  startConversation,
+} from "@/features/chat/navigation";
 import type { VoicePhase } from "@/features/voice/model/live-voice-session";
 import {
   useLiveVoice,
@@ -11,7 +14,7 @@ import {
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { router, useLocalSearchParams } from "expo-router";
 import { MessageCircle, X } from "lucide-react-native";
-import { Linking, ScrollView, View } from "react-native";
+import { Linking, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   withTiming,
@@ -19,25 +22,27 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const CAT_HEIGHT = 240;
+/** Small phones keep room for the text of the conversation. */
+const MAX_CAT_HEIGHT = 320;
+const CAT_SCREEN_SHARE = 0.4;
 const HALO_SIZE = 260;
 /** Loudness of a normal voice close to the phone. */
 const LOUD_LEVEL = 0.15;
 
 const PHASES: Record<
   VoicePhase,
-  { title: string; pose: CatPose; action: string }
+  { title: string; mood: CatMood; action: string }
 > = {
-  listening: { title: "Estou ouvindo", pose: "listening", action: "Pausar" },
+  listening: { title: "Estou ouvindo", mood: "listening", action: "Pausar" },
   hearing: {
     title: "Pode falar",
-    pose: "listening",
+    mood: "listening",
     action: "Já terminei de falar",
   },
-  transcribing: { title: "Entendendo", pose: "thinking", action: "Pausar" },
-  thinking: { title: "Pensando", pose: "thinking", action: "Interromper" },
-  speaking: { title: "Minha vez", pose: "sitting", action: "Interromper" },
-  paused: { title: "Em pausa", pose: "sleeping", action: "Continuar" },
+  transcribing: { title: "Entendendo", mood: "thinking", action: "Pausar" },
+  thinking: { title: "Pensando", mood: "thinking", action: "Interromper" },
+  speaking: { title: "Minha vez", mood: "speaking", action: "Interromper" },
+  paused: { title: "Em pausa", mood: "asleep", action: "Continuar" },
 };
 
 const BLOCKERS: Record<
@@ -54,6 +59,12 @@ const BLOCKERS: Record<
     message:
       "Baixe um modelo de voz para eu entender sua fala dentro do celular. O Whisper Tiny é o mais leve.",
     action: "Escolher modelo de voz",
+  },
+  speech: {
+    title: "Ainda não consigo falar",
+    message:
+      "Não encontrei neste celular uma voz em português que funcione sem internet. Por enquanto, dá para conversar por escrito.",
+    action: "Conversar por escrito",
   },
   "load-failed": {
     title: "Não consegui me preparar",
@@ -99,6 +110,7 @@ function VoiceHalo({ level }: { level: SharedValue<number> }) {
 
 export function LiveVoiceScreen() {
   const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
   const { conversationId, pergunta } = useLocalSearchParams<{
     conversationId?: string;
     pergunta?: string;
@@ -118,8 +130,15 @@ export function LiveVoiceScreen() {
     else router.replace("/");
   };
 
+  const writeInstead = () => {
+    const id = voice.getConversationId();
+    if (id) openConversation(id);
+    else startConversation();
+  };
+
   const solveBlocker = () => {
     if (blocker === "text" || blocker === "voice") router.replace("/models");
+    else if (blocker === "speech") writeInstead();
     else if (blocker === "microphone-blocked") void Linking.openSettings();
     else voice.retry();
   };
@@ -134,21 +153,18 @@ export function LiveVoiceScreen() {
   };
 
   const view = blocker
-    ? { ...BLOCKERS[blocker], pose: "sitting" as const }
+    ? { ...BLOCKERS[blocker], mood: "calm" as const }
     : state
       ? { ...PHASES[state.phase], message: state.notice }
       : {
           title: "Me preparando",
           message: "Na primeira vez pode demorar um pouco.",
-          pose: "sitting" as const,
+          mood: "calm" as const,
           action: null,
         };
 
   return (
-    <View
-      className="flex-1 bg-wall"
-      style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}
-    >
+    <View className="flex-1 bg-wall" style={{ paddingTop: insets.top }}>
       <View className="flex-row justify-between px-3 py-2">
         <Button
           variant="ghost"
@@ -167,58 +183,54 @@ export function LiveVoiceScreen() {
       </View>
 
       <View
-        className="h-80 items-center justify-center"
+        className="items-center justify-center"
         style={{ pointerEvents: "none" }}
       >
         <VoiceHalo level={voice.level} />
-        <CatFigure pose={view.pose} height={CAT_HEIGHT} />
+        <CatPortrait
+          mood={view.mood}
+          height={Math.min(MAX_CAT_HEIGHT, screenHeight * CAT_SCREEN_SHARE)}
+        />
       </View>
 
       <View
-        className="items-center gap-2 px-6"
-        accessibilityLiveRegion="polite"
+        className="-mt-6 flex-1 rounded-t-3xl bg-background pt-6"
+        style={{ paddingBottom: insets.bottom + 16 }}
       >
-        <Text variant="h1" className="text-wall-foreground">
-          {view.title}
-        </Text>
-        {view.message && (
-          <Text className="text-center leading-6 text-wall-foreground">
-            {view.message}
-          </Text>
-        )}
-      </View>
+        <View
+          className="items-center gap-2 px-6"
+          accessibilityLiveRegion="polite"
+        >
+          <Text variant="h1">{view.title}</Text>
+          {view.message && (
+            <Text className="text-center leading-6">{view.message}</Text>
+          )}
+        </View>
 
-      <ScrollView
-        className="mt-4 flex-1"
-        contentContainerStyle={{ paddingHorizontal: 24, gap: 12 }}
-      >
-        {!blocker && state?.heard ? (
-          <Text className="text-center text-wall-foreground opacity-80">
-            {`Você: ${state.heard}`}
-          </Text>
-        ) : null}
-        {!blocker && state?.reply ? (
-          <Text className="text-center text-xl leading-8 text-wall-foreground">
-            {state.reply}
-          </Text>
-        ) : null}
-      </ScrollView>
+        <ScrollView
+          className="mt-4 flex-1"
+          contentContainerStyle={{ paddingHorizontal: 24, gap: 12 }}
+        >
+          {!blocker && state?.heard ? (
+            <Text className="text-center text-muted-foreground">
+              {`Você: ${state.heard}`}
+            </Text>
+          ) : null}
+          {!blocker && state?.reply ? (
+            <Text className="text-center text-xl leading-8">{state.reply}</Text>
+          ) : null}
+        </ScrollView>
 
-      <View className="gap-3 px-5 pt-3">
-        {!voice.canSpeak && !blocker && (
-          <Text className="text-center text-sm text-wall-foreground">
-            Este celular não tem uma voz em português que funcione sem internet,
-            então respondo por escrito.
+        <View className="gap-3 px-5 pt-3">
+          {view.action && (
+            <Button size="lg" onPress={blocker ? solveBlocker : act}>
+              <Text>{view.action}</Text>
+            </Button>
+          )}
+          <Text className="text-center text-sm text-muted-foreground">
+            Sua voz é entendida aqui no celular. O áudio não é guardado.
           </Text>
-        )}
-        {view.action && (
-          <Button size="lg" onPress={blocker ? solveBlocker : act}>
-            <Text>{view.action}</Text>
-          </Button>
-        )}
-        <Text className="text-center text-sm text-wall-foreground">
-          Sua voz é entendida aqui no celular. O áudio não é guardado.
-        </Text>
+        </View>
       </View>
     </View>
   );

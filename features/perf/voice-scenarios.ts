@@ -1,6 +1,6 @@
 import { SentenceReader } from "@/features/voice/model/speech-text";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
-import { findVoice } from "@/features/voice/service/speaker";
+import { prepareSpeaker } from "@/features/voice/service/speaker";
 import { getActiveContext, getWhisperRuntime } from "@/shared/ai/stt";
 import type { Message, TextEngine } from "@/shared/ai/text-generation";
 import { Directory, File } from "expo-file-system";
@@ -118,20 +118,22 @@ async function measureReply({ engine, emit }: VoiceRun) {
 
 async function measureSpeech({ emit }: VoiceRun) {
   const start = performance.now();
-  const voice = await findVoice();
+  const speaker = await prepareSpeaker();
   emit({
     event: "check",
     name: "busca da voz",
-    value: { ms: Math.round(performance.now() - start), found: voice !== null },
+    value: {
+      ms: Math.round(performance.now() - start),
+      found: speaker !== null,
+    },
   });
-  if (!voice) return;
+  if (!speaker) return;
   // The first one also wakes up the speech engine
   for (const attempt of [1, 2, 3]) {
     const asked = performance.now();
     let soundMs = 0;
     await new Promise<void>((resolve, reject) =>
       Speech.speak("Oi. Hoje eu estou aqui com você.", {
-        voice,
         language: "pt-BR",
         onStart: () => {
           soundMs = performance.now() - asked;

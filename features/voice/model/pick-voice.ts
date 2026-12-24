@@ -15,18 +15,17 @@ function score(voice: VoiceOption): number {
 }
 
 /**
- * Picks a Portuguese voice that speaks without the internet. Google's voices
- * say "network" in their name when they send the text to a server, and the
- * conversation must not leave the phone.
+ * The Portuguese voices that speak without the internet, best first. Google's
+ * voices say "network" in their name when they send the text to a server, and
+ * the conversation must not leave the phone.
  */
-export function pickVoice(voices: readonly VoiceOption[]): string | null {
-  const local = voices.filter(
-    (voice) =>
-      /^pt\b/i.test(voice.language.replace("_", "-")) &&
-      !/network/i.test(voice.identifier),
-  );
-  if (local.length === 0) return null;
-  return local.reduce((best, voice) =>
-    score(voice) > score(best) ? voice : best,
-  ).identifier;
+export function rankVoices(voices: readonly VoiceOption[]): string[] {
+  return voices
+    .filter(
+      (voice) =>
+        /^pt\b/i.test(voice.language.replace("_", "-")) &&
+        !/network/i.test(voice.identifier),
+    )
+    .sort((a, b) => score(b) - score(a))
+    .map((voice) => voice.identifier);
 }
