@@ -1,4 +1,5 @@
 import { getVoice, setVoice } from "@/features/voice/service/voice-choice";
+import { Platform } from "react-native";
 import { refreshWidgets } from "@/features/widgets/widget-task";
 import {
   DEFAULT_CAT_NAME,
@@ -6,6 +7,7 @@ import {
   getProfile,
   saveProfile,
 } from "@/shared/profile";
+import { updateAppIcon } from "./app-icon";
 import type { CatDraft } from "../model/cat-draft";
 
 export function readCatDraft(): CatDraft {
@@ -24,4 +26,5 @@ export function saveCatDraft({ name, sex, look, voice }: CatDraft): void {
   setVoice(voice);
   // The cat is in them too
   void refreshWidgets().catch(() => {});
+  if (Platform.OS === "ios") void updateAppIcon();
 }

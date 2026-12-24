@@ -4,6 +4,7 @@ import {
   agreeWith,
   answerFromProfile,
   calledAsSombra,
+  capitalize,
   clearProfile,
   describeCat,
   getCat,
@@ -14,6 +15,7 @@ import {
   type CatLook,
 } from "@/shared/profile";
 import { APARENCIAS } from "@/components/cat/rig/estilo";
+import app from "@/app.json";
 import { afterEach, describe, expect, it } from "bun:test";
 
 const NINA = { cat: { name: "Nina", sex: "female" } } as const;
@@ -35,6 +37,15 @@ describe("o gato", () => {
       const { gato, gata } = APARENCIAS[look].nome;
       expect(LOOKS[look]).toEqual({ male: gato, female: gata });
     }
+  });
+
+  it("tem um ícone do app para cada aparência além da preta", () => {
+    const [, icons] = app.expo.plugins.find(
+      (plugin) => plugin[0] === "expo-alternate-app-icons",
+    ) as [string, { name: string }[]];
+    expect(icons.map(({ name }) => name)).toEqual(
+      LOOK_IDS.filter((look) => look !== "preto").map(capitalize),
+    );
   });
 
   it("guarda a aparência e a usa ao falar de si", () => {

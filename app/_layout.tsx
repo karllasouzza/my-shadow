@@ -5,6 +5,7 @@ import { clearTemporary } from "@/shared/ai/context-cache";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { onMemoryForgotten } from "@/shared/memory";
 import { onProfileChanged } from "@/shared/profile";
+import { updateAppIconOnLeaving } from "@/features/welcome/service/app-icon";
 import { refreshWidgets } from "@/features/widgets/widget-task";
 import { PortalHost } from "@rn-primitives/portal";
 import { Stack } from "expo-router";
@@ -31,6 +32,7 @@ onProfileChanged(() => {
 });
 
 export default function RootLayout() {
+  useEffect(updateAppIconOnLeaving, []);
   useEffect(() => {
     refreshWidgets().catch(() => {});
     if (areChatsPersisted) return;

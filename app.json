@@ -159,6 +159,92 @@
             }
           ]
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Frajola",
+            "ios": "./assets/images/icons/frajola-ios.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/frajola.png",
+              "backgroundColor": "#B9B4F0",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Cinza",
+            "ios": "./assets/images/icons/cinza-ios.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/cinza.png",
+              "backgroundColor": "#B9B4F0",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Tigrado",
+            "ios": "./assets/images/icons/tigrado-ios.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/tigrado.png",
+              "backgroundColor": "#B9B4F0",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Laranja",
+            "ios": "./assets/images/icons/laranja-ios.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/laranja.png",
+              "backgroundColor": "#B9B4F0",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Branco",
+            "ios": "./assets/images/icons/branco-ios.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/branco.png",
+              "backgroundColor": "#B9B4F0",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Tricolor",
+            "ios": "./assets/images/icons/tricolor-ios.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/tricolor.png",
+              "backgroundColor": "#B9B4F0",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Siames",
+            "ios": "./assets/images/icons/siames-ios.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/siames.png",
+              "backgroundColor": "#B9B4F0",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Pintado",
+            "ios": "./assets/images/icons/pintado-ios.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/pintado.png",
+              "backgroundColor": "#B9B4F0",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Chocolate",
+            "ios": "./assets/images/icons/chocolate-ios.png",
+            "android": {
+              "foregroundImage": "./assets/images/icons/chocolate.png",
+              "backgroundColor": "#B9B4F0",
+              "monochromeImage": "./assets/images/android-icon-monochrome.png"
+            }
+          }
+        ]
       ]
     ],
     "experiments": {
