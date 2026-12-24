@@ -1,0 +1,112 @@
+import {
+  FRAME_MS,
+  SAMPLE_RATE,
+  TurnDetector,
+  frameLevel,
+} from "@/features/voice/model/turn-detector";
+import type { ListenOptions } from "@/features/voice/model/live-voice-session";
+import AudioStream from "@fugood/react-native-audio-pcm-stream";
+
+const FRAME_BYTES = (SAMPLE_RATE * 2 * FRAME_MS) / 1_000;
+/** Kept from before the voice was noticed, so the first syllable is not lost. */
+const LEAD_IN_FRAMES = 4;
+const IDLE_FRAMES = 45_000 / FRAME_MS;
+/** Android's MediaRecorder.AudioSource.VOICE_RECOGNITION. */
+const VOICE_RECOGNITION = 6;
+/**
+ * The native side frees the recorder on its own thread after the last read.
+ * Opening it again before that would lose the new recorder.
+ */
+const RELEASE_MS = FRAME_MS * 3;
+
+let released: Promise<void> = Promise.resolve();
+
+function decodeFrame(base64: string): Int16Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length - (binary.length % 2));
+  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Int16Array(bytes.buffer);
+}
+
+function joinFrames(frames: readonly Int16Array[]): Int16Array {
+  const total = frames.reduce((sum, frame) => sum + frame.length, 0);
+  const joined = new Int16Array(total);
+  let offset = 0;
+  for (const frame of frames) {
+    joined.set(frame, offset);
+    offset += frame.length;
+  }
+  return joined;
+}
+
+async function openMicrophone(onFrame: (frame: Int16Array) => void) {
+  await released;
+  await AudioStream.init({
+    sampleRate: SAMPLE_RATE,
+    channels: 1,
+    bitsPerSample: 16,
+    audioSource: VOICE_RECOGNITION,
+    bufferSize: FRAME_BYTES,
+    wavFile: "",
+  });
+  const subscription = AudioStream.on("data", (base64) =>
+    onFrame(decodeFrame(base64)),
+  );
+  AudioStream.start();
+
+  return () => {
+    subscription.remove();
+    void AudioStream.stop();
+    released = new Promise((resolve) => setTimeout(resolve, RELEASE_MS));
+  };
+}
+
+/** Records one turn. The audio lives in memory only and is never saved. */
+export async function listenForTurn(
+  { signal, finish, onSpeechStart }: ListenOptions,
+  onLevel: (level: number) => void,
+): Promise<Int16Array | null> {
+  const detector = new TurnDetector();
+  let frames: Int16Array[] = [];
+  let talking = false;
+  let idleFrames = 0;
+  let settle: (audio: Int16Array | null) => void = () => {};
+  const turn = new Promise<Int16Array | null>((resolve) => {
+    settle = resolve;
+  });
+
+  const close = await openMicrophone((frame) => {
+    const level = frameLevel(frame);
+    onLevel(level);
+    frames.push(frame);
+
+    const event = detector.push(level);
+    if (event === "speech-start") {
+      talking = true;
+      onSpeechStart();
+    } else if (event === "speech-end") {
+      settle(joinFrames(frames));
+    } else if (!talking) {
+      frames = frames.slice(-LEAD_IN_FRAMES);
+      idleFrames += 1;
+      if (idleFrames >= IDLE_FRAMES) settle(null);
+    }
+  });
+
+  const onAbort = () => settle(null);
+  const onFinish = () => {
+    if (talking) settle(joinFrames(frames));
+  };
+  signal.addEventListener("abort", onAbort);
+  finish.addEventListener("abort", onFinish);
+  if (signal.aborted) onAbort();
+
+  try {
+    return await turn;
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+    finish.removeEventListener("abort", onFinish);
+    close();
+    onLevel(0);
+  }
+}

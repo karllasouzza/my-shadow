@@ -1,14 +1,12 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  AppModal,
+  AppModalContent,
+  AppModalHandle,
+  AppModalHeader,
+} from "@/components/molecules/app-modal";
+import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { View } from "react-native";
 
 interface NoModelPromptProps {
   visible: boolean;
@@ -16,34 +14,35 @@ interface NoModelPromptProps {
   onDismiss: () => void;
 }
 
+/** Shown when the microphone is used before there is a model that listens. */
 export function NoModelPrompt({
   visible,
   onConfirm,
   onDismiss,
 }: NoModelPromptProps) {
   return (
-    <AlertDialog
+    <AppModal
       open={visible}
       onOpenChange={(open) => {
         if (!open) onDismiss();
       }}
     >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Modelo de voz não encontrado</AlertDialogTitle>
-          <AlertDialogDescription>
-            Nenhum modelo de voz carregado. Deseja baixar um agora?
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel onPress={onDismiss}>
-            <Text>Cancelar</Text>
-          </AlertDialogCancel>
-          <AlertDialogAction onPress={onConfirm}>
-            <Text>Baixar</Text>
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      <AppModalContent>
+        <AppModalHandle />
+        <AppModalHeader title="Preciso de um modelo para ouvir" />
+        <View className="gap-3 px-5 pb-4">
+          <Text className="mb-2 text-center text-muted-foreground">
+            Ele é baixado uma vez e depois funciona sem internet, dentro do seu
+            celular.
+          </Text>
+          <Button onPress={onConfirm}>
+            <Text>Escolher modelo</Text>
+          </Button>
+          <Button variant="outline" onPress={onDismiss}>
+            <Text>Agora não</Text>
+          </Button>
+        </View>
+      </AppModalContent>
+    </AppModal>
   );
 }

@@ -27,10 +27,12 @@ tests/
 │   └── render-hook.ts        # roda hooks sem renderizar componentes nativos
 ├── fixtures/                 # páginas salvas usadas nos testes da busca na web
 └── unit/
+    ├── components/           # gato animado
     ├── features/
     │   ├── chat/             # conversas, mensagens, barra de mensagem e entrada por voz
     │   ├── history/          # lista de conversas
-    │   └── model-management/ # tela de modelos
+    │   ├── model-management/ # tela de modelos
+    │   └── licenses/, today/, voice/, widgets/
     └── shared/
         ├── device.test.ts    # detecção do aparelho
         └── ai/               # download e carregamento de modelos
@@ -55,10 +57,6 @@ Um defeito do app que ainda não foi corrigido fica em um teste `it.failing`, co
 ```bash
 grep -rn -A 3 "FALHA CONHECIDA" tests
 ```
-
-## Correção no whisper.rn
-
-`patches/whisper.rn@0.5.5.patch` evita que o app feche ao abrir no Android quando o módulo nativo ainda não está pronto. O `bun install` aplica a correção, e dois testes em `stt/` conferem se ela está lá. Ao atualizar o `whisper.rn`, refaça a correção com `bun patch whisper.rn` ou remova-a se a versão nova já a tiver.
 
 ## Cobertura
 
