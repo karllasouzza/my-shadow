@@ -16,6 +16,7 @@
 | T8: voz | MEM-06 | `features/voice`, thread de otimização | A fazer |
 | T9: junção com o cache KV | MEM-14 e MEM-17 depois do corte, MEM-21 nos arquivos de cache, MEM-50 | `engine.ts`, thread de performance | Espera a branch `refactor/ai-kv-cache-tiers` |
 | T10: análise que gera sugestões | MEM-32, MEM-33, MEM-35, MEM-36, MEM-41 | A definir | Espera T9 e a comparação de modelos |
+| T10a: comparar modelos, incluindo apontar o trecho a lembrar | MEM-34 | `scripts/comparar-modelos.py` | Rodando no PC |
 | T11: medir no celular | Success Criteria | `perf:android` | Espera o celular |
 | T12: busca por significado | MEM-44, MEM-45 | - | Decidir com perguntas reais |
 

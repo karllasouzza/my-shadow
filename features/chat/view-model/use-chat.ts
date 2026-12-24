@@ -9,6 +9,7 @@ import type { ToolDefinition } from "@/shared/ai/tools";
 import { getToolEngine, webSearchDefinition } from "@/shared/ai/tools";
 import { denyPendingConsents, requestConsent } from "@/shared/ai/tools";
 import { recall } from "@/shared/memory";
+import { checkForHelp } from "@/shared/safety";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useEffect, useMemo } from "react";
 import { toast } from "sonner-native";
@@ -133,6 +134,20 @@ export function useChat() {
     [],
   );
 
+  /** Whether the person got help instead of an answer from the model. */
+  const answerWithHelp = useCallback(
+    (conversationId: string) => {
+      const help = checkForHelp(conversation.getMessages(conversationId));
+      if (!help) return false;
+      conversation.addMessage(conversationId, {
+        ...createChatMessage("assistant", help.text),
+        helpRisk: help.risk,
+      });
+      return true;
+    },
+    [conversation],
+  );
+
   const sendMessage = useCallback(
     async (content: string) => {
       const validation = validateChatMessage(content);
@@ -152,6 +167,7 @@ export function useChat() {
       if (!added) return;
 
       conversation.updateLastUserError(conversationId, undefined);
+      if (answerWithHelp(conversationId)) return;
 
       const messages = conversation.getMessages(conversationId);
 
@@ -217,6 +233,7 @@ export function useChat() {
       });
     },
     [
+      answerWithHelp,
       conversation,
       handleGenerationError,
       model.isReady,
@@ -240,6 +257,7 @@ export function useChat() {
     if (lastUserIndex < 0) return;
 
     conversation.updateLastUserError(conversationId, undefined);
+    if (answerWithHelp(conversationId)) return;
 
     const currentModelId = resolveCurrentModelId();
 
@@ -291,6 +309,7 @@ export function useChat() {
       },
     });
   }, [
+    answerWithHelp,
     conversation,
     handleGenerationError,
     resolveCurrentModelId,
