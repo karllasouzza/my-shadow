@@ -1,5 +1,6 @@
 import chatState$ from "@/database/chat";
 import { ChatConversation } from "@/database/chat/types";
+import { forgetConversation } from "@/shared/memory";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner-native";
@@ -30,6 +31,7 @@ export function useHistory() {
         delete newPrev[id];
         return newPrev;
       });
+      forgetConversation(id);
 
       toast.success("Conversa deletada com sucesso.");
       return true;
