@@ -30,8 +30,6 @@ const { values: options } = parseArgs({
     as: { type: "string", default: "model" },
     // Puts the model in the test app, ready for the chat
     import: { type: "boolean" },
-    // Folder of a listening model to test, or "off" to go back to the pack
-    listening: { type: "string" },
     // What was said in each recording; it stays out of the repository
     reference: { type: "string" },
     cat: { type: "boolean" },
@@ -96,7 +94,7 @@ async function run(step, onEvent) {
   );
   const timeout = setTimeout(() => log.kill(), STEP_TIMEOUT_MS);
   try {
-    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}&folder=${encodeURIComponent(PHONE_FOLDER)}&cat=${options.cat ? 1 : 0}&recordings=${recordings}&trial=${trial}`;
+    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}&folder=${encodeURIComponent(PHONE_FOLDER)}&cat=${options.cat ? 1 : 0}&recordings=${recordings}`;
     shell(`am start -a android.intent.action.VIEW -d '${link}' ${PACKAGE}`);
     for await (const line of createInterface({ input: log.stdout })) {
       const json = line.match(/PERF (\{.*\})/)?.[1];
@@ -113,25 +111,6 @@ async function run(step, onEvent) {
     log.kill();
     shell(`am force-stop ${PACKAGE}`);
   }
-}
-
-let trial = "";
-if (options.listening) {
-  prepare();
-  if (options.listening !== "off") {
-    const target = `${PHONE_FOLDER}/voice/listening-trial`;
-    shell(`mkdir -p ${target}`);
-    for (const name of ["encoder", "decoder", "joiner"]) {
-      const file = `${name}.int8.onnx`;
-      adb("push", `${options.listening}/${file}`, `${target}/${file}`);
-    }
-    adb("push", `${options.listening}/tokens.txt`, `${target}/tokens.txt`);
-    shell(`chmod 755 ${target} && chmod 644 ${target}/*`);
-    trial = encodeURIComponent(target);
-  }
-  await run("listening", () => {});
-  console.log(`Escuta em teste: ${options.listening}`);
-  process.exit();
 }
 
 let finished = false;

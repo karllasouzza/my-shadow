@@ -1,12 +1,16 @@
 import { VOICE_TERMS_NOTICE } from "@/features/voice/model/voice-credits";
 import {
+  COMPACT_LISTENING_BYTES,
+  downloadCompactListening,
   downloadModelById,
   downloadVoicePack,
   findModelById,
   findWhisperModelById,
   getOfferedModels,
   getDownloadedModels,
+  isCompactListeningDownloaded,
   isVoicePackDownloaded,
+  removeCompactListening,
   removeDownloadedModel,
   removeVoicePack,
   VOICE_PACK_BYTES,
@@ -33,6 +37,36 @@ const VOICE_PACK: CatalogEntry = {
   modelCategory: "voice",
 };
 
+const COMPACT_LISTENING: CatalogEntry = {
+  id: "compact-listening",
+  displayName: "Escuta leve em português",
+  description:
+    "Entende só português e usa bem menos memória. Depois de baixar, escuta no lugar da maior. Para a Sombra falar, baixe também a Escuta e voz.",
+  downloadLink: "",
+  fileSizeBytes: COMPACT_LISTENING_BYTES,
+  estimatedRamBytes: 310 * 1024 * 1024,
+  modelType: "bin",
+  modelCategory: "voice",
+};
+
+/** They have several files, so they are not kept with the other models. */
+const VOICE_MODELS = [
+  {
+    entry: VOICE_PACK,
+    isDownloaded: isVoicePackDownloaded,
+    download: downloadVoicePack,
+    remove: removeVoicePack,
+  },
+  {
+    entry: COMPACT_LISTENING,
+    isDownloaded: isCompactListeningDownloaded,
+    download: downloadCompactListening,
+    remove: removeCompactListening,
+  },
+];
+const findVoiceModel = (id: string) =>
+  VOICE_MODELS.find(({ entry }) => entry.id === id);
+
 export function useModels() {
   const [isLoading, setIsLoading] = useState(false);
   const [downloadingModelId, setDownloadingModelId] = useState<string | null>(
@@ -56,7 +90,7 @@ export function useModels() {
         ...m,
         modelCategory: "whisper" as const,
       }));
-      return [...llm, VOICE_PACK, ...whisper];
+      return [...llm, ...VOICE_MODELS.map(({ entry }) => entry), ...whisper];
     } catch (error) {
       console.error("Failed to load model catalog", error);
       return [];
@@ -73,7 +107,9 @@ export function useModels() {
         if (isMounted) {
           setDownloadedModelIds([
             ...Object.keys(result.data),
-            ...(isVoicePackDownloaded() ? [VOICE_PACK.id] : []),
+            ...VOICE_MODELS.filter(({ isDownloaded }) => isDownloaded()).map(
+              ({ entry }) => entry.id,
+            ),
           ]);
         }
       } catch (error) {
@@ -120,11 +156,12 @@ export function useModels() {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      if (modelId === VOICE_PACK.id) {
+      const voice = findVoiceModel(modelId);
+      if (voice) {
         setDownloadingModelId(modelId);
         setDownloadProgress(0);
-        const pack = await downloadVoicePack(setDownloadProgress);
-        if (!pack.success) setErrorMessage(pack.error.message);
+        const result = await voice.download(setDownloadProgress);
+        if (!result.success) setErrorMessage(result.error.message);
         return;
       }
 
@@ -162,9 +199,10 @@ export function useModels() {
   const removeModel = useCallback(async (modelId: string) => {
     setErrorMessage(null);
     try {
-      if (modelId === VOICE_PACK.id) {
+      const voice = findVoiceModel(modelId);
+      if (voice) {
         await releaseSpeech();
-        removeVoicePack();
+        voice.remove();
         return;
       }
       const result = await removeDownloadedModel(modelId);

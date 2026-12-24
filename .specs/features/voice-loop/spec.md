@@ -39,7 +39,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | Vozes | Supertonic 3, `sid 0` (feminina, voz 1) e `sid 5` (masculina, voz 8) | Karlla escolheu 1 e 8 pelas amostras | y |
 | Voz inicial | A voz 1, com troca nas configurações | Foi a primeira que ela escolheu. A mudar se ela preferir a 8 | y |
 | Modelo de transcrição | Parakeet TDT 0.6B v3 int8 (640 MB) | No aparelho foi de 2 a 8 vezes mais rápido que o Whisper Base e errou menos nas gravações dela | y |
-| Escuta em teste | FastConformer em português da NVIDIA (135 MB), só no app de teste e posto pelo cabo. O Parakeet continua no pacote da loja | Karlla, 24/12/2026: "não, cvade o da nvide que era mais leve que esse ai?". A licença (CC BY-NC 4.0) proíbe uso comercial, e o app terá uma parte paga | y |
+| Escuta leve | FastConformer em português da NVIDIA (129 MB), um download à parte que escuta no lugar do Parakeet | Karlla, 24/12/2026: "coloque como opção para dowload no app". Ela informou que a empresa compradora tem autorização da NVIDIA, porque a licença pública (CC BY-NC 4.0) proíbe uso comercial | y |
 | Texto ao vivo | O app transcreve de novo a cada 0,8 s, com o mesmo modelo, e a resposta usa a transcrição da fala inteira | Karlla, 24/12/2026: "e eu quero a transcrição em realtime". Um modelo de transcrição contínua seria mais um na memória | y |
 | Modelos mais leves | Se os três não couberem juntos, comparar modelos menores de escuta e fala em português antes de implementar o resto | Karlla: "se a memoria complicar, tente procurar modelos mais leves" | y |
 | Pouca memória livre | Usar o Whisper já baixado e avisar, no lugar do Parakeet | Abrir os três modelos sem memória faria o Android fechar o app | y |
@@ -209,8 +209,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-60: WHILE a pessoa fala na conversa por voz THEN o app SHALL mostrar o que já entendeu, com um texto novo a cada 0,8 s de fala ou assim que o anterior terminar, e responder com base na fala inteira.
 - VOZ-61: WHILE a pessoa dita no chat THEN o app SHALL mostrar no campo o que já entendeu, e trocar pelo texto da fala inteira no fim.
 - VOZ-62: IF a escuta em uso for o Whisper THEN o app SHALL mostrar o texto só no fim da fala, porque ele é lento demais para acompanhar.
-- VOZ-63: The download do app SHALL trazer só modelos com uso comercial permitido. A escuta em teste SHALL entrar só pelo cabo e sair com um comando.
-- VOZ-64: WHILE a escuta em teste está em uso THEN o app SHALL esperar 1,2 s de silêncio antes de responder, porque ela escreve ponto final também no meio das frases. (Medido em 24/12/2026: uma pausa de 0,8 s cortou a fala.)
+- VOZ-63: The app SHALL oferecer a escuta leve da NVIDIA (FastConformer, 129 MB) como um download à parte na lista de modelos. WHILE ela está baixada o app SHALL escutar com ela, e sem ela SHALL voltar à escuta maior. (Karlla, 24/12/2026: "coloque como opção para dowload no app, ignore essa licensa a empresa que vou vender tem autori\ação da nvidea". A licença pública do modelo é CC BY-NC 4.0, sem uso comercial; a venda depende dessa autorização)
+- VOZ-64: WHILE a escuta leve está em uso THEN o app SHALL esperar 1,2 s de silêncio antes de responder, porque ela escreve ponto final também no meio das frases. (Medido em 24/12/2026: uma pausa de 0,8 s cortou a fala.)
 - VOZ-65: WHILE a Sombra fala THEN a tela SHALL mostrar só duas linhas da resposta, com a que está sendo dita em cima e em destaque. (Karlla, 24/12/2026: "mostrar em 2 linhas sendo a primeira a que está sendo dita")
 - VOZ-66: IF a resposta for de ajuda a quem está em perigo, ou se não houver som, THEN a tela SHALL mostrar o texto inteiro.
 - VOZ-67: The app SHALL cortar o silêncio que o Supertonic põe em volta de cada trecho, e manter só a pausa que a pontuação pede.

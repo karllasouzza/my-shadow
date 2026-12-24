@@ -4,7 +4,8 @@ import { fail, ok, type Result } from "@/shared/utils/app-error";
 import { Directory, File, Paths } from "expo-file-system";
 import { downloadFile } from "./downloads";
 
-type Part = "listening" | "speaking";
+/** Each one is a folder on the phone. */
+type Part = "listening" | "listening-compact" | "speaking";
 
 interface VoiceFile {
   part: Part;
@@ -19,6 +20,8 @@ const MIN_FREE_BYTES = 1024 ** 3;
 const SOURCES: Record<Part, string> = {
   listening:
     "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78",
+  "listening-compact":
+    "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-transducer-stt_pt_fastconformer_hybrid_large_pc-int8/resolve/8f00b3b3689a0899c9a0fb84aaf28a534e104432",
   speaking:
     "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
 };
@@ -92,7 +95,36 @@ export const VOICE_PACK_FILES: readonly VoiceFile[] = [
   },
 ];
 
+/** A smaller model, only for Portuguese, that listens in place of the pack's. */
+const COMPACT_LISTENING_FILES: readonly VoiceFile[] = [
+  {
+    part: "listening-compact",
+    name: "encoder.int8.onnx",
+    sizeBytes: 131201478,
+    sha256: "6765b0fbe07f9912b8cc6d330c6cf6a7f98473b08df4d6054c43295da9b48d69",
+  },
+  {
+    part: "listening-compact",
+    name: "decoder.int8.onnx",
+    sizeBytes: 3382423,
+    sha256: "cbb4384f315043caec22a44e76739cd727a24ff61e0045f9cacf42e4f5e937f6",
+  },
+  {
+    part: "listening-compact",
+    name: "joiner.int8.onnx",
+    sizeBytes: 831155,
+    sha256: "51cc441a2289bf281850106ebdc2d5226caa459fde1510f6f936cc94198369b5",
+  },
+  {
+    part: "listening-compact",
+    name: "tokens.txt",
+    sizeBytes: 795,
+    sha256: "c79cd022b6b04e090901e1acce380ad9476bb6a3694112199b835256bb079b9b",
+  },
+];
+
 export const VOICE_PACK_BYTES = totalBytes(VOICE_PACK_FILES);
+export const COMPACT_LISTENING_BYTES = totalBytes(COMPACT_LISTENING_FILES);
 
 function totalBytes(files: readonly VoiceFile[]): number {
   return files.reduce((sum, file) => sum + file.sizeBytes, 0);
@@ -113,56 +145,56 @@ export function getVoicePath(part: Part): string {
   return nativePath(directoryOf(part).uri);
 }
 
-const TRIAL_NAME = "listening-trial";
-
-/**
- * A model in test, with the same file names, listens in place of the one of the
- * pack. It only gets here by cable (scripts/perf/android.mjs), because its
- * license forbids commercial use.
- */
-export function getListeningModel(): { path: string; isTrial: boolean } {
-  const trial = new Directory(root(), TRIAL_NAME);
-  const isTrial = VOICE_PACK_FILES.every(
-    ({ part, name }) => part !== "listening" || new File(trial, name).exists,
-  );
+/** Returns null when no listening model was downloaded. */
+export function getListeningModel(): {
+  path: string;
+  isCompact: boolean;
+} | null {
+  const isCompact = isCompactListeningDownloaded();
+  if (!isCompact && !isVoicePackDownloaded()) return null;
   return {
-    path: isTrial ? nativePath(trial.uri) : getVoicePath("listening"),
-    isTrial,
+    path: getVoicePath(isCompact ? "listening-compact" : "listening"),
+    isCompact,
   };
 }
 
-/** Without a folder to copy from, the model of the pack listens again. */
-export function setTrialListening(source: string | null): void {
-  const trial = new Directory(root(), TRIAL_NAME);
-  if (trial.exists) trial.delete();
-  if (!source) return;
-  trial.create({ intermediates: true, idempotent: true });
-  for (const { part, name } of VOICE_PACK_FILES) {
-    if (part !== "listening") continue;
-    new File(`file://${source}/${name}`).copy(new File(trial, name));
-  }
+export function isCompactListeningDownloaded(): boolean {
+  return COMPACT_LISTENING_FILES.every(isReady);
 }
 
 export function isVoicePackDownloaded(): boolean {
   return VOICE_PACK_FILES.every(isReady);
 }
 
-let activeDownload: Promise<Result<void>> | null = null;
+type OnProgress = (percent: number) => void;
+
+const activeDownloads = new Map<readonly VoiceFile[], Promise<Result<void>>>();
 
 /** Gets listening and speaking together. Progress goes from 0 to 100. */
-export function downloadVoicePack(
-  onProgress?: (percent: number) => void,
+export const downloadVoicePack = (onProgress?: OnProgress) =>
+  download(VOICE_PACK_FILES, onProgress);
+
+export const downloadCompactListening = (onProgress?: OnProgress) =>
+  download(COMPACT_LISTENING_FILES, onProgress);
+
+function download(
+  files: readonly VoiceFile[],
+  onProgress?: OnProgress,
 ): Promise<Result<void>> {
-  activeDownload ??= downloadMissing(onProgress).finally(() => {
-    activeDownload = null;
-  });
-  return activeDownload;
+  const active =
+    activeDownloads.get(files) ??
+    downloadMissing(files, onProgress).finally(() =>
+      activeDownloads.delete(files),
+    );
+  activeDownloads.set(files, active);
+  return active;
 }
 
 async function downloadMissing(
-  onProgress?: (percent: number) => void,
+  files: readonly VoiceFile[],
+  onProgress?: OnProgress,
 ): Promise<Result<void>> {
-  const missing = VOICE_PACK_FILES.filter((file) => !isReady(file));
+  const missing = files.filter((file) => !isReady(file));
   const missingBytes = totalBytes(missing);
   const lackingBytes = missingBytes + MIN_FREE_BYTES - Paths.availableDiskSpace;
   if (missing.length > 0 && lackingBytes > 0) {
@@ -173,9 +205,10 @@ async function downloadMissing(
     );
   }
 
-  let doneBytes = VOICE_PACK_BYTES - missingBytes;
+  const allBytes = totalBytes(files);
+  let doneBytes = allBytes - missingBytes;
   const report = (bytes: number) =>
-    onProgress?.(Math.floor((bytes / VOICE_PACK_BYTES) * 100));
+    onProgress?.(Math.floor((bytes / allBytes) * 100));
   report(doneBytes);
 
   for (const file of missing) {
@@ -218,6 +251,13 @@ async function getFile(
   }
 }
 
-export function removeVoicePack(): void {
-  if (root().exists) root().delete();
+function remove(part: Part): void {
+  if (directoryOf(part).exists) directoryOf(part).delete();
 }
+
+export function removeVoicePack(): void {
+  remove("listening");
+  remove("speaking");
+}
+
+export const removeCompactListening = () => remove("listening-compact");

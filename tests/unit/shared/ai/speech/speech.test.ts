@@ -6,7 +6,7 @@ const NEEDED = (810 + 280 + 400) * MB;
 const phone = {
   memory: NEEDED,
   hasPack: true,
-  isTrial: false,
+  isCompact: false,
   whisper: ["whisper-base"],
 };
 const calls: string[] = [];
@@ -41,10 +41,13 @@ mock.module("@/shared/ai/models", () => ({
   ],
   isVoicePackDownloaded: () => phone.hasPack,
   getVoicePath: (part: string) => part,
-  getListeningModel: () => ({
-    path: phone.isTrial ? "trial" : "listening",
-    isTrial: phone.isTrial,
-  }),
+  getListeningModel: () =>
+    phone.hasPack || phone.isCompact
+      ? {
+          path: phone.isCompact ? "compact" : "listening",
+          isCompact: phone.isCompact,
+        }
+      : null,
   getAvailableModels: async () => ({
     success: true,
     data: phone.whisper.map((id) => ({ id })),
@@ -95,7 +98,7 @@ beforeEach(async () => {
   Object.assign(phone, {
     memory: NEEDED,
     hasPack: true,
-    isTrial: false,
+    isCompact: false,
     whisper: ["whisper-base"],
   });
   calls.length = 0;
@@ -114,18 +117,24 @@ describe("speech", () => {
     expect(calls).not.toContain("load listening");
   });
 
-  it("a escuta em teste exige menos memória", async () => {
-    phone.isTrial = true;
+  it("a escuta leve exige menos memória", async () => {
+    phone.isCompact = true;
     phone.memory = NEEDED - 500 * MB;
     expect(await loadSpeech()).toEqual({ success: true, data: "full" });
-    expect(calls).toEqual(["load trial", "load speaking"]);
+    expect(calls).toEqual(["load compact", "load speaking"]);
     // The turn must not end early at a period in the middle of a sentence
     expect(hasReliablePeriods()).toBe(false);
     await releaseSpeech();
-    phone.isTrial = false;
+    phone.isCompact = false;
     phone.memory = NEEDED;
     await loadSpeech();
     expect(hasReliablePeriods()).toBe(true);
+  });
+
+  it("o ditado funciona só com a escuta leve", async () => {
+    Object.assign(phone, { hasPack: false, isCompact: true, whisper: [] });
+    expect(await loadListening()).toEqual({ success: true, data: "full" });
+    expect(await loadSpeech()).toMatchObject({ success: false });
   });
 
   it("usa o Whisper quando a memória não basta", async () => {

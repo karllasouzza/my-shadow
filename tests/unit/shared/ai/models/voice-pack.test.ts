@@ -37,28 +37,32 @@ mock.module("@/shared/ai/log", () => ({
 }));
 
 const source = fs.readFileSync("shared/ai/models/voice-pack.ts", "utf8");
+// Two parts have files with the same name, and each has its own content
 const hashes = new Map(
   [
-    ...source.matchAll(/name:\s*"([^"]+)"[^}]*?sha256:\s*"([0-9a-f]{64})"/g),
-  ].map(([, name, hash]) => [name, hash]),
+    ...source.matchAll(
+      /part:\s*"([^"]+)",\s*name:\s*"([^"]+)"[^}]*?sha256:\s*"([0-9a-f]{64})"/g,
+    ),
+  ].map(([, part, name, hash]) => [`${part}/${name}`, hash]),
 );
 mock.module("@/modules/ai-native", () => ({
   // The right content of a file, in this test, is its own name
   async sha256OfFile(path: string) {
     const name = fs.readFileSync(path, "utf8");
-    return hashes.get(name) ?? "another";
+    return hashes.get(`${path.split("/").at(-2)}/${name}`) ?? "another";
   },
 }));
 
 const pack = await import("@/shared/ai/models/voice-pack");
 
-const files = (part: "listening" | "speaking") =>
+const files = (part: Parameters<typeof pack.getVoicePath>[0]) =>
   fs.existsSync(pack.getVoicePath(part))
     ? fs.readdirSync(pack.getVoicePath(part)).sort()
     : [];
 
 beforeEach(() => {
   pack.removeVoicePack();
+  pack.removeCompactListening();
   requested.length = 0;
   goingWrong = null;
   disk.free = 100 * GB;
@@ -150,28 +154,39 @@ describe("voice-pack", () => {
     expect(requested).toHaveLength(11);
   });
 
-  it("usa a escuta em teste só com todos os arquivos, e volta à do pacote", async () => {
-    const usual = { path: pack.getVoicePath("listening"), isTrial: false };
+  it("a escuta leve é baixada à parte e escuta no lugar da maior", async () => {
+    expect(pack.getListeningModel()).toBeNull();
+    await pack.downloadVoicePack();
+    const usual = { path: pack.getVoicePath("listening"), isCompact: false };
     expect(pack.getListeningModel()).toEqual(usual);
 
-    const source = fs.mkdtempSync(`${fileSystem.cacheRoot}/trial-`);
-    const names = pack.VOICE_PACK_FILES.filter(
-      ({ part }) => part === "listening",
-    ).map(({ name }) => name);
-    for (const name of names) fs.writeFileSync(`${source}/${name}`, name);
-    pack.setTrialListening(source);
-    const { path, isTrial } = pack.getListeningModel();
-    expect(isTrial).toBe(true);
-    expect(fs.readdirSync(path).sort()).toEqual([...names].sort());
+    requested.length = 0;
+    const progress: number[] = [];
+    await pack.downloadCompactListening((value) => progress.push(value));
+    expect(requested).toHaveLength(4);
+    expect(progress.at(-1)).toBe(100);
+    expect(pack.COMPACT_LISTENING_BYTES).toBe(135_415_851);
+    expect(pack.getListeningModel()).toEqual({
+      path: pack.getVoicePath("listening-compact"),
+      isCompact: true,
+    });
 
-    fs.rmSync(`${path}/${names[0]}`);
+    pack.removeCompactListening();
     expect(pack.getListeningModel()).toEqual(usual);
-    pack.setTrialListening(null);
-    expect(fs.existsSync(path)).toBe(false);
   });
 
-  it("o download nunca traz a escuta em teste", async () => {
+  it("apagar a voz mantém a escuta leve", async () => {
+    await pack.downloadCompactListening();
     await pack.downloadVoicePack();
-    expect(pack.getListeningModel().isTrial).toBe(false);
+    pack.removeVoicePack();
+    expect(files("speaking")).toEqual([]);
+    expect(pack.getListeningModel()?.isCompact).toBe(true);
+  });
+
+  it("uma escuta leve incompleta não é usada", async () => {
+    goingWrong = { file: "joiner.int8.onnx", how: "content" };
+    expect((await pack.downloadCompactListening()).success).toBe(false);
+    expect(pack.isCompactListeningDownloaded()).toBe(false);
+    expect(pack.getListeningModel()).toBeNull();
   });
 });
