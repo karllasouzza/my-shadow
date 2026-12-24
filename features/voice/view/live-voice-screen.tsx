@@ -2,7 +2,10 @@ import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { openConversation } from "@/features/chat/navigation";
+import {
+  openConversation,
+  startConversation,
+} from "@/features/chat/navigation";
 import type { VoicePhase } from "@/features/voice/model/live-voice-session";
 import {
   useLiveVoice,
@@ -56,6 +59,12 @@ const BLOCKERS: Record<
     message:
       "Baixe um modelo de voz para eu entender sua fala dentro do celular. O Whisper Tiny é o mais leve.",
     action: "Escolher modelo de voz",
+  },
+  speech: {
+    title: "Ainda não consigo falar",
+    message:
+      "Não encontrei neste celular uma voz em português que funcione sem internet. Por enquanto, dá para conversar por escrito.",
+    action: "Conversar por escrito",
   },
   "load-failed": {
     title: "Não consegui me preparar",
@@ -121,8 +130,15 @@ export function LiveVoiceScreen() {
     else router.replace("/");
   };
 
+  const writeInstead = () => {
+    const id = voice.getConversationId();
+    if (id) openConversation(id);
+    else startConversation();
+  };
+
   const solveBlocker = () => {
     if (blocker === "text" || blocker === "voice") router.replace("/models");
+    else if (blocker === "speech") writeInstead();
     else if (blocker === "microphone-blocked") void Linking.openSettings();
     else voice.retry();
   };
@@ -206,12 +222,6 @@ export function LiveVoiceScreen() {
         </ScrollView>
 
         <View className="gap-3 px-5 pt-3">
-          {!voice.canSpeak && !blocker && (
-            <Text className="text-center text-sm text-muted-foreground">
-              Este celular não tem uma voz em português que funcione sem
-              internet, então respondo por escrito.
-            </Text>
-          )}
           {view.action && (
             <Button size="lg" onPress={blocker ? solveBlocker : act}>
               <Text>{view.action}</Text>

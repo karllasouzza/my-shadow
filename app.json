@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.myshadow.app",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#B9B4F0",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
