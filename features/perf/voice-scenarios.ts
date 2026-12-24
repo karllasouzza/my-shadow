@@ -179,9 +179,12 @@ async function speakTurn(
   speech: Speech,
 ) {
   const recording = createRecording(speech);
-  const at: Partial<Record<VoicePhase | "text" | "sound", number>> = {};
+  const at: Partial<
+    Record<VoicePhase | "text" | "sentence" | "sound", number>
+  > = {};
   let timings: CompletionTimings | null = null;
   let newTokens = 0;
+  let firstLength = 0;
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
 
@@ -222,7 +225,11 @@ async function speakTurn(
       conversation.history.push({ role: "assistant", content: written });
       return { success: true };
     },
-    prepareSpeech: speaker.prepare,
+    prepareSpeech: (sentence) => {
+      if (!at.sentence) firstLength = sentence.length;
+      at.sentence ??= Date.now();
+      speaker.prepare(sentence);
+    },
     speak: speaker.speak,
     stopSpeaking: speaker.stop,
     onChange: ({ phase }) => {
@@ -246,6 +253,8 @@ async function speakTurn(
   return {
     understoodMs: fromEnd(at.thinking),
     firstTextMs: fromEnd(at.text),
+    firstSentenceMs: fromEnd(at.sentence!),
+    firstSentenceLength: firstLength,
     firstSoundMs: fromEnd(at.sound),
     newTokens,
     ...(timings as CompletionTimings | null),
