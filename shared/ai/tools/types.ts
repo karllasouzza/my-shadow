@@ -44,9 +44,7 @@ export interface ToolRegistration {
   readonly inputSchema: JSONSchemaObject;
   readonly handler: ToolHandler;
   readonly enabled?: boolean;
-  /** The user must allow each execution, always or while the function says so. */
-  readonly requiresConsent?: boolean | (() => boolean);
-  /** Checked before asking for consent. False fails the execution. */
+  /** Checked before each execution. False fails the execution. */
   readonly isAvailable?: () => Promise<boolean>;
 }
 
@@ -56,7 +54,6 @@ export interface ToolDefinition {
   readonly inputSchema: JSONSchemaObject;
   readonly handler: ToolHandler;
   readonly enabled: boolean;
-  readonly requiresConsent?: boolean | (() => boolean);
   readonly isAvailable?: () => Promise<boolean>;
 }
 
@@ -69,11 +66,6 @@ export type ToolHandler = (
 // ─── Execution Context ───
 export interface ExecutionContext {
   readonly signal?: AbortSignal;
-  /** Without it, tools with `requiresConsent` are always declined. */
-  readonly requestConsent?: (
-    name: string,
-    params: Record<string, unknown>,
-  ) => Promise<boolean>;
 }
 
 // ─── Executor Config ───

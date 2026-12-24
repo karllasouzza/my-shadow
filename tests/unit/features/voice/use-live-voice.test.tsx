@@ -368,7 +368,7 @@ describe("use-live-voice", () => {
     action = {
       kind: "ask_model",
       prompt: "Documento: leite.",
-      ending: "\n\n_Arquivo: lista.txt_",
+      ending: () => "\n\n_Arquivo: lista.txt_",
     };
     const screen = await start();
     await talk("O que tem na lista?");

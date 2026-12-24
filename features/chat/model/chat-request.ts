@@ -1,10 +1,12 @@
 import { normalize } from "@/shared/memory/text";
+import { webQuery } from "./web-request";
 
 /**
  * What the person asked the app to do. The small models that fit in a phone
  * often choose the wrong tool, or say that they saved something and did not.
  */
 export type ChatRequest =
+  | { kind: "search_web"; query: string }
   | { kind: "find_in_files"; query: string }
   | { kind: "read_file"; name: string; about: string }
   | { kind: "list_documents" }
@@ -219,6 +221,9 @@ export function parseChatRequest(
     if (query) return { kind: "find_in_files", query };
   }
 
+  const query = webQuery(text);
+  if (query !== null) return { kind: "search_web", query };
+
   if (LIST_DOCUMENTS.test(words)) return { kind: "list_documents" };
   if (named && (isAboutDocument || READ.test(words))) {
     return QUESTION.test(words) || !READ.test(words)
@@ -274,7 +279,10 @@ export function writingPrompt(request: string): string {
         "",
       )
       .replace(/\s+em\s+um\s+(?:novo\s+)?documento/iu, "")
-      .replace(/(cri|fa[çc]|escrev|mont|prepar)(\p{L}*)\s+um\s+(?:novo\s+)?documento\s+(?:com|sobre)/iu, "Escreva sobre")
+      .replace(
+        /(cri|fa[çc]|escrev|mont|prepar)(\p{L}*)\s+um\s+(?:novo\s+)?documento\s+(?:com|sobre)/iu,
+        "Escreva sobre",
+      )
       .replace(/^(?:guard|salv|anot|registr)\p{L}*/iu, "Escreva"),
   );
   return LONG_TEXT.test(normalize(task))

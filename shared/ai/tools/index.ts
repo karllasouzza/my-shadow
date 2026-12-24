@@ -1,12 +1,6 @@
 import { ToolEngine } from "./engine";
 
-export {
-  answerConsent,
-  denyPendingConsents,
-  pendingConsents$,
-  requestConsent,
-} from "./consent";
-export { createFileTools, FILE_TOOLS } from "./handlers/device-files";
+export { createFileTools } from "./handlers/device-files";
 export { webSearchDefinition } from "./handlers/web-search";
 export type { ToolDefinition } from "./types";
 
