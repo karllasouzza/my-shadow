@@ -31,7 +31,7 @@ export function useChat() {
 
   useEffect(() => {
     if (!model.isReady) return;
-    void getTextEngine().prepareTools(chatTools());
+    void getTextEngine().prepareTools(chatTools([]));
   }, [model.isReady, model.selectedId]);
 
   const resolveCurrentModelId = useCallback(() => {
@@ -132,11 +132,11 @@ export function useChat() {
         conversationId,
         modelId,
         enableThinking: reasoningEnabled,
-        tools: chatTools(),
+        tools: chatTools(messages),
         onToolCall: runChatTool,
         prepare: async () => {
           action = await runAppAction(messages, conversationId);
-          if (!action) return { messages: prompt, tools: chatTools() };
+          if (!action) return { messages: prompt, tools: chatTools(messages) };
           if (action.kind === "answer") return { answer: action.text };
           // What the app already found leaves no reason to offer the tools.
           return { messages: withLastMessage(prompt, action.prompt) };
