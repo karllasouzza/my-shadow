@@ -11,6 +11,10 @@ import {
   leaveConversation,
   startVoiceConversation,
 } from "@/features/chat/navigation";
+import {
+  canExportConversations,
+  exportConversation,
+} from "@/features/chat/utils/export-conversation";
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { useChat } from "@/features/chat/view-model/use-chat";
 import { observer } from "@legendapp/state/react";
@@ -114,6 +118,11 @@ const ChatScreenInner = observer(function ChatScreenInner() {
     startVoiceConversation(chat.conversationId);
   }, [chat]);
 
+  const { conversationId: openId, isGenerating } = chat;
+  // While an answer is being written, the file would come out without it.
+  const canExport =
+    canExportConversations && chat.hasContent && openId && !isGenerating;
+
   return (
     <View style={{ flex: 1 }} className="bg-background">
       <ScreenContainer
@@ -165,6 +174,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         open={optionsOpen}
         onOpenChange={setOptionsOpen}
         onNewConversation={chat.hasContent ? handleNewConversation : undefined}
+        onExport={canExport ? () => void exportConversation(openId) : undefined}
         reasoningEnabled={chat.reasoningEnabled}
         onToggleReasoning={chat.toggleReasoning}
         models={chat.availableModels}
