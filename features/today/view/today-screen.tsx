@@ -14,7 +14,7 @@ import {
   getInvitation,
 } from "@/features/welcome/service/invitation";
 import { getCat } from "@/shared/profile";
-import { getAvailableModels } from "@/shared/ai/models";
+import { getAvailableModels, chatModelArrivals$ } from "@/shared/ai/models";
 import { useValue } from "@legendapp/state/react";
 import { Link, router, useFocusEffect } from "expo-router";
 import {
@@ -51,10 +51,11 @@ export function TodayScreen() {
     }, []),
   );
 
-  // The first download may end with this screen already in front
+  // A download may end with this screen already in front
+  const arrivals = useValue(chatModelArrivals$);
   useEffect(() => {
-    if (downloadStatus === "done") setNeedsModel(false);
-  }, [downloadStatus]);
+    if (arrivals > 0) setNeedsModel(false);
+  }, [arrivals]);
 
   return (
     <ScrollView className="flex-1 bg-background">
