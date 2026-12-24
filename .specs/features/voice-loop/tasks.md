@@ -496,4 +496,6 @@ Proof: `grep -q "if (text_paused)" patches/llama.rn@0.13.0.patch && grep -q "Tex
 ## Handoff
 
 **Dispatched:** nada em andamento
+**Medido no celular em 24/12/2026:** `evidence/voice-after.json`. Duas metas não batidas, à espera da Karlla: VOZ-24 na conversa longa (9,0 s na evidência e 8,4 s em uma rodada depois de encurtar a primeira frase; a meta é 5 s) e VOZ-29 (2.425 MB; a meta é 2.300 MB, com o contexto em 4.096 tokens).
+**Falta ouvir:** a Karlla testar com a própria voz e confirmar o texto da gravação 2, usado na contagem do C11.
 **Settled mid-build:** "sim teremos a parte paga" (Karlla, 24/12/2026): só entram modelos e bibliotecas com uso comercial permitido, então a escuta é o Parakeet
