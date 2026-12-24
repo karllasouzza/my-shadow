@@ -1,5 +1,6 @@
 import type { Profile, Treatment } from "@/database/profile/types";
 import { normalize } from "@/shared/memory/text";
+import { describeCat } from "./cat";
 import { getProfile } from "./store";
 
 interface PromptMessage {
@@ -39,18 +40,28 @@ const ABOUT_WORK =
 const ASKS_FOR_IDEAS =
   /\b(sugest\w*|sugir\w*|suger\w*|dicas?|ideias?|metas?|objetivos?|habitos?|o que (eu )?(faco|fazer|posso fazer)|planej\w*|meu (dia|tempo)|tempo livre)\b/;
 
+/** "me fale de você", "você gosta de leite?": it asks about the cat itself. */
+const ABOUT_THE_CAT =
+  /\b(quem e voce|seu nome|teu nome|se apresent\w*|(fal\w*|cont\w*) (mais )?(sobre|de) voce|voce (e|gosta|tem|sonha|come|dorme|mia|nasceu|sabe miar)|gat[oa]s?)\b/;
+
 /** The other answers go only with a message they may help with. */
 function relatedAnswers(profile: Profile, message: string): string | null {
   const words = normalize(message);
-  const { occupation, goals } = profile;
+  const { occupation, goals, cat } = profile;
   const lines = [
     occupation && ABOUT_WORK.test(words) && `- O que faz: ${occupation}`,
     goals?.length &&
       ASKS_FOR_IDEAS.test(words) &&
       `- Quer mais na vida: ${goals.join(", ")}`,
   ].filter(Boolean);
-  if (lines.length === 0) return null;
-  return `Sobre quem escreve. Ignore se não ajudar:\n${lines.join("\n")}`;
+  const related =
+    lines.length > 0 &&
+    `Sobre quem escreve. Ignore se não ajudar:\n${lines.join("\n")}`;
+  // In every prompt, the small models mixed up the cat and the person
+  const { name, kind } = describeCat(cat);
+  const itself =
+    cat && ABOUT_THE_CAT.test(words) && `Seu nome é ${name}. Você é ${kind}.`;
+  return [itself, related].filter(Boolean).join("\n\n") || null;
 }
 
 type SystemMessage = { role: "system"; content: string };
@@ -93,6 +104,22 @@ const ASKS_NAME =
 const ASKS_OCCUPATION =
   /^(sombra )?(voce (sabe|lembra) )?(com o que|em que|no que|onde|o que) (e que )?eu (trabalho|faco da vida)( mesmo)?$/;
 
+const ASKS_CAT_NAME =
+  /^(e )?(qual (e )?(o )?(seu|teu) nome|(o )?(seu|teu) nome e qual|como (e que )?(voce|vc|tu) se chama)( mesmo)?$/;
+const ASKS_WHO = /^(e )?(quem (e|eh) (voce|vc)|se apresente|quem ta falando)$/;
+const ASKS_CAT_SEX =
+  /^(e )?(voce|vc) (e|eh) (um |uma )?(gato|gata|macho|femea|menino|menina)( ou (um |uma )?(gato|gata|macho|femea|menino|menina))?$/;
+
+function answerAboutCat(words: string, profile: Profile): string | null {
+  const { the, kind } = describeCat(profile.cat);
+  if (ASKS_CAT_NAME.test(words)) return `Eu sou ${the}.`;
+  if (ASKS_CAT_SEX.test(words)) return `Sou ${kind}.`;
+  if (ASKS_WHO.test(words)) {
+    return `Eu sou ${the}, ${kind}. Converso com você por uma IA que roda neste celular.`;
+  }
+  return null;
+}
+
 /**
  * Answers the questions about what the person told. The small models read "a
  * usuária se chama Júlia" and still answered "meu nome é Sócrates".
@@ -101,14 +128,14 @@ export function answerFromProfile(
   message: string,
   profile: Profile = getProfile(),
 ): string | null {
-  const words = normalize(message);
+  const words = normalize(message).replace(/^((oi|ola|ei) )?sombra /, "");
   if (ASKS_NAME.test(words)) {
     return profile.name
       ? `Seu nome é ${profile.name}.`
-      : "Você ainda não me contou. Dá para contar em O que a Sombra sabe, em Sobre você.";
+      : `Você ainda não me contou. Dá para contar em O que ${describeCat(profile.cat).the} sabe, em Sobre você.`;
   }
   if (ASKS_OCCUPATION.test(words) && profile.occupation) {
     return `Você me contou assim: “${profile.occupation}”.`;
   }
-  return null;
+  return answerAboutCat(words, profile);
 }

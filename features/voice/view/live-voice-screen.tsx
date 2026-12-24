@@ -16,6 +16,8 @@ import {
   type VoiceBlocker,
 } from "@/features/voice/view-model/use-live-voice";
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
+import { getCat } from "@/shared/profile";
+import { useValue } from "@legendapp/state/react";
 import { router, useLocalSearchParams } from "expo-router";
 import { MessageCircle, X } from "lucide-react-native";
 import { useRef } from "react";
@@ -129,6 +131,7 @@ function VoiceCaption({ lines: [now, next] }: { lines: Caption }) {
 
 export function LiveVoiceScreen() {
   const insets = useSafeAreaInsets();
+  const cat = useValue(getCat);
   const { height: screenHeight } = useWindowDimensions();
   const { conversationId, pergunta } = useLocalSearchParams<{
     conversationId?: string;
@@ -260,7 +263,7 @@ export function LiveVoiceScreen() {
           )}
           <Text className="text-center text-sm text-muted-foreground">
             Sua voz é entendida aqui no celular e o áudio não é guardado. A voz
-            da Sombra é gerada por computador.
+            {` ${cat.of} é gerada por computador.`}
           </Text>
         </View>
       </View>

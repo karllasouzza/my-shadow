@@ -10,11 +10,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const HIDDEN_CAT = 0.2;
 const PANEL_OVERLAP = 28;
 
-interface StageProps {
+export interface Scene {
   pose: CatPose;
   catHeight: number;
   /** The whole cat, moving, on the floor. */
   isBig?: boolean;
+}
+
+interface StageProps extends Scene {
   label?: string | null;
   title: string;
   children?: ReactNode;

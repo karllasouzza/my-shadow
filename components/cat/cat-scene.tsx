@@ -1,4 +1,6 @@
 import { Text } from "@/components/ui/text";
+import { getCat } from "@/shared/profile";
+import { useValue } from "@legendapp/state/react";
 import { useCallback, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -43,6 +45,7 @@ export function CatScene({
   }, []);
 
   const insets = useSafeAreaInsets();
+  const cat = useValue(getCat);
 
   return (
     <View
@@ -84,7 +87,9 @@ export function CatScene({
         accessible={hasGrass}
         accessibilityRole="button"
         accessibilityLabel={
-          wantsGrass ? "Trazer o gato para casa" : "Levar o gato para passear"
+          wantsGrass
+            ? `Trazer ${cat.the} para casa`
+            : `Levar ${cat.the} para passear`
         }
       >
         <CatFigure pose={pose} height={CAT_HEIGHT} animated={!wantsGrass} />

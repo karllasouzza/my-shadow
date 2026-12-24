@@ -17,7 +17,7 @@ interface FieldProps {
   onChange: (changes: Profile) => void;
 }
 
-function TextField({
+export function TextField({
   label,
   ...props
 }: ComponentProps<typeof Input> & { label: string }) {

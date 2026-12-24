@@ -28,7 +28,7 @@ export type CatalogEntry = Model & {
 /** Listening and speaking come together, so they are one item of the list. */
 const VOICE_PACK: CatalogEntry = {
   id: "voice-pack",
-  displayName: "Escuta e voz da Sombra",
+  displayName: "Escuta e voz",
   description: `Para conversar por voz sem internet. ${VOICE_TERMS_NOTICE}`,
   downloadLink: "",
   fileSizeBytes: VOICE_PACK_BYTES,
@@ -41,7 +41,7 @@ const COMPACT_LISTENING: CatalogEntry = {
   id: "compact-listening",
   displayName: "Escuta leve em português",
   description:
-    "Entende só português e usa bem menos memória. Depois de baixar, escuta no lugar da maior. Para a Sombra falar, baixe também a Escuta e voz.",
+    "Entende só português e usa bem menos memória. Depois de baixar, escuta no lugar da maior. Para eu falar, baixe também a Escuta e voz.",
   downloadLink: "",
   fileSizeBytes: COMPACT_LISTENING_BYTES,
   estimatedRamBytes: 310 * 1024 * 1024,

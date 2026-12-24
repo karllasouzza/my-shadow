@@ -19,6 +19,8 @@ import {
   type VoiceCredit,
 } from "@/features/voice/model/voice-credits";
 import { cn } from "@/lib/utils";
+import { getCat } from "@/shared/profile";
+import { useValue } from "@legendapp/state/react";
 import { ArrowLeft, Play, Square } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -180,6 +182,7 @@ export function VoiceSettings({
   onBack,
 }: VoiceSettingsProps) {
   const insets = useSafeAreaInsets();
+  const cat = useValue(getCat);
   const { height: screenHeight } = useWindowDimensions();
   const [sample, setSample] = useState<SampleState>({
     playing: null,
@@ -208,7 +211,7 @@ export function VoiceSettings({
           <Icon as={ArrowLeft} className="size-6 text-wall-foreground" />
         </Button>
         <Text variant="h3" className="text-wall-foreground">
-          Voz da Sombra
+          Voz {cat.of}
         </Text>
       </View>
 

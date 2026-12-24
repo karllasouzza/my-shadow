@@ -128,7 +128,7 @@ export function useChat() {
         stream.cut.conversationId === conversationId ? stream.cut.messages : 0,
       );
       const prompt = withProfile(recalled);
-      const { treatment } = getProfile();
+      const { treatment, cat } = getProfile();
       const request =
         messages.findLast(({ role }) => role === "user")?.content ?? "";
       const withoutModel = checkForHelp(messages)?.risk === "health";
@@ -145,7 +145,7 @@ export function useChat() {
         polish: (text) =>
           action?.kind === "ask_model" && action.onAnswer
             ? text
-            : agreeWith(text, treatment, request),
+            : agreeWith(text, treatment, request, cat?.sex),
         conversationId,
         modelId,
         enableThinking: reasoningEnabled,

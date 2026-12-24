@@ -156,7 +156,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         cutRef.current.id === id ? cutRef.current.messages : 0,
       );
       const prompt = withProfile(recalled);
-      const { treatment } = getProfile();
+      const { treatment, cat } = getProfile();
       const enough = new AbortController();
       const stop = () => enough.abort();
       signal.addEventListener("abort", stop);
@@ -166,7 +166,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       const isLong = isStory || isWriting;
       /** A text to keep goes to the document as the model wrote it. */
       const polish = (answer: string) =>
-        isLong ? answer : agreeWith(answer, treatment, text);
+        isLong ? answer : agreeWith(answer, treatment, text, cat?.sex);
 
       /** The app saves what it asked the model to write. */
       const keep = (

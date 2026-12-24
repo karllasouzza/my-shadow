@@ -1,4 +1,4 @@
-import type { Treatment } from "@/database/profile/types";
+import type { CatSex, Treatment } from "@/database/profile/types";
 import { normalize } from "@/shared/memory/text";
 
 /**
@@ -66,7 +66,7 @@ const likeCase = (sample: string, text: string) =>
     ? text[0].toUpperCase() + text.slice(1)
     : text;
 
-function buildFix(treatment: "feminine" | "masculine") {
+function buildFix(treatment: "feminine" | "masculine", catEnd: "a" | "o") {
   const isFeminine = treatment === "feminine";
   const [right, wrong] = isFeminine ? ["a", "o"] : ["o", "a"];
   const single = [WELCOME(wrong), ABOUT_PERSON(wrong), OBJECT(wrong)];
@@ -74,9 +74,9 @@ function buildFix(treatment: "feminine" | "masculine") {
 
   return (text: string): string => {
     let fixed = text.replace(BOTH, (_, start: string, at: number) =>
-      // The cat is male, whoever the person is.
+      // The cat agrees with itself, whoever the person is.
       /^obrigad$/iu.test(start) || FIRST_PERSON.test(text.slice(0, at))
-        ? `${start}o`
+        ? start + catEnd
         : start + right,
     );
     for (const pattern of single) {
@@ -120,25 +120,60 @@ const fixNeutral = (text: string): string =>
     .replace(NEUTRAL_WELCOME, (all) => likeCase(all, "boas-vindas"));
 
 const FIXES = {
-  neutral: fixNeutral,
-  feminine: buildFix("feminine"),
-  masculine: buildFix("masculine"),
+  male: {
+    neutral: fixNeutral,
+    feminine: buildFix("feminine", "o"),
+    masculine: buildFix("masculine", "o"),
+  },
+  female: {
+    neutral: fixNeutral,
+    feminine: buildFix("feminine", "a"),
+    masculine: buildFix("masculine", "a"),
+  },
 };
+
+function buildCatFix(sex: CatSex) {
+  const [right, wrong] = sex === "female" ? ["a", "o"] : ["o", "a"];
+  /** "estou muito animad|o" */
+  const aboutItself = word(
+    `((?:estou|sou|fico|fiquei|estava|me\\s+sinto)\\s+(?:aqui,?\\s+)?${BETWEEN}{0,4}${ADJECTIVE})${wrong}`,
+  );
+  /** Not "você é obrigado a ...". */
+  const thanks = new RegExp(
+    `(?<=^|[.!?,]\\s|muito\\s)(obrigad)${wrong}(?!\\s+a\\s|\\p{L})`,
+    "giu",
+  );
+  const kind = /(?<=\bsou\s)(?:um gato|uma gata)(?:\s+pret[oa])?(?!\p{L})/giu;
+
+  return (text: string): string =>
+    text
+      .replace(aboutItself, (_, start: string) => start + right)
+      .replace(thanks, (_, start: string) => start + right)
+      .replace(kind, (all) => {
+        const cat = sex === "female" ? "uma gata" : "um gato";
+        return /pret/iu.test(all) ? `${cat} pret${right}` : cat;
+      });
+}
+const CAT_FIXES = { female: buildCatFix("female"), male: buildCatFix("male") };
 
 /** In a text for or about somebody else, "você" may not be the person. */
 const FOR_SOMEONE_ELSE =
   /\b(escrev\w*|redij\w*|reescrev\w*|traduz\w*|corrij\w*|revis\w*|cartas?|e ?mails?|bilhetes?|convites?|poemas?|contos?|historias?|dialogos?|roteiros?|letra de musica)\b/;
 
 /**
- * Makes an answer agree with how the person wants to be spoken to. Safe to call
- * on an unfinished answer.
+ * Makes an answer agree with how the person wants to be spoken to and, once
+ * chosen, with the sex of the cat. Safe to call on an unfinished answer.
  */
 export function agreeWith(
   answer: string,
   treatment: Treatment | undefined,
   request = "",
+  catSex?: CatSex,
 ): string {
-  if (!treatment) return answer;
+  if (!treatment && !catSex) return answer;
   if (FOR_SOMEONE_ELSE.test(normalize(request))) return answer;
-  return FIXES[treatment](answer);
+  const agreed = treatment
+    ? FIXES[catSex ?? "male"][treatment](answer)
+    : answer;
+  return catSex ? CAT_FIXES[catSex](agreed) : agreed;
 }

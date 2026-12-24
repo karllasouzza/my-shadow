@@ -65,6 +65,12 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="sobre-gato"
+                options={{
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
                 name="sobre-voce/index"
                 options={{
                   animation: "slide_from_right",

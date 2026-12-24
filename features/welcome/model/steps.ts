@@ -1,5 +1,12 @@
 export type Step =
-  "hello" | "name" | "treatment" | "about" | "abilities" | "model" | "ready";
+  | "hello"
+  | "name"
+  | "treatment"
+  | "about"
+  | "cat"
+  | "abilities"
+  | "model"
+  | "ready";
 
 interface Situation {
   /** False for someone who already used the app before these questions. */
@@ -13,7 +20,7 @@ export function welcomeSteps(situation: Situation): Step[] {
   const { isNew, canSaveProfile, needsModel } = situation;
   return [
     ...(isNew ? (["hello"] as const) : []),
-    ...(canSaveProfile ? (["name", "treatment", "about"] as const) : []),
+    ...(canSaveProfile ? (["name", "treatment", "about", "cat"] as const) : []),
     "abilities",
     ...(needsModel ? (["model"] as const) : []),
     "ready",
