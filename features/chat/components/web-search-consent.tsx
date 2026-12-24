@@ -10,14 +10,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { answerConsent, pendingConsents$ } from "@/shared/ai/tools/consent";
+import { answerConsent, pendingConsents$ } from "@/shared/ai/tools";
 import { useValue } from "@legendapp/state/react";
 import { View } from "react-native";
 
 /** Shows the exact text a web search would send and asks before sending it. */
 export function WebSearchConsent() {
   const request = useValue(pendingConsents$)[0];
-  if (!request) return null;
+  if (request?.toolName !== "web_search") return null;
 
   return (
     <AlertDialog

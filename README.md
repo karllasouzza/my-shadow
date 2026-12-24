@@ -89,72 +89,14 @@ Conversations are stored in an MMKV file encrypted with AES-256 (`database/chat`
 
 If the key cannot be read, the app shows a warning and keeps new conversations in memory only. It never falls back to unencrypted storage. The web build has no secure storage, so conversations are not saved there.
 
-## Runtime Optimization
+## On-device AI
 
-My Shadow automatically adapts to your device's hardware. No configuration needed — the app detects available RAM, CPU cores, and GPU capabilities at model load time.
+The `shared/ai` modules run the models on the phone. Settings are chosen when a model loads, from the memory that is free at that moment and the phone's processor, and each conversation keeps what the model has already read, so that a new message does not make it read everything again.
 
-### Three-Tier Device Support
-
-| Tier          | Available RAM | Key Settings                               | Expected Throughput |
-| ------------- | ------------- | ------------------------------------------ | ------------------- |
-| **Budget**    | < 5 GB        | n_ctx=1024, CPU-only, q8_0 KV cache        | 6–8 tok/s           |
-| **Mid-Range** | 5–7 GB        | n_ctx=2048, 50 GPU layers, q8_0 KV cache   | 8–10 tok/s          |
-| **Premium**   | ≥ 7 GB        | n_ctx=4096, full GPU offload, f16 KV cache | 12–15 tok/s         |
-
-### Key Optimizations
-
-- **40–50% RAM reduction** via KV cache quantization (q8_0) on budget/mid-range devices
-- **Crash rate reduced from ~35% → ~3%** on 4 GB devices through adaptive context sizing
-- **Automatic OOM fallback**: if inference fails due to memory pressure, context is halved and retried automatically
-- **mmap model loading** on budget devices reduces cold-start memory by 40–60%
-
-### Transparent by Default
-
-The optimization is fully automatic. Existing API calls (`loadModel`, `streamCompletion`) work unchanged. Advanced users can override any setting:
-
-```typescript
-// Force custom context size (optional)
-await aiRuntime.loadModel(modelId, modelPath, { n_ctx: 512 });
-```
-
-For details, see:
-
-- [Device Profile Reference](docs/runtime/device-profiles.md)
-- [Troubleshooting Guide](docs/runtime/optimization-troubleshooting.md)
-- [Research Notes](docs/research/kv-cache-optimization-research.md)
-
-## AI Runtime Architecture
-
-The `shared/ai` and `shared/device` modules implement the runtime optimization pipeline. All services follow the Dependency Injection pattern so they can be tested without native modules.
-
-### Modules
-
-| Module                   | Location                             | Responsibility                                                                                    |
-| ------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `DeviceDetector`         | `shared/device`                      | Detects device capabilities: total RAM, available RAM (after OS overhead), CPU cores, GPU backend |
-| `RuntimeConfigGenerator` | `shared/ai/runtime-config-generator` | Generates optimal llama.rn config (n_ctx, n_threads, gpu_layers, flash_attn) from device profile  |
-| `MemoryMonitor`          | `shared/ai/memory-monitor`           | Monitors runtime memory pressure; triggers callback at >85% utilization                           |
-| `model-budget`           | `shared/ai/model-budget`             | `calculateMemoryBudget`, `preflightCheck`, `verifyIntegrity` — pure RAM math + optional SHA-256   |
-
-### Device Tiers
-
-| Tier      | Available RAM | KV Cache             | GPU              |
-| --------- | ------------- | -------------------- | ---------------- |
-| Budget    | < 5 GB        | q8_0 (50% reduction) | CPU-only         |
-| Mid-Range | 5–7 GB        | q8_0                 | 50 GPU layers    |
-| Premium   | ≥ 7 GB        | f16 (full precision) | Full GPU offload |
-
-### GPU Backends
-
-- **Metal** — iOS (all devices)
-- **Vulkan** — Android 13+ with Snapdragon/Adreno chipsets
-- **OpenCL** — Android fallback (older OS or non-Snapdragon)
-
-### OS RAM Overhead
-
-iOS reserves 1.5 GB; Android reserves 2.0 GB. Available RAM = total − overhead − currently used.
-
-See [Usage Examples](docs/usage-examples.md) for code samples.
+- [Architecture](docs/ARCHITECTURE.md)
+- [How the settings adapt to the phone](docs/DEVICE-ADAPTABILITY.md)
+- [Measuring performance on a phone](docs/PERFORMANCE.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 ## Learn more
 
@@ -179,7 +121,7 @@ This command will move the starter code to the **app-example** directory and cre
 
 | Dependency | Version | Purpose                    |
 | ---------- | ------- | -------------------------- |
-| llama.rn   | ^0.10.0 | Local GGUF model inference |
+| llama.rn   | 0.13.0  | Local GGUF model inference |
 
 | react-native-mmkv | ^4.3.1 | Encrypted key-value storage |
 | expo-secure-store | ~15.0.8 | Secure credential storage |

@@ -1,0 +1,12 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["expo.modules.ainative.AiNativeModule"],
+    "gradleAarProjects": [
+      {
+        "name": "sherpa-onnx",
+        "aarFilePath": "android/libs/sherpa-onnx-static-link-onnxruntime-2.0.4.aar"
+      }
+    ]
+  }
+}

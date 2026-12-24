@@ -1,6 +1,7 @@
-import type { LlamaContext } from "llama.rn";
+import { fail, ok, type Result } from "@/shared/utils/app-error";
+import type { LlamaContext, NativeCompletionResult, TokenData } from "llama.rn";
 import { aiDebug, aiInfo } from "../log";
-import { STOP_WORDS } from "./constants";
+import { STOP_RETRY_MS, STOP_WORDS } from "./constants";
 import { ThinkTagParser } from "./think-tag-parser";
 import { toToolCalls, type RawToolCall } from "./tool-execution";
 import {
@@ -11,12 +12,9 @@ import {
   Message,
   StreamAccumulator,
   StreamEvent,
-  fail,
-  ok,
-  type Result,
 } from "./types";
 
-export function createAccumulator(): StreamAccumulator {
+function createAccumulator(): StreamAccumulator {
   return {
     text: "",
     reasoning: "",
@@ -69,12 +67,23 @@ export function createStreamConfig(
   return streamConfig;
 }
 
-interface TokenData {
-  token: string;
-  reasoning_content?: string;
+/** Size of the prompt exactly as the model will receive it. */
+export async function countPromptTokens(
+  context: LlamaContext,
+  messages: readonly Message[],
+  options: GenerateOptions,
+  toolDefinitions?: unknown[],
+): Promise<number> {
+  const params = createStreamConfig(messages, options, {}, toolDefinitions);
+  const { prompt } = await context.getFormattedChat(
+    params.messages as Parameters<LlamaContext["getFormattedChat"]>[0],
+    null,
+    params,
+  );
+  return (await context.tokenize(prompt)).tokens.length;
 }
 
-export function processTokenChunk(
+function processTokenChunk(
   tokenData: TokenData,
   accumulator: StreamAccumulator,
   thinkParser: ThinkTagParser,
@@ -124,26 +133,24 @@ function appendParsed(
   return events;
 }
 
-interface RawTimings {
-  prompt_n?: number;
-  predicted_n?: number;
-  predicted_ms?: number;
-  prompt_ms?: number;
-}
-
-export function collectOutput(
+function collectOutput(
   accumulator: StreamAccumulator,
-  timingsData?: RawTimings,
+  result: Partial<NativeCompletionResult>,
 ): CompletionOutput {
-  const timings: CompletionTimings | null = timingsData
+  const raw = result.timings;
+  const timings: CompletionTimings | null = raw
     ? {
-        promptTokens: timingsData.prompt_n ?? 0,
-        generatedTokens: timingsData.predicted_n ?? 0,
-        totalMs: (timingsData.predicted_ms ?? 0) + (timingsData.prompt_ms ?? 0),
-        tokensPerSecond:
-          timingsData.predicted_ms && timingsData.predicted_n
-            ? (timingsData.predicted_n / timingsData.predicted_ms) * 1000
-            : 0,
+        promptTokens: raw.prompt_n,
+        // raw.cache_n counts the whole cache here, new tokens included
+        cachedTokens: Math.max(
+          0,
+          (result.tokens_evaluated ?? 0) - raw.prompt_n,
+        ),
+        generatedTokens: raw.predicted_n,
+        totalMs: raw.predicted_ms + raw.prompt_ms,
+        tokensPerSecond: raw.predicted_ms
+          ? (raw.predicted_n / raw.predicted_ms) * 1000
+          : 0,
         timeToFirstToken: accumulator.ttftMs ?? 0,
       }
     : null;
@@ -162,7 +169,8 @@ export async function runStream(
   options: GenerateOptions,
   config: ContextConfig,
   toolDefinitions?: unknown[],
-  onStop?: (stop: () => void) => void,
+  /** Tokens left in the cache, also when the request was cancelled. */
+  onCacheSize?: (tokens: number) => void,
 ): Promise<Result<CompletionOutput>> {
   const accumulator = createAccumulator();
   const thinkParser = new ThinkTagParser();
@@ -184,9 +192,16 @@ export async function runStream(
   });
 
   try {
-    const { promise, stop } = await context.parallel.completion(
-      streamConfig,
-      (_slotId: number, tokenData: TokenData) => {
+    let retry: ReturnType<typeof setInterval> | undefined;
+    const stop = () => {
+      void context.stopCompletion();
+      // A stop that comes just before the native call starts is lost
+      retry ??= setInterval(() => void context.stopCompletion(), STOP_RETRY_MS);
+    };
+    options.abortSignal?.addEventListener("abort", stop, { once: true });
+
+    const result = await context
+      .completion(streamConfig, (tokenData) => {
         if (options.abortSignal?.aborted) return;
 
         const events = processTokenChunk(
@@ -200,25 +215,12 @@ export async function runStream(
         for (const event of events) {
           options.onEvent?.(event);
         }
-      },
-    );
-
-    // Expose stop function to the engine
-    if (onStop) {
-      onStop(stop);
-    }
-
-    // Store stop function for external access (engine sets this)
-    if (options.abortSignal) {
-      const abortHandler = () => {
-        stop();
-      };
-      options.abortSignal.addEventListener("abort", abortHandler, {
-        once: true,
+      })
+      .finally(() => {
+        clearInterval(retry);
+        options.abortSignal?.removeEventListener("abort", stop);
       });
-    }
-
-    const result = await promise;
+    onCacheSize?.(result.tokens_cached ?? 0);
 
     if (options.abortSignal?.aborted) {
       return fail("ABORTED", "Generation aborted");
@@ -243,16 +245,12 @@ export async function runStream(
     accumulator.toolCalls = toToolCalls(
       result.tool_calls as RawToolCall[] | undefined,
     );
-    for (const call of accumulator.toolCalls) {
-      options.onEvent?.({ type: "tool_call", call });
-    }
 
-    const output = collectOutput(
-      accumulator,
-      result.timings as RawTimings | undefined,
-    );
+    const output = collectOutput(accumulator, result);
 
     aiInfo("STREAM:done", `tokens=${output.timings?.generatedTokens ?? 0}`, {
+      cachedTokens: output.timings?.cachedTokens,
+      promptTokens: output.timings?.promptTokens,
       textLen: output.text.length,
       toolCalls: output.toolCalls.length,
       hasReasoning: !!output.reasoning,

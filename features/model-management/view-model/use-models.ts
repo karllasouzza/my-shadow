@@ -1,21 +1,71 @@
+import { VOICE_TERMS_NOTICE } from "@/features/voice/model/voice-credits";
 import {
+  COMPACT_LISTENING_BYTES,
+  downloadCompactListening,
   downloadModelById,
-  getDownloadedModels,
-  removeDownloadedModel,
-} from "@/shared/ai/manager";
-import { findWhisperModelById, WHISPER_CATALOG } from "@/shared/ai/stt/catalog";
-import { WhisperModel } from "@/shared/ai/stt/types";
-import {
+  downloadVoicePack,
   findModelById,
-  getAllModels,
-} from "@/shared/ai/text-generation/catalog";
-import { Model } from "@/shared/ai/types/model";
+  findWhisperModelById,
+  getOfferedModels,
+  getDownloadedModels,
+  isCompactListeningDownloaded,
+  isVoicePackDownloaded,
+  removeCompactListening,
+  removeDownloadedModel,
+  removeVoicePack,
+  VOICE_PACK_BYTES,
+  WHISPER_CATALOG,
+  type Model,
+} from "@/shared/ai/models";
+import { releaseSpeech } from "@/shared/ai/speech";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ModelItemStatus } from "./types";
 
-export type CatalogEntry = (Model | WhisperModel) & {
-  modelCategory: "llm" | "whisper";
+export type CatalogEntry = Model & {
+  modelCategory: "llm" | "voice" | "whisper";
 };
+
+/** Listening and speaking come together, so they are one item of the list. */
+const VOICE_PACK: CatalogEntry = {
+  id: "voice-pack",
+  displayName: "Escuta e voz da Sombra",
+  description: `Para conversar por voz sem internet. ${VOICE_TERMS_NOTICE}`,
+  downloadLink: "",
+  fileSizeBytes: VOICE_PACK_BYTES,
+  estimatedRamBytes: 1100 * 1024 * 1024,
+  modelType: "bin",
+  modelCategory: "voice",
+};
+
+const COMPACT_LISTENING: CatalogEntry = {
+  id: "compact-listening",
+  displayName: "Escuta leve em português",
+  description:
+    "Entende só português e usa bem menos memória. Depois de baixar, escuta no lugar da maior. Para a Sombra falar, baixe também a Escuta e voz.",
+  downloadLink: "",
+  fileSizeBytes: COMPACT_LISTENING_BYTES,
+  estimatedRamBytes: 310 * 1024 * 1024,
+  modelType: "bin",
+  modelCategory: "voice",
+};
+
+/** They have several files, so they are not kept with the other models. */
+const VOICE_MODELS = [
+  {
+    entry: VOICE_PACK,
+    isDownloaded: isVoicePackDownloaded,
+    download: downloadVoicePack,
+    remove: removeVoicePack,
+  },
+  {
+    entry: COMPACT_LISTENING,
+    isDownloaded: isCompactListeningDownloaded,
+    download: downloadCompactListening,
+    remove: removeCompactListening,
+  },
+];
+const findVoiceModel = (id: string) =>
+  VOICE_MODELS.find(({ entry }) => entry.id === id);
 
 export function useModels() {
   const [isLoading, setIsLoading] = useState(false);
@@ -30,20 +80,22 @@ export function useModels() {
 
   const catalog = useMemo((): CatalogEntry[] => {
     try {
-      const llm: CatalogEntry[] = getAllModels().map((m) => ({
-        ...m,
-        modelCategory: "llm" as const,
-      }));
+      const llm: CatalogEntry[] = getOfferedModels(downloadedModelIds).map(
+        (m) => ({
+          ...m,
+          modelCategory: "llm" as const,
+        }),
+      );
       const whisper: CatalogEntry[] = WHISPER_CATALOG.map((m) => ({
         ...m,
         modelCategory: "whisper" as const,
       }));
-      return [...llm, ...whisper];
+      return [...llm, ...VOICE_MODELS.map(({ entry }) => entry), ...whisper];
     } catch (error) {
       console.error("Failed to load model catalog", error);
       return [];
     }
-  }, []);
+  }, [downloadedModelIds]);
 
   useEffect(() => {
     let isMounted = true;
@@ -53,7 +105,12 @@ export function useModels() {
         const result = await getDownloadedModels();
         if (!result.success) throw new Error(result.error.message);
         if (isMounted) {
-          setDownloadedModelIds(Object.keys(result.data));
+          setDownloadedModelIds([
+            ...Object.keys(result.data),
+            ...VOICE_MODELS.filter(({ isDownloaded }) => isDownloaded()).map(
+              ({ entry }) => entry.id,
+            ),
+          ]);
         }
       } catch (error) {
         console.error("Failed to read downloaded models", error);
@@ -99,6 +156,15 @@ export function useModels() {
     setIsLoading(true);
     setErrorMessage(null);
     try {
+      const voice = findVoiceModel(modelId);
+      if (voice) {
+        setDownloadingModelId(modelId);
+        setDownloadProgress(0);
+        const result = await voice.download(setDownloadProgress);
+        if (!result.success) setErrorMessage(result.error.message);
+        return;
+      }
+
       const model = findModelById(modelId) ?? findWhisperModelById(modelId);
       if (!model) {
         setErrorMessage("Modelo não encontrado no catálogo.");
@@ -133,6 +199,12 @@ export function useModels() {
   const removeModel = useCallback(async (modelId: string) => {
     setErrorMessage(null);
     try {
+      const voice = findVoiceModel(modelId);
+      if (voice) {
+        await releaseSpeech();
+        voice.remove();
+        return;
+      }
       const result = await removeDownloadedModel(modelId);
       if (!result.success) {
         setErrorMessage(result.error.message);

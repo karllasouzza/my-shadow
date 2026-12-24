@@ -1,14 +1,13 @@
 import { generateUUID } from "@/shared/random-id";
+import { fail, ok, type Result } from "@/shared/utils/app-error";
 import { aiInfo } from "../log";
 import type {
-    CompletionOutput,
-    GenerateOptions,
-    Message,
-    Result,
-    ToolCall,
-    ToolResultForEngine,
+  CompletionOutput,
+  GenerateOptions,
+  Message,
+  ToolCall,
+  ToolResultForEngine,
 } from "./types";
-import { fail, ok } from "./types";
 
 interface ToolExecutionResult {
   readonly toolCallId: string;
@@ -30,7 +29,7 @@ export function toToolCalls(
   }));
 }
 
-export function shouldContinueLoop(
+function shouldContinueLoop(
   toolCalls: readonly ToolCall[],
   iteration: number,
   maxIterations: number,
@@ -38,7 +37,7 @@ export function shouldContinueLoop(
   return toolCalls.length > 0 && iteration < maxIterations;
 }
 
-export function buildToolMessages(
+function buildToolMessages(
   assistantText: string,
   toolCalls: readonly ToolCall[],
   results: readonly ToolExecutionResult[],
@@ -68,7 +67,24 @@ export function buildToolMessages(
   return messages;
 }
 
-export async function executeAllToolCalls(
+/** Resolves to null as soon as the request is cancelled. */
+function untilAborted<T>(
+  work: Promise<T>,
+  signal?: AbortSignal,
+): Promise<T | null> {
+  if (!signal) return work;
+  let stop = () => {};
+  const aborted = new Promise<null>((resolve) => {
+    stop = () => resolve(null);
+    signal.addEventListener("abort", stop, { once: true });
+    if (signal.aborted) stop();
+  });
+  return Promise.race([work, aborted]).finally(() =>
+    signal.removeEventListener("abort", stop),
+  );
+}
+
+async function executeAllToolCalls(
   toolCalls: readonly ToolCall[],
   onToolCall: (
     name: string,
@@ -95,7 +111,10 @@ export async function executeAllToolCalls(
         parameters = {};
       }
 
-      const result = await onToolCall(tc.function.name, parameters);
+      const result = await untilAborted(
+        onToolCall(tc.function.name, parameters),
+        signal,
+      );
       if (result === null) {
         return {
           toolCallId: tc.id,
@@ -124,7 +143,7 @@ export async function runToolPipeline(
     }
 
     const result = await completionFn(history);
-    if (!result.ok) return result;
+    if (!result.success) return result;
 
     lastResult = result.data;
 

@@ -201,3 +201,6 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# downloaded by scripts/get-sherpa.mjs
+modules/ai-native/android/libs/

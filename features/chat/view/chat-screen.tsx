@@ -6,6 +6,7 @@ import ChatBottomBar from "@/features/chat/components/chat-bottom-bar";
 import type { ChatActivity } from "@/features/chat/components/chat-cat";
 import type { StreamingMessage } from "@/features/chat/view-model/hooks/useStreamingGeneration";
 import { ChatOptions } from "@/features/chat/components/chat-options";
+import { useCachePersistence } from "@/features/chat/view-model/hooks/useCachePersistence";
 import {
   leaveConversation,
   startVoiceConversation,
@@ -18,7 +19,9 @@ import { EllipsisVertical } from "lucide-react-native";
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { ContextNotice } from "../components/context-notice";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FileAccessConsent } from "../components/file-access-consent";
 import { MessagesList } from "../components/messages-list";
 import { WebSearchConsent } from "../components/web-search-consent";
 
@@ -38,6 +41,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
   const ScreenContainer = KeyboardAvoidingView;
 
   const chat = useChat();
+  useCachePersistence();
   const [inputText, setInputText] = useState("");
   const [optionsOpen, setOptionsOpen] = useState(false);
 
@@ -138,6 +142,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
 
         {/* Messages List (extracted) */}
         <MessagesList chat={chat} onChooseModel={openOptions} />
+        <ContextNotice cutMessages={chat.cutMessages} />
 
         {/* Chat Bottom Bar */}
         <ChatBottomBar
@@ -171,6 +176,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         onSelectWhisper={chat.handleLoadWhisperModel}
       />
       <WebSearchConsent />
+      <FileAccessConsent />
     </View>
   );
 });

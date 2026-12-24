@@ -1,50 +1,17 @@
+import type { AppError } from "@/shared/utils/app-error";
 import type { ContextParams } from "llama.rn";
 
 // ─── Branded Types ───
 export type ModelId = string & { readonly __brand: "ModelId" };
 
-// ─── Error Types ───
-export type EngineErrorCode =
-  | "MODEL_NOT_LOADED"
-  | "LOAD_FAILED"
-  | "OOM"
-  | "INSUFFICIENT_MEMORY"
-  | "GENERATION_FAILED"
-  | "ABORTED"
-  | "EMPTY_RESPONSE"
-  | "INVALID_CONFIG"
-  | "UNKNOWN";
-
-export interface EngineError {
-  readonly code: EngineErrorCode;
-  readonly message: string;
-  readonly cause?: unknown;
-}
-
-// ─── Result Type ───
-export type Result<T> =
-  | { readonly ok: true; readonly data: T }
-  | { readonly ok: false; readonly error: EngineError };
-
-export function ok<T>(data: T): Result<T> {
-  return { ok: true, data };
-}
-
-export function fail(
-  code: EngineErrorCode,
-  message: string,
-  cause?: unknown,
-): Result<never> {
-  return { ok: false, error: { code, message, cause } };
-}
-
 // ─── Stream Events (discriminated union) ───
 export type StreamEvent =
   | { readonly type: "text"; readonly token: string }
   | { readonly type: "thinking"; readonly token: string }
-  | { readonly type: "tool_call"; readonly call: ToolCall }
+  /** Sent before the answer: oldest messages the model will not read. */
+  | { readonly type: "context"; readonly cutMessages: number }
   | { readonly type: "done"; readonly output: CompletionOutput }
-  | { readonly type: "error"; readonly error: EngineError };
+  | { readonly type: "error"; readonly error: AppError };
 
 // ─── Tool Call Types ───
 export interface ToolCall {
@@ -64,7 +31,10 @@ export interface CompletionOutput {
 }
 
 export interface CompletionTimings {
+  /** Tokens read from the prompt, without the ones already in the cache. */
   readonly promptTokens: number;
+  /** Tokens of the prompt reused from the cache; absent in old messages. */
+  readonly cachedTokens?: number;
   readonly generatedTokens: number;
   readonly totalMs: number;
   readonly tokensPerSecond: number;
@@ -82,7 +52,17 @@ export interface EngineState {
 
 // ─── Generation Options ───
 export interface GenerateOptions {
+  /**
+   * The conversation as the next request will repeat it, when the messages of
+   * this one carry something extra. Also used if they do not fit the context.
+   */
+  readonly history?: readonly Message[];
+  /** Requests with the same id share the cache and the point of the cut. */
+  readonly conversationId?: string;
+  /** -1 lets the model write until the context is full. */
   readonly maxTokens?: number;
+  /** Keeps half of the context free for the answer. */
+  readonly isLongReply?: boolean;
   readonly temperature?: number;
   readonly enableThinking?: boolean;
   readonly abortSignal?: AbortSignal;
@@ -110,13 +90,13 @@ export interface ToolResultForEngine {
   readonly errorCode?: string;
 }
 
-export interface JSONSchemaObject {
+interface JSONSchemaObject {
   readonly type: "object";
   readonly properties: Record<string, JSONSchemaProperty>;
   readonly required?: readonly string[];
 }
 
-export interface JSONSchemaProperty {
+interface JSONSchemaProperty {
   readonly type: string;
   readonly description?: string;
   readonly enum?: readonly string[];
@@ -136,8 +116,6 @@ export interface Message {
 }
 
 // ─── Config Types ───
-export type RamTier = "low" | "mid" | "high";
-
 export type ContextConfig = Omit<ContextParams, "model">;
 export interface LoadedModel {
   readonly id: ModelId;

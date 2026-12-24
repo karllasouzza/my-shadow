@@ -1,0 +1,434 @@
+import { observable } from "@legendapp/state";
+import { beforeEach, describe, expect, it, mock } from "bun:test";
+import React from "react";
+// @ts-expect-error react-test-renderer ships no types
+import { act, create } from "react-test-renderer";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+let log: string[] = [];
+let onAppState: (status: string) => void = () => {};
+let isChatAnswering = false;
+let heard: ((audio: Int16Array) => void) | null = null;
+let isLive = false;
+let models: object = { listening: "full" };
+let finishLoading = () => {};
+
+mock.module("react-native", () => ({
+  Platform: { OS: "android" },
+  AppState: {
+    currentState: "active",
+    addEventListener: (_: string, listener: typeof onAppState) => {
+      onAppState = listener;
+      return { remove() {} };
+    },
+  },
+}));
+mock.module("react-native-reanimated", () => ({
+  useSharedValue: () => React.useRef({ set() {} }).current,
+}));
+mock.module("expo-audio", () => ({
+  AudioModule: {
+    getRecordingPermissionsAsync: async () => ({ granted: true }),
+  },
+}));
+mock.module("expo-keep-awake", () => ({
+  activateKeepAwakeAsync: async () => {},
+  deactivateKeepAwake: async () => {},
+}));
+mock.module("@/database/chat", () => ({
+  default: observable({ conversations: {} }),
+}));
+mock.module("@/features/chat/model/chat-message", () => ({
+  createChatMessage: (role: string, content: string) => ({ role, content }),
+}));
+interface Saved {
+  role: string;
+  content: string;
+  helpRisk?: string;
+}
+let saved: Saved[] = [];
+const conversation = {
+  create: () => "a",
+  addMessage: (_: string, message: Saved) => void saved.push(message),
+  getMessages: () => saved,
+};
+let said = "Oi";
+let hearing: Promise<string> | null = null;
+let spoken: string[] = [];
+let asked: { conversationId?: string } = {};
+let prompt: { role: string; content: string }[] = [];
+let kept: unknown[] = [];
+let keptResult: object = {};
+let story: object | undefined;
+let action: object | null = null;
+let onLostAudio = () => {};
+let releaseSentence: (() => void) | null = null;
+let holdSpeech = false;
+mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
+  useConversation: () => conversation,
+}));
+mock.module("@/shared/memory", () => ({
+  recall: () => ({ messages: [], memoryIds: [] }),
+}));
+mock.module("@/features/voice/service/transcriber", () => ({
+  transcribeTurn: async () => "Oi",
+  isTurnFinished: () => false,
+}));
+mock.module("@/features/voice/service/microphone", () => ({
+  createEars: () => ({
+    listen: ({ signal, onText }: { signal: AbortSignal; onText?: object }) => {
+      log.push("listen");
+      isLive = !!onText;
+      return new Promise((resolve) => {
+        heard = resolve;
+        signal.addEventListener("abort", () => {
+          log.push("close microphone");
+          resolve(null);
+        });
+      });
+    },
+    understand: async () => (hearing ? await hearing : said),
+  }),
+}));
+mock.module("@/features/voice/service/speaker", () => ({
+  createSpeaker: (lost: () => void) => {
+    onLostAudio = lost;
+    return {
+      prepare() {},
+      rest() {},
+      async speak(sentence: string) {
+        spoken.push(sentence);
+        if (holdSpeech) await new Promise<void>((r) => (releaseSentence = r));
+      },
+      stop() {
+        log.push("stop sound");
+        releaseSentence?.();
+      },
+    };
+  },
+}));
+mock.module("@/features/voice/service/voice-models", () => ({
+  async loadVoiceModels() {
+    log.push("load");
+    await new Promise<void>((resolve) => (finishLoading = resolve));
+    log.push("loaded");
+    return models;
+  },
+}));
+mock.module("@/shared/ai/speech", () => ({
+  releaseSpeech: async () => void log.push("release"),
+}));
+mock.module("@/shared/ai/text-generation", () => ({
+  voiceCacheId: (id: string) => `voice:${id}`,
+  getTextEngine: () => ({
+    getState: () => ({ modelId: "m", isGenerating: isChatAnswering }),
+    prepareConversation: async () => void log.push("read conversation"),
+    async generate(messages: typeof prompt, options: object) {
+      prompt = messages;
+      log.push("answer");
+      asked = options;
+      return { success: true, data: { text: "Olá" } };
+    },
+  }),
+}));
+
+mock.module("@/shared/ai/tools", () => ({
+  denyPendingConsents: () => log.push("deny"),
+}));
+mock.module("@/shared/documents", () => ({
+  getDocument: (id: string) => ({ title: `Título ${id}` }),
+}));
+mock.module("@/features/chat/model/app-action", () => ({
+  runAppAction: async () => action,
+  withLastMessage: (messages: object[], content: string) => [
+    ...messages,
+    { role: "user", content },
+  ],
+}));
+mock.module("@/features/voice/service/keep-story", () => ({
+  lastStory: () => story,
+  keepStory: (...told: unknown[]) => {
+    kept.push(told);
+    return keptResult;
+  },
+}));
+
+const { useLiveVoice } =
+  await import("@/features/voice/view-model/use-live-voice");
+
+let voice: ReturnType<typeof useLiveVoice>;
+function Screen() {
+  voice = useLiveVoice({ conversationId: null });
+  return null;
+}
+const wait = (ms = 5) => act(() => Bun.sleep(ms));
+
+async function open() {
+  let screen: { unmount: () => void };
+  await act(async () => {
+    screen = create(<Screen />);
+    await Bun.sleep(5);
+  });
+  return screen!;
+}
+
+beforeEach(() => {
+  log = [];
+  isChatAnswering = false;
+  models = { listening: "full" };
+  saved = [];
+  said = "Oi";
+  spoken = [];
+  kept = [];
+  keptResult = { documentIds: ["d1"] };
+  story = undefined;
+  action = null;
+  holdSpeech = false;
+  releaseSentence = null;
+});
+
+describe("use-live-voice", () => {
+  it("carrega a voz antes de ouvir", async () => {
+    const screen = await open();
+    expect(log).toEqual(["load"]);
+    expect(voice.state).toBeNull();
+
+    finishLoading();
+    await wait();
+
+    expect(log).toEqual(["load", "loaded", "read conversation", "listen"]);
+    expect(voice.state).toMatchObject({ phase: "listening", notice: null });
+    expect(isLive).toBe(true);
+    act(() => screen.unmount());
+  });
+
+  it("para ao ir para segundo plano", async () => {
+    const screen = await open();
+    finishLoading();
+    await wait();
+    log = [];
+
+    act(() => onAppState("background"));
+    await wait();
+
+    expect(log).toContain("close microphone");
+    expect(log).toContain("stop sound");
+    expect(voice.state?.phase).toBe("paused");
+    act(() => screen.unmount());
+  });
+
+  it("espera a resposta do chat", async () => {
+    const screen = await open();
+    finishLoading();
+    await wait();
+    isChatAnswering = true;
+    heard!(new Int16Array(1));
+    await wait(250);
+    expect(voice.state?.phase).toBe("thinking");
+    expect(log).not.toContain("answer");
+
+    isChatAnswering = false;
+    await wait(250);
+    expect(log).toContain("answer");
+    act(() => screen.unmount());
+  });
+
+  it("fala e mostra a ajuda sem chamar o modelo", async () => {
+    said = "Não quero mais viver.";
+    const screen = await open();
+    finishLoading();
+    await wait();
+    heard!(new Int16Array(1));
+    await wait(20);
+
+    expect(log).not.toContain("answer");
+    expect(voice.helpRisk).toBe("life");
+    expect(voice.state?.reply).toContain("Ligue para o CVV, no 188");
+    expect(spoken.join(" ")).toContain("cento e oitenta e oito");
+    expect(saved.at(-1)).toMatchObject({
+      role: "assistant",
+      helpRisk: "life",
+      content: voice.state!.reply,
+    });
+
+    // The next answers still come from the app, and the contacts stay
+    said = "Eu não sei o que fazer.";
+    heard!(new Int16Array(1));
+    await wait(20);
+    expect(log).not.toContain("answer");
+    expect(voice.helpRisk).toBe("life");
+
+    said = "Não é isso.";
+    heard!(new Int16Array(1));
+    await wait(20);
+    expect(log).toContain("answer");
+    expect(voice.helpRisk).toBeNull();
+    act(() => screen.unmount());
+  });
+
+  it("conta uma história sem limite de tamanho", async () => {
+    said = "Conta uma história de um gato.";
+    const screen = await open();
+    finishLoading();
+    await wait();
+    heard!(new Int16Array(1));
+    await wait(20);
+
+    expect(asked).toMatchObject({ maxTokens: -1, isLongReply: true });
+    expect(spoken).toEqual(["Olá"]);
+    // Only the story stays in the conversation
+    expect(saved.map(({ content }) => content)).toEqual([said, "Olá"]);
+    expect(kept).toEqual([[said, "Olá", "a", undefined]]);
+    expect(saved.at(-1)).toMatchObject({ documentIds: ["d1"] });
+    act(() => screen.unmount());
+  });
+
+  async function talk(text: string) {
+    said = text;
+    heard!(new Int16Array(1));
+    await wait(20);
+  }
+  async function start() {
+    const screen = await open();
+    finishLoading();
+    await wait();
+    return screen;
+  }
+
+  it("continua a história mesmo depois de outro assunto", async () => {
+    const screen = await start();
+    story = { id: "d1", text: "Era uma vez um gato." };
+    await talk("Que bom que gostou!");
+    expect(kept).toEqual([]);
+    await talk("Continua a história.");
+    expect(kept).toEqual([["Continua a história.", "Olá", "a", story]]);
+    expect(prompt.at(-2)).toEqual({
+      role: "assistant",
+      content: "Era uma vez um gato.",
+    });
+    // Right after the story, one word is enough
+    await talk("Continua.");
+    expect(kept).toHaveLength(2);
+    act(() => screen.unmount());
+  });
+
+  it("fala quando a história não pôde ser guardada", async () => {
+    keptResult = { problem: "Não cabem mais documentos." };
+    const screen = await start();
+    await talk("Conta uma história de um gato.");
+    expect(spoken.join(" ")).toContain("Não cabem mais documentos.");
+    expect(saved.at(-1)?.content).toBe("Olá");
+    act(() => screen.unmount());
+  });
+
+  it("o app executa o pedido e fala o que fez, sem o modelo", async () => {
+    action = {
+      kind: "answer",
+      text: "Tenho 2 documentos guardados: “Título um” e “Título dois”.",
+      documentIds: ["1", "2"],
+    };
+    const screen = await start();
+    await talk("Quais documentos você tem?");
+    expect(log).not.toContain("answer");
+    expect(spoken.join(" ").match(/Título um/g)).toHaveLength(1);
+    expect(saved.at(-1)).toMatchObject({ documentIds: ["1", "2"] });
+    act(() => screen.unmount());
+  });
+
+  it("lê o documento enquanto escreve, e guarda no fim", async () => {
+    const written: string[] = [];
+    action = {
+      kind: "ask_model",
+      prompt: "Escreva o resumo.",
+      onAnswer: (text: string) => {
+        written.push(text);
+        return ["d9"];
+      },
+    };
+    const screen = await start();
+    await talk("Crie um documento com o resumo da conversa.");
+    expect(spoken).toEqual(["Olá"]);
+    expect(written).toEqual(["Olá"]);
+    expect(prompt.at(-1)?.content).toContain("Escreva o resumo.");
+    expect(prompt[0].content).not.toContain("frases curtas");
+    expect(saved.at(-1)).toMatchObject({ documentIds: ["d9"] });
+    act(() => screen.unmount());
+  });
+
+  it("responde sobre um documento com o que está nele", async () => {
+    action = {
+      kind: "ask_model",
+      prompt: "Documento: leite.",
+      ending: "\n\n_Arquivo: lista.txt_",
+    };
+    const screen = await start();
+    await talk("O que tem na lista?");
+    expect(prompt.at(-1)?.content).toContain("Documento: leite.");
+    expect(spoken).toEqual(["Olá"]);
+    expect(saved.at(-1)?.content).toBe("Olá\n\n_Arquivo: lista.txt_");
+    expect(asked.conversationId).toBe("voice:a");
+    act(() => screen.unmount());
+  });
+
+  it("pausa a conversa quando outro app toma o áudio", async () => {
+    holdSpeech = true;
+    const screen = await start();
+    await talk("Oi");
+    expect(voice.state?.phase).toBe("speaking");
+    act(() => onLostAudio());
+    await wait();
+    expect(voice.state?.phase).toBe("paused");
+    expect(log).toContain("stop sound");
+    act(() => screen.unmount());
+  });
+
+  it("cancela a fala antes de liberar os modelos ao sair", async () => {
+    holdSpeech = true;
+    const screen = await start();
+    await talk("Oi");
+    log = [];
+    act(() => screen.unmount());
+    await wait();
+    expect(log.at(-1)).toBe("release");
+    expect(log).toContain("stop sound");
+  });
+
+  it("cancela a transcrição antes de liberar os modelos ao sair", async () => {
+    let finishHearing = (_: string) => {};
+    hearing = new Promise((resolve) => (finishHearing = resolve));
+    const screen = await start();
+    await talk("Oi");
+    expect(voice.state?.phase).toBe("transcribing");
+    log = [];
+    act(() => screen.unmount());
+    finishHearing("Oi");
+    await wait(20);
+    expect(log.at(-1)).toBe("release");
+    expect(log).toContain("stop sound");
+    hearing = null;
+  });
+
+  it("cancela o trabalho antes de liberar os modelos ao sair", async () => {
+    const screen = await open();
+    finishLoading();
+    await wait();
+    log = [];
+    act(() => screen.unmount());
+    await wait();
+    expect(log).toEqual(["close microphone", "stop sound", "release"]);
+  });
+
+  it("avisa que vai entender um pouco pior", async () => {
+    models = { listening: "light" };
+    const screen = await open();
+    finishLoading();
+    await wait();
+    expect(voice.state?.notice).toBe(
+      "Pouca memória livre. Posso entender um pouco pior.",
+    );
+    // Whisper is too slow for the live text
+    expect(isLive).toBe(false);
+    act(() => screen.unmount());
+  });
+});

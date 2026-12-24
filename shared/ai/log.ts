@@ -4,7 +4,7 @@ const ENABLE_AIRUNTIME_LOGS =
 
 type Meta = Record<string, unknown> | undefined;
 
-export function aiLog(
+function aiLog(
   level: "info" | "warn" | "error" | "debug",
   tag: string,
   message: string,
@@ -31,5 +31,3 @@ export const aiWarn = (tag: string, message: string, meta?: Meta) =>
   aiLog("warn", tag, message, meta);
 export const aiError = (tag: string, message: string, meta?: Meta) =>
   aiLog("error", tag, message, meta);
-
-export default aiLog;

@@ -249,14 +249,15 @@ function AppModalFooter({
         )}
         variant={confirmVariant}
       >
-        <Icon
-          as={require("lucide-react-native").Loader2}
-          className={cn(
-            "text-primary-foreground",
-            isLoading ? "animate-spin" : "animate-none",
-            confirmLabelClassName,
-          )}
-        />
+        {isLoading && (
+          <Icon
+            as={require("lucide-react-native").Loader2}
+            className={cn(
+              "animate-spin text-primary-foreground",
+              confirmLabelClassName,
+            )}
+          />
+        )}
 
         <Text
           className={cn(

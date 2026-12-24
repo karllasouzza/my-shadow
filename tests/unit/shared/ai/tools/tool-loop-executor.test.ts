@@ -1,9 +1,9 @@
+import type { Result } from "@/shared/utils/app-error";
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 import type {
   CompletionOutput,
   GenerateOptions,
   Message,
-  Result,
   ToolCall,
 } from "@/shared/ai/text-generation/types";
 
@@ -60,12 +60,12 @@ function makeSingleIterationComplete(toolCalls: ToolCall[], finalText = "") {
     callIndex++;
     if (callIndex === 1) {
       return {
-        ok: true as const,
+        success: true as const,
         data: makeCompletionOutput("", toolCalls),
       };
     }
     return {
-      ok: true as const,
+      success: true as const,
       data: makeCompletionOutput(finalText || `Final response (#${callIndex})`),
     };
   }) as CompletionFunction;
@@ -90,19 +90,19 @@ describe("runToolPipeline", () => {
 
     const result = await runToolPipeline([], makeOptions({ onToolCall: mockOnToolCall }), complete);
 
-    expect(result.ok).toBe(true);
+    expect(result.success).toBe(true);
     expect(mockOnToolCall).toHaveBeenCalledWith("test_tool", { query: "hello" });
   });
 
   it("returns final text from completion when no tool calls", async () => {
     const complete = mock(async () => ({
-      ok: true as const,
+      success: true as const,
       data: makeCompletionOutput("Hello, world!"),
     })) as CompletionFunction;
 
     const result = await runToolPipeline([], makeOptions({ onToolCall: mockOnToolCall }), complete);
 
-    expect(result.ok).toBe(true);
+    expect(result.success).toBe(true);
     expect((result as any).data.text).toBe("Hello, world!");
     expect(mockOnToolCall).not.toHaveBeenCalled();
   });
@@ -120,7 +120,7 @@ describe("runToolPipeline", () => {
 
     const result = await runToolPipeline([], makeOptions({ onToolCall: mockOnToolCall }), complete);
 
-    expect(result.ok).toBe(true);
+    expect(result.success).toBe(true);
     expect(mockOnToolCall).toHaveBeenCalledTimes(3);
   });
 
@@ -130,14 +130,14 @@ describe("runToolPipeline", () => {
       callCount++;
       if (callCount <= 2) {
         return {
-          ok: true as const,
+          success: true as const,
           data: makeCompletionOutput(`iteration_${callCount}`, [
             makeToolCall("search", { q: `query_${callCount}` }),
           ]),
         };
       }
       return {
-        ok: true as const,
+        success: true as const,
         data: makeCompletionOutput("Final answer"),
       };
     }) as CompletionFunction;
@@ -148,7 +148,7 @@ describe("runToolPipeline", () => {
 
     const result = await runToolPipeline([], makeOptions({ onToolCall: mockOnToolCall }), complete);
 
-    expect(result.ok).toBe(true);
+    expect(result.success).toBe(true);
     expect((result as any).data.text).toBe("Final answer");
     expect(mockOnToolCall).toHaveBeenCalledTimes(2);
   });
@@ -156,7 +156,7 @@ describe("runToolPipeline", () => {
   it("answers with the results of the last tool round", async () => {
     let callCount = 0;
     const complete = mock(async () => ({
-      ok: true as const,
+      success: true as const,
       data:
         ++callCount <= 2
           ? makeCompletionOutput("", [makeToolCall("search", {})])
@@ -186,24 +186,24 @@ describe("runToolPipeline", () => {
       if (name === "fail_tool") {
         return Promise.resolve({ success: false, error: "Expected failure" });
       }
-      return Promise.resolve({ success: true, data: { ok: true } });
+      return Promise.resolve({ success: true, data: { success: true } });
     });
 
     const result = await runToolPipeline([], makeOptions({ onToolCall: mockOnToolCall }), complete);
 
-    expect(result.ok).toBe(true);
+    expect(result.success).toBe(true);
     expect(mockOnToolCall).toHaveBeenCalledTimes(3);
   });
 
   it("handles completion failure on first iteration", async () => {
     const complete = mock(async () => ({
-      ok: false as const,
+      success: false as const,
       error: { code: "GENERATION_FAILED", message: "Model error" },
     })) as CompletionFunction;
 
     const result = await runToolPipeline([], makeOptions({ onToolCall: mockOnToolCall }), complete);
 
-    expect(result.ok).toBe(false);
+    expect(result.success).toBe(false);
     expect((result as any).error.code).toBe("GENERATION_FAILED");
   });
 
@@ -215,7 +215,7 @@ describe("runToolPipeline", () => {
     const complete = mock(async () => {
       await new Promise((r) => setTimeout(r, 50));
       return {
-        ok: true as const,
+        success: true as const,
         data: makeCompletionOutput("", [makeToolCall("slow", {})]),
       };
     }) as CompletionFunction;
@@ -236,7 +236,7 @@ describe("runToolPipeline", () => {
       complete,
     );
 
-    expect(result.ok).toBe(false);
+    expect(result.success).toBe(false);
     expect((result as any).error.code).toBe("ABORTED");
   });
 
@@ -267,13 +267,13 @@ describe("runToolPipeline", () => {
 
   it("handles empty tool calls gracefully", async () => {
     const complete = mock(async () => ({
-      ok: true as const,
+      success: true as const,
       data: makeCompletionOutput("Direct response"),
     })) as CompletionFunction;
 
     const result = await runToolPipeline([], makeOptions({ onToolCall: mockOnToolCall }), complete);
 
-    expect(result.ok).toBe(true);
+    expect(result.success).toBe(true);
     expect((result as any).data.text).toBe("Direct response");
   });
 
@@ -304,7 +304,7 @@ describe("runToolPipeline", () => {
 
     const result = await runToolPipeline([], makeOptions({ onToolCall: mockOnToolCall }), complete);
 
-    expect(result.ok).toBe(true);
+    expect(result.success).toBe(true);
   });
 
   it("emits onToolExecutionStart callback", async () => {

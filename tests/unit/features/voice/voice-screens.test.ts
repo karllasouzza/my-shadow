@@ -1,0 +1,38 @@
+import { describe, expect, it } from "bun:test";
+
+/** The screens do not render here, so this reads what they write. */
+const source = async (path: string) =>
+  (await Bun.file(path).text()).replace(/\s+/g, " ");
+
+describe("voice-screens", () => {
+  it("explica o bloqueio por falta de memória", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toMatch(
+      /memory: \{[^}]*"Não há memória livre para conversar por voz\. Feche outros apps e tente de novo\."/,
+    );
+    expect(screen).toContain("BLOCKERS[blocker]");
+    expect(screen).toContain("{view.message}");
+  });
+
+  it("mostra o tamanho do download antes de começar", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toMatch(/voice: \{[^}]*VOICE_PACK_BYTES \/ 1024 \*\* 2/);
+    expect(
+      await source("features/model-management/view-model/use-models.ts"),
+    ).toContain("fileSizeBytes: VOICE_PACK_BYTES");
+  });
+
+  it("mostra os créditos e as regras de uso", async () => {
+    const screen = await source("features/voice/view/voice-settings.tsx");
+    expect(screen).toMatch(/VOICE_CREDITS\.map/);
+    expect(screen).toMatch(/VOICE_RULES\.map/);
+  });
+
+  it("mostra inteira a ajuda e a resposta sem som", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toContain(
+      "isReplyWhole = !!voice.helpRisk || state?.notice === NOTICES.speech",
+    );
+    expect(screen).toMatch(/isReplyWhole \? \( <Text[^>]*> \{state\.reply\}/);
+  });
+});

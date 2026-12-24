@@ -2,7 +2,7 @@ import { createError, err, ok, Result } from "@/shared/utils/app-error";
 import { getActiveContext } from "./runtime";
 import type { TranscriptionResult } from "./types";
 
-export interface TranscribeOptions {
+interface TranscribeOptions {
   language?: string;
   abortSignal?: AbortSignal;
   onProgress?: (progress: number) => void;

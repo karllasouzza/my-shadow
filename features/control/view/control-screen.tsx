@@ -2,12 +2,22 @@ import { TopBar } from "@/components/top-bar";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { openConversations } from "@/features/chat/navigation";
+import { documentSummary } from "@/features/documents/utils/document-labels";
+import { memorySummary } from "@/features/memory/utils/memory-labels";
 import { useHistory } from "@/features/history/view-model/use-history";
 import { addWidget, canAddWidgets } from "@/features/widgets/widget-task";
 import { QUESTION_WIDGET, VOICE_WIDGET } from "@/features/widgets/widgets";
+import {
+  deviceFiles,
+  hasFileAccess,
+  openFileAccessSettings,
+} from "@/shared/device-files";
+import { listDocuments } from "@/shared/documents";
+import { getMemoryStatus, listMemories } from "@/shared/memory";
 import { observer } from "@legendapp/state/react";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
+import { useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { toast } from "sonner-native";
 
@@ -51,6 +61,18 @@ async function pinWidget(name: string) {
 
 export const ControlScreen = observer(function ControlScreen() {
   const { conversations } = useHistory();
+  const [canReadFiles, setCanReadFiles] = useState(hasFileAccess);
+
+  // It can also be changed in the Android settings, outside the app.
+  useFocusEffect(useCallback(() => setCanReadFiles(hasFileAccess()), []));
+
+  const changeFileAccess = async () => {
+    try {
+      setCanReadFiles(await openFileAccessSettings());
+    } catch {
+      toast.error("Não consegui abrir os ajustes do Android.");
+    }
+  };
 
   return (
     <View className="flex-1 bg-background">
@@ -66,14 +88,40 @@ export const ControlScreen = observer(function ControlScreen() {
           onPress={openConversations}
         />
         <Row
+          title="Lembranças"
+          description={memorySummary(listMemories().length, getMemoryStatus())}
+          onPress={() => router.push("/lembrancas")}
+        />
+        <Row
+          title="Documentos"
+          description={documentSummary(listDocuments().length)}
+          onPress={() => router.push("/documentos")}
+        />
+        <Row
           title="Modelos de IA"
           description="Rodam dentro do celular"
           onPress={() => router.push("/models")}
         />
         <Row
+          title="Voz da Sombra"
+          description="Escolher a voz das conversas faladas"
+          onPress={() => router.push("/voz")}
+        />
+        <Row
           title="Pesquisa na web"
           description="Mostro o texto e pergunto antes de cada busca"
         />
+        {deviceFiles && (
+          <Row
+            title="Arquivos do celular"
+            description={
+              canReadFiles
+                ? "Procuro e leio quando você pede. Nada sai do celular"
+                : "Ainda não leio. Toque para permitir"
+            }
+            onPress={changeFileAccess}
+          />
+        )}
         <Row title="Avisos do celular" description="Ainda não leio" />
         <Row title="Uso dos apps" description="Ainda não vejo" />
         {canAddWidgets && (

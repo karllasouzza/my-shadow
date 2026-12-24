@@ -1,0 +1,15 @@
+POCO 22111317PG, Snapdragon 695, 34 °C, sherpa-onnx 2.0.4 pela linha de comando, sem o app aberto. Uma execução por linha.
+super t=2 passos=5 voz=0 | pico 262 MB | Elapsed seconds: 0.925 s Audio duration: 1.389 s Real-time factor (RTF): 0.925/1.389 = 0.666 
+super t=2 passos=5 voz=0 | pico 266 MB | Elapsed seconds: 1.125 s Audio duration: 2.222 s Real-time factor (RTF): 1.125/2.222 = 0.506 
+super t=2 passos=5 voz=0 | pico 279 MB | Elapsed seconds: 2.365 s Audio duration: 4.680 s Real-time factor (RTF): 2.365/4.680 = 0.505 
+super t=2 passos=5 voz=5 | pico 277 MB | Elapsed seconds: 2.392 s Audio duration: 4.683 s Real-time factor (RTF): 2.392/4.683 = 0.511 
+super t=2 passos=3 voz=0 | pico 279 MB | Elapsed seconds: 1.535 s Audio duration: 4.680 s Real-time factor (RTF): 1.535/4.680 = 0.328 
+super t=2 passos=8 voz=0 | pico 277 MB | Elapsed seconds: 3.593 s Audio duration: 4.680 s Real-time factor (RTF): 3.593/4.680 = 0.768 
+super t=1 passos=5 voz=0 | pico 279 MB | Elapsed seconds: 4.462 s Audio duration: 4.680 s Real-time factor (RTF): 4.462/4.680 = 0.953 
+parakeet t=2 audio1 | pico 748 MB | Elapsed seconds: 0.531 s Real time factor (RTF): 0.531 / 3.573 = 0.149 
+parakeet t=2 audio2 | pico 762 MB | Elapsed seconds: 0.977 s Real time factor (RTF): 0.977 / 5.554 = 0.176 
+parakeet t=2 audio3 | pico 808 MB | Elapsed seconds: 1.762 s Real time factor (RTF): 1.762 / 12.174 = 0.145 
+parakeet t=4 audio1 | pico 750 MB | Elapsed seconds: 0.785 s Real time factor (RTF): 0.785 / 3.573 = 0.220 
+parakeet t=4 audio2 | pico 762 MB | Elapsed seconds: 0.872 s Real time factor (RTF): 0.872 / 5.554 = 0.157 
+parakeet t=4 audio3 | pico 809 MB | Elapsed seconds: 1.970 s Real time factor (RTF): 1.970 / 12.174 = 0.162 
+  temperature: 340

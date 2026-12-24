@@ -4,7 +4,7 @@ import {
 } from "@legendapp/state/persist-plugins/mmkv";
 import { createMMKV, type Configuration } from "react-native-mmkv";
 import { migrateLegacyChats } from "./migrate-legacy";
-import { getOrCreateChatVault } from "./vault";
+import { getOrCreateVault } from "../vault";
 
 /** Unencrypted file Legend State uses by default; still holds preferences. */
 const LEGACY_STORAGE_ID = "obsPersist";
@@ -20,7 +20,7 @@ export function openChatPersistence(
   table: string,
 ): ObservablePersistMMKV | null {
   try {
-    const { storageId, encryptionKey } = getOrCreateChatVault();
+    const { storageId, encryptionKey } = getOrCreateVault("chat");
     const config: Configuration = {
       id: storageId,
       encryptionKey,

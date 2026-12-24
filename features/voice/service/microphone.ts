@@ -1,10 +1,12 @@
 import {
   FRAME_MS,
+  LIVE_FRAMES,
   SAMPLE_RATE,
   TurnDetector,
   frameLevel,
 } from "@/features/voice/model/turn-detector";
 import type { ListenOptions } from "@/features/voice/model/live-voice-session";
+import { soundsFinished } from "@/features/voice/model/turn-end";
 import AudioStream from "@fugood/react-native-audio-pcm-stream";
 
 const FRAME_BYTES = (SAMPLE_RATE * 2 * FRAME_MS) / 1_000;
@@ -28,7 +30,7 @@ function decodeFrame(base64: string): Int16Array {
   return new Int16Array(bytes.buffer);
 }
 
-function joinFrames(frames: readonly Int16Array[]): Int16Array {
+export function joinFrames(frames: readonly Int16Array[]): Int16Array {
   const total = frames.reduce((sum, frame) => sum + frame.length, 0);
   const joined = new Int16Array(total);
   let offset = 0;
@@ -39,7 +41,7 @@ function joinFrames(frames: readonly Int16Array[]): Int16Array {
   return joined;
 }
 
-async function openMicrophone(onFrame: (frame: Int16Array) => void) {
+export async function openMicrophone(onFrame: (frame: Int16Array) => void) {
   await released;
   await AudioStream.init({
     sampleRate: SAMPLE_RATE,
@@ -61,52 +63,168 @@ async function openMicrophone(onFrame: (frame: Int16Array) => void) {
   };
 }
 
-/** Records one turn. The audio lives in memory only and is never saved. */
-export async function listenForTurn(
-  { signal, finish, onSpeechStart }: ListenOptions,
+interface Guess {
+  text: Promise<string>;
+  /** Everything that was said until the pause. */
+  isWhole: boolean;
+}
+
+/**
+ * Records turns and understands them. The audio lives in memory only and is
+ * never saved. While a pause goes on, what was said is already being
+ * transcribed, so that no time is lost if the person is done.
+ */
+export function createEars(
+  transcribe: (audio: Int16Array, signal: AbortSignal) => Promise<string>,
   onLevel: (level: number) => void,
-): Promise<Int16Array | null> {
-  const detector = new TurnDetector();
-  let frames: Int16Array[] = [];
-  let talking = false;
-  let idleFrames = 0;
-  let settle: (audio: Int16Array | null) => void = () => {};
-  const turn = new Promise<Int16Array | null>((resolve) => {
-    settle = resolve;
-  });
+  openAudio = openMicrophone,
+  isFinished = soundsFinished,
+) {
+  let roomNoise: number | undefined;
+  let guess: Guess | null = null;
+  /** The model hears one audio at a time, so a late guess would delay others. */
+  let isGuessing = false;
 
-  const close = await openMicrophone((frame) => {
-    const level = frameLevel(frame);
-    onLevel(level);
-    frames.push(frame);
+  async function listen({
+    signal,
+    finish,
+    onSpeechStart,
+    onNoise,
+    onText,
+  }: ListenOptions): Promise<Int16Array | null> {
+    const detector = new TurnDetector(roomNoise);
+    let frames: Int16Array[] = [];
+    let talking = false;
+    let paused = false;
+    let idleFrames = 0;
+    /** What was understood until the last pause, and how much audio it covers. */
+    let known = { text: "", frames: 0 };
+    let shownFrames = 0;
+    guess = null;
+    let settle: (audio: Int16Array | null) => void = () => {};
+    const turn = new Promise<Int16Array | null>((resolve) => {
+      settle = resolve;
+    });
 
-    const event = detector.push(level);
-    if (event === "speech-start") {
-      talking = true;
-      onSpeechStart();
-    } else if (event === "speech-end") {
-      settle(joinFrames(frames));
-    } else if (!talking) {
-      frames = frames.slice(-LEAD_IN_FRAMES);
-      idleFrames += 1;
-      if (idleFrames >= IDLE_FRAMES) settle(null);
+    const show = (text: string) => {
+      if (talking && text) onText?.(text);
+    };
+
+    /** Only for the screen: the turn is understood as a whole at its end. */
+    const startLiveText = () => {
+      isGuessing = true;
+      shownFrames = frames.length;
+      const before = known;
+      transcribe(joinFrames(frames.slice(before.frames)), signal)
+        .then((text) => show(`${before.text} ${text}`.trim()))
+        // The next one tries again
+        .catch(() => {})
+        .finally(() => {
+          isGuessing = false;
+          if (paused && talking) startGuess();
+        });
+    };
+
+    const startGuess = () => {
+      if (isGuessing) return;
+      isGuessing = true;
+      const count = frames.length;
+      const current: Guess = {
+        text: transcribe(joinFrames(frames), signal),
+        isWhole: true,
+      };
+      guess = current;
+      current.text
+        .then((text) => {
+          if (talking) known = { text, frames: count };
+          show(text);
+          if (current.isWhole && isFinished(text)) detector.finishSooner();
+        })
+        // The turn is transcribed again when it ends
+        .catch(() => {})
+        .finally(() => {
+          isGuessing = false;
+          if (paused && talking && !current.isWhole) startGuess();
+        });
+    };
+
+    const end = (audio: Int16Array | null) => {
+      talking = false;
+      settle(audio);
+    };
+
+    const close = await openAudio((frame) => {
+      const level = frameLevel(frame);
+      onLevel(level);
+      frames.push(frame);
+
+      const event = detector.push(level);
+      if (event === "speech-start") {
+        talking = true;
+        known = { text: "", frames: 0 };
+        shownFrames = 0;
+        onSpeechStart();
+      } else if (event === "pause") {
+        paused = true;
+        startGuess();
+      } else if (event === "resume") {
+        paused = false;
+        if (guess) guess.isWhole = false;
+      } else if (event === "noise") {
+        talking = false;
+        guess = null;
+        onNoise();
+      } else if (event === "speech-end") {
+        end(joinFrames(frames));
+      } else if (!talking) {
+        frames = frames.slice(-LEAD_IN_FRAMES);
+        idleFrames += 1;
+        if (idleFrames >= IDLE_FRAMES) end(null);
+      } else if (
+        onText &&
+        // Not at the edge of a pause, which would have to wait for it
+        detector.isLoud &&
+        !isGuessing &&
+        frames.length - shownFrames >= LIVE_FRAMES
+      ) {
+        startLiveText();
+      }
+    });
+
+    const onAbort = () => end(null);
+    const onFinish = () => {
+      if (talking) end(joinFrames(frames));
+    };
+    signal.addEventListener("abort", onAbort);
+    finish.addEventListener("abort", onFinish);
+    if (signal.aborted) onAbort();
+
+    try {
+      return await turn;
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+      finish.removeEventListener("abort", onFinish);
+      close();
+      onLevel(0);
+      if (!paused && guess) (guess as Guess).isWhole = false;
+      roomNoise = detector.roomNoise;
     }
-  });
-
-  const onAbort = () => settle(null);
-  const onFinish = () => {
-    if (talking) settle(joinFrames(frames));
-  };
-  signal.addEventListener("abort", onAbort);
-  finish.addEventListener("abort", onFinish);
-  if (signal.aborted) onAbort();
-
-  try {
-    return await turn;
-  } finally {
-    signal.removeEventListener("abort", onAbort);
-    finish.removeEventListener("abort", onFinish);
-    close();
-    onLevel(0);
   }
+
+  return {
+    listen,
+    /** Call it with the audio of the last turn. */
+    async understand(audio: Int16Array, signal: AbortSignal): Promise<string> {
+      const last = guess;
+      guess = null;
+      if (last?.isWhole) {
+        try {
+          return await last.text;
+        } catch {
+          // Transcribed again below
+        }
+      }
+      return transcribe(audio, signal);
+    },
+  };
 }

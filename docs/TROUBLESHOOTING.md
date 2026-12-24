@@ -40,24 +40,12 @@ O app coleta métricas de performance:
 | Código | Significado |
 |--------|-------------|
 | MODEL_NOT_LOADED | Nenhum modelo carregado |
-| OOM | Faltou memória durante a geração |
+| OUT_OF_MEMORY | Faltou memória durante a geração |
+| MESSAGE_TOO_LONG | A mensagem sozinha não cabe no contexto |
+| BUSY | Outra resposta está em andamento |
 | INSUFFICIENT_MEMORY | Memória insuficiente |
 | GENERATION_FAILED | Falha na geração |
 | VALIDATION_ERROR | Configuração inválida |
 | ABORTED | Geração cancelada |
 | STORAGE_ERROR | Erro de armazenamento |
 | NOT_FOUND | Modelo não encontrado |
-
-## Status do Sistema
-
-### Device Profile
-O sistema classifica automaticamente o dispositivo:
-- `high`: 8GB+ RAM, 6+ cores, GPU
-- `mid`: 4-8GB RAM, 4+ cores
-- `low`: <4GB RAM
-
-### Memory Pressure
-Monitora pressão de memória:
-- `low`: Média >4GB, mínimo >2GB
-- `medium`: Média 2-4GB ou mínimo 1-2GB
-- `high`: Média <2GB ou mínimo <1GB

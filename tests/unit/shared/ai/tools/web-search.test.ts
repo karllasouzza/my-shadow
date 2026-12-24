@@ -10,7 +10,7 @@ mock.module("@/shared/ai/tools/handlers/fetch-url", () => ({
     if (mockFetchUrlResponse) {
       return mockFetchUrlResponse;
     }
-    return { ok: true, html: "<html></html>" };
+    return { success: true, data: { html: "<html></html>" } };
   },
 }));
 
@@ -26,33 +26,33 @@ describe("Web Search", () => {
   describe("webSearchHandler", () => {
     it("returns error for empty query", async () => {
       const result = await webSearchHandler({ query: "" });
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
       expect(result.error.message).toContain("required");
     });
 
     it("returns error for whitespace-only query", async () => {
       const result = await webSearchHandler({ query: "   " });
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
       expect(result.error.message).toContain("required");
     });
 
     it("handles fetch failure gracefully", async () => {
       mockFetchUrlResponse = {
-        ok: false,
+        success: false,
         error: { code: "NETWORK_ERROR", message: "Network error" },
       };
       const result = await webSearchHandler({ query: "test" });
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
       expect(result.error).toBeDefined();
     });
 
     it("handles CAPTCHA blocking", async () => {
       mockFetchUrlResponse = {
-        ok: false,
+        success: false,
         error: { code: "CAPTCHA", message: "CAPTCHA detected" },
       };
       const result = await webSearchHandler({ query: "test" });
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
       expect(result.error.message).toContain("blocked");
     });
 
@@ -62,33 +62,31 @@ describe("Web Search", () => {
         "utf-8",
       );
       mockFetchUrlResponse = {
-        ok: true,
-        html: sampleHtml,
-        finalUrl: "https://html.duckduckgo.com/html/?q=example+query",
+        success: true,
+        data: { html: sampleHtml },
       };
 
       const result = await webSearchHandler({ query: "example query" });
-      expect(result.ok).toBe(true);
+      expect(result.success).toBe(true);
       expect(result.data).toBeDefined();
       expect(result.data.resultCount).toBeGreaterThan(0);
     });
 
     it("handles empty HTML response", async () => {
       mockFetchUrlResponse = {
-        ok: true,
-        html: "<html><body></body></html>",
-        finalUrl: "https://html.duckduckgo.com/html/?q=test",
+        success: true,
+        data: { html: "<html><body></body></html>" },
       };
 
       const result = await webSearchHandler({ query: "test" });
-      expect(result.ok).toBe(true);
+      expect(result.success).toBe(true);
       expect((result.data as any).message).toContain("No search results found");
     });
 
     it("preserves abort signal", async () => {
       mockFetchUrlResponse = {
-        ok: true,
-        html: "<html><body></body></html>",
+        success: true,
+        data: { html: "<html><body></body></html>" },
       };
 
       const controller = new AbortController();
@@ -105,8 +103,10 @@ describe("Web Search", () => {
 
   it("formats the results as readable text for the model", async () => {
     mockFetchUrlResponse = {
-      ok: true,
-      html: readFileSync("tests/fixtures/duckduckgo-sample.html", "utf-8"),
+      success: true,
+      data: {
+        html: readFileSync("tests/fixtures/duckduckgo-sample.html", "utf-8"),
+      },
     };
 
     const result = await webSearchHandler({ query: "example query" });

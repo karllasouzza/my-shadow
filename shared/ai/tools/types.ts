@@ -1,52 +1,34 @@
+import {
+  fail,
+  ok,
+  type AppErrorCode,
+  type Result,
+} from "@/shared/utils/app-error";
+
 // ─── Branded Types ───
 export type ToolName = string & { readonly __brand: "ToolName" };
 
-// ─── Error Types ───
-export type ToolErrorCode =
-  | "TIMEOUT"
-  | "NETWORK_ERROR"
-  | "CAPTCHA"
-  | "BLOCKED"
-  | "SIZE_LIMIT"
-  | "PARSE_ERROR"
-  | "INVALID_URL"
-  | "NOT_FOUND"
-  | "DISABLED"
-  | "EXECUTION_FAILED"
-  | "USER_DECLINED"
-  | "UNKNOWN";
-
-export interface ToolError {
-  readonly code: ToolErrorCode;
-  readonly message: string;
-  readonly cause?: unknown;
-}
-
 // ─── Result Type ───
-export type ToolResult<T = unknown> =
-  | { readonly ok: true; readonly data: T; readonly source?: string }
-  | { readonly ok: false; readonly error: ToolError };
+export type ToolResult<T = unknown> = Result<T> & { readonly source?: string };
 
 export function toolOk<T>(data: T, source?: string): ToolResult<T> {
-  return source ? { ok: true, data, source } : { ok: true, data };
+  return source ? { ...ok(data), source } : ok(data);
 }
 
-export function toolFail(
-  code: ToolErrorCode,
+export const toolFail: (
+  code: AppErrorCode,
   message: string,
   cause?: unknown,
-): ToolResult<never> {
-  return { ok: false, error: { code, message, cause } };
-}
+) => ToolResult<never> = fail;
 
 // ─── JSON Schema ───
-export interface JSONSchemaObject {
+interface JSONSchemaObject {
   readonly type: "object";
   readonly properties: Record<string, JSONSchemaProperty>;
   readonly required?: readonly string[];
 }
 
-export interface JSONSchemaProperty {
+interface JSONSchemaProperty {
   readonly type: string;
   readonly description?: string;
   readonly enum?: readonly string[];
@@ -62,8 +44,10 @@ export interface ToolRegistration {
   readonly inputSchema: JSONSchemaObject;
   readonly handler: ToolHandler;
   readonly enabled?: boolean;
-  /** The user must allow each execution. For tools that send data out. */
-  readonly requiresConsent?: boolean;
+  /** The user must allow each execution, always or while the function says so. */
+  readonly requiresConsent?: boolean | (() => boolean);
+  /** Checked before asking for consent. False fails the execution. */
+  readonly isAvailable?: () => Promise<boolean>;
 }
 
 export interface ToolDefinition {
@@ -72,7 +56,8 @@ export interface ToolDefinition {
   readonly inputSchema: JSONSchemaObject;
   readonly handler: ToolHandler;
   readonly enabled: boolean;
-  readonly requiresConsent?: boolean;
+  readonly requiresConsent?: boolean | (() => boolean);
+  readonly isAvailable?: () => Promise<boolean>;
 }
 
 // ─── Tool Handler ───
@@ -136,20 +121,12 @@ export interface FetchUrlOptions {
   readonly signal?: AbortSignal;
 }
 
-export interface FetchUrlSuccess {
-  readonly ok: true;
+export interface FetchedPage {
   readonly html: string;
   readonly url: string;
   readonly statusCode: number;
   readonly contentType: string;
 }
-
-export interface FetchUrlFailure {
-  readonly ok: false;
-  readonly error: ToolError;
-}
-
-export type FetchUrlResult = FetchUrlSuccess | FetchUrlFailure;
 
 // ─── HTML Parser Types ───
 export interface ParseHtmlOptions {
@@ -200,18 +177,4 @@ export interface WebSearchParams {
   readonly query: string;
   readonly freshness?: "day" | "week" | "month" | "year";
   readonly count?: number;
-}
-
-// ─── HTTP Client Types ───
-export interface HttpResponse<T> {
-  readonly success: boolean;
-  readonly status: number;
-  readonly data: T | null;
-  readonly error: string | null;
-}
-
-export interface HttpRequestOptions {
-  readonly signal?: AbortSignal;
-  readonly timeoutMs?: number;
-  readonly headers?: Record<string, string>;
 }

@@ -5,7 +5,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Text } from "@/components/ui/text";
-import { CompletionOutput } from "@/shared/ai/text-generation/types";
+import { CompletionOutput } from "@/shared/ai/text-generation";
 import React from "react";
 import { View } from "react-native";
 import { AIBubbleAction } from "./ai-bubble-action";
@@ -19,6 +19,7 @@ type FooterProps = {
   timings?: RuntimeTimings | undefined;
   onRetry?: () => void;
   onCopy?: () => void;
+  onSave?: () => void;
 };
 
 export function AIBubbleFooter({
@@ -27,6 +28,7 @@ export function AIBubbleFooter({
   timings,
   onRetry,
   onCopy,
+  onSave,
 }: FooterProps) {
   const formattedTime = createdAt ? formatTime(createdAt) : undefined;
   const itemValue = `${modelDisplayName ?? "model"}-${formattedTime ?? "no-time"}`;
@@ -56,7 +58,7 @@ export function AIBubbleFooter({
           </View>
         </AccordionContent>
       </AccordionItem>
-      <AIBubbleAction onRetry={onRetry} onCopy={onCopy} />
+      <AIBubbleAction onRetry={onRetry} onCopy={onCopy} onSave={onSave} />
     </Accordion>
   );
 }
