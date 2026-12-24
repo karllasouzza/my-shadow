@@ -24,6 +24,7 @@ mock.module("@/shared/ai/log", () => ({
   aiWarn() {},
   aiError() {},
 }));
+mock.module("@/shared/memory", () => ({ forgetConversation() {} }));
 mock.module("@/shared/random-id", () => ({ generateUUID: () => "0" }));
 mock.module("@/shared/device", () => ({
   readDevice: async () => ({
