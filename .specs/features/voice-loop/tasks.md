@@ -200,13 +200,13 @@ T11 → T12
 **Where**: `features/voice/model/spoken-numbers.ts`
 **Depends on**: T6
 **Reuses**: `toSpeakable`
-**Requirement**: VOZ-09, VOZ-22, VOZ-49
+**Requirement**: VOZ-09, VOZ-22, VOZ-49, VOZ-52
 
 **Done when**:
 
-- [ ] Horas, datas, porcentagens, reais e números por extenso
-- [ ] A primeira frase pode terminar em vírgula
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Horas, datas, porcentagens, reais e números por extenso
+- [x] A primeira frase pode terminar em vírgula
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
@@ -264,11 +264,12 @@ T11 → T12
 **Where**: `features/voice/view-model/use-live-voice.ts`
 **Depends on**: T9
 **Reuses**: `LiveVoiceSession`
-**Requirement**: VOZ-23, VOZ-44, VOZ-46
+**Requirement**: VOZ-23, VOZ-44, VOZ-46, VOZ-51
 
 **Done when**:
 
 - [ ] Sair da tela cancela o trabalho e só depois libera os modelos
+- [ ] A verificação de risco compartilhada roda sobre a transcrição, antes do modelo; a voz não fica pronta sem ela
 - [ ] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
@@ -471,6 +472,12 @@ Proof: run unit | (pass) speech-text > pula o que não tem palavras
 
 **C50** - Falar numa conversa não apaga o cache do chat dela (VOZ-50)
 Proof: run unit | (pass) engine > a voz não substitui o cache do chat
+
+**C51** - Fala com risco de vida recebe ajuda falada e escrita, sem passar pelo modelo (VOZ-51)
+Proof: run unit | (pass) live-voice-session > fala e mostra a ajuda sem chamar o modelo
+
+**C52** - A instrução da voz pede a história inteira (VOZ-52)
+Proof: run unit | (pass) voice-messages > conta histórias por inteiro
 
 ---
 

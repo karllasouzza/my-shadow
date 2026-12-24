@@ -28,7 +28,8 @@ export type VoiceBlocker =
   MissingModel | "speech" | "microphone-denied" | "microphone-blocked";
 
 const KEEP_AWAKE_TAG = "live-voice";
-const MAX_REPLY_TOKENS = 220;
+/** Enough for a short story. Ordinary answers end long before. */
+const MAX_REPLY_TOKENS = 700;
 const ENGINE_POLL_MS = 200;
 
 async function askForMicrophone(): Promise<VoiceBlocker | null> {
