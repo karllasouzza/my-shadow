@@ -139,7 +139,9 @@ const UserPreferencesProvider = ({
   return (
     <UserPreferencesContext.Provider value={contextValue}>
       <FocusAwareBars colorScheme={effectiveColorScheme} />
+      {/* Each screen handles the top edge, so the cat scene reaches the status bar. */}
       <SafeAreaView
+        edges={["left", "right", "bottom"]}
         style={{
           flex: 1,
           backgroundColor: backgroundColorConverted,
