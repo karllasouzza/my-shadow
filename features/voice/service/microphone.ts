@@ -151,7 +151,7 @@ export function createEars(
     });
 
     const show = (text: string) => {
-      if (talking && text) onText?.(text);
+      if (talking && text) onText?.(text, joinFrames(frames));
     };
 
     /** Only for the screen: the turn is understood as a whole at its end. */

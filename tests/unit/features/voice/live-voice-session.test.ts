@@ -274,7 +274,7 @@ describe("live-voice-session", () => {
     session.start("Como foi seu dia?");
     await settle();
     options.onSpeechStart();
-    options.onText!("Foi bom");
+    options.onText!("Foi bom", new Int16Array(1));
     expect(session.getState()).toMatchObject({
       phase: "hearing",
       heard: "Foi bom",
@@ -287,7 +287,7 @@ describe("live-voice-session", () => {
       reply: "Como foi seu dia?",
     });
     session.pause();
-    options.onText!("tarde demais");
+    options.onText!("tarde demais", new Int16Array(1));
     expect(session.getState().heard).toBe("");
   });
 });

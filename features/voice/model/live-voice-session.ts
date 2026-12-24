@@ -27,7 +27,7 @@ export interface ListenOptions {
   /** What seemed a voice was only noise, and the microphone is still open. */
   onNoise: () => void;
   /** Everything understood so far, while the person is still talking. */
-  onText?: (text: string) => void;
+  onText?: (text: string, audio: Int16Array) => void;
   /** The microphone stays open after the turn, until `signal` aborts. */
   keepOpen?: boolean;
   /** While true, silence does not end the turn: it is not the person's turn. */
@@ -241,7 +241,7 @@ export class LiveVoiceSession {
       const text = await this.transcribe(audio, signal);
       if (signal.aborted) return null;
       if (this.isHeld) {
-        if (!text || !isInterruption(text)) {
+        if (!text || !isInterruption(text, audio)) {
           this.release();
           continue;
         }
@@ -280,10 +280,10 @@ export class LiveVoiceSession {
           if (this.isHeld) this.release();
           else this.update({ phase: "listening", ...before });
         },
-        onText: (text) => {
+        onText: (text, audio) => {
           if (signal.aborted) return;
           if (this.isHeld) {
-            if (!isInterruption(text)) return;
+            if (!isInterruption(text, audio)) return;
             this.interrupt();
           }
           const { heard, reply } = this.state;
