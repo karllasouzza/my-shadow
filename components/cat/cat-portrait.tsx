@@ -2,7 +2,13 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { View } from "react-native";
 import { CatCanvas } from "./cat-canvas";
-import { CURLED_UP, PORTRAIT, type CatCamera } from "./cat-framing";
+import {
+  CURLED_UP,
+  HAS_TALL_GRASS,
+  PORTRAIT,
+  TALL_GRASS_CENTERED,
+  type CatCamera,
+} from "./cat-framing";
 import type { CatState } from "./cat-stage";
 
 const MOODS = {
@@ -26,10 +32,11 @@ const MOODS = {
     state: "falando",
     camera: PORTRAIT,
   },
-  asleep: {
+  /** Resting: a walk in the tall grass, or a nap where that is turned off. */
+  resting: {
     source: require("@/assets/images/cat/portrait-asleep.webp"),
-    state: "enrolado",
-    camera: CURLED_UP,
+    state: HAS_TALL_GRASS ? "natureza" : "enrolado",
+    camera: HAS_TALL_GRASS ? TALL_GRASS_CENTERED : CURLED_UP,
   },
 } satisfies Record<
   string,

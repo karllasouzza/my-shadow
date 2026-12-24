@@ -42,7 +42,7 @@ const PHASES: Record<
   transcribing: { title: "Entendendo", mood: "thinking", action: "Pausar" },
   thinking: { title: "Pensando", mood: "thinking", action: "Interromper" },
   speaking: { title: "Minha vez", mood: "speaking", action: "Interromper" },
-  paused: { title: "Em pausa", mood: "asleep", action: "Continuar" },
+  paused: { title: "Em pausa", mood: "resting", action: "Continuar" },
 };
 
 const BLOCKERS: Record<
