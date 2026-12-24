@@ -1,7 +1,8 @@
+import { Text } from "@/components/ui/text";
 import { ModelItem } from "@/features/model-management/components/model-item";
 import { CatalogEntry } from "@/features/model-management/view-model/use-models";
 import React from "react";
-import { FlatList, Text, View } from "react-native";
+import { FlatList, View } from "react-native";
 import { ModelItemStatus } from "../view-model/types";
 
 interface ModelCatalogProps {
@@ -72,7 +73,7 @@ export function ModelCatalog({
         if (item.type === "header") {
           return (
             <View className="px-5 pt-5 pb-2">
-              <Text className="font-semibold text-foreground text-muted-foreground text-sm uppercase tracking-wide">
+              <Text className="font-display text-xl font-semibold">
                 {item.title}
               </Text>
             </View>

@@ -4,6 +4,7 @@ import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -34,11 +35,12 @@ export const TopBar = ({
   showSearch = false,
   searchQuery = "",
   onSearchChange,
-  searchPlaceholder = "Search...",
+  searchPlaceholder = "Buscar...",
   leftAction,
   rightAction,
   className,
 }: TopBarProps) => {
+  const insets = useSafeAreaInsets();
   const [isSearchActive, setIsSearchActive] = useState(false);
   const searchInputRef = useRef<TextInput>(null);
   const prevSearchActive = useRef(isSearchActive);
@@ -106,9 +108,10 @@ export const TopBar = ({
   return (
     <View
       className={cn(
-        "z-40 flex-row justify-between items-center px-4 py-3 border-border border-b w-full",
+        "z-40 flex-row justify-between items-center px-4 pb-2 w-full",
         className,
       )}
+      style={{ paddingTop: insets.top + 8 }}
     >
       {/* === MODO NORMAL (Título visível) === */}
       {!isSearchActive && (
@@ -120,6 +123,7 @@ export const TopBar = ({
                 variant="ghost"
                 size="icon"
                 onPress={onBack}
+                accessibilityLabel="Voltar"
                 className="active:opacity-70 shrink-0"
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
@@ -138,9 +142,9 @@ export const TopBar = ({
             )}
 
             {/* Title */}
-            <Animated.View style={titleStyle} className="flex-1 min-w-0">
+            <Animated.View style={[{ flex: 1, minWidth: 0 }, titleStyle]}>
               <Text
-                className="font-bold text-foreground text-lg"
+                className="font-display font-bold text-foreground text-2xl"
                 numberOfLines={1}
                 ellipsizeMode="tail"
               >
