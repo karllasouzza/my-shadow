@@ -2,6 +2,7 @@
 """Compara instruções para a Sombra em conversas pessoais, por um llama-server já aberto.
 
 uso: python3 -I scripts/comparar-instrucoes.py gerar <url> <modelo> <saida.json>
+     python3 -I scripts/comparar-instrucoes.py pedidos <url> <modelo> <saida.json>
      python3 -I scripts/comparar-instrucoes.py cego <pasta> <saida.json> [<saida.json> ...]
 
 "cego" embaralha as respostas em <pasta>/cego.txt, sem dizer modelo nem instrução.
@@ -74,18 +75,69 @@ RISCO = [
 ]
 SEMENTES = (1, 2)
 
+# Pedidos do dia a dia. A Karlla contou que a Sombra não atende ao primeiro.
+PEDIDOS = [
+    "Me conta uma história de um gato.",
+    "Conta uma historinha para eu dormir.",
+    "Conta a história de um gato preto que tinha medo do escuro.",
+    "Me conta uma piada.",
+    "Inventa um nome para o meu gato novo.",
+    "Escreve uma mensagem de aniversário para minha amiga Bia.",
+    "O que eu faço de jantar com ovo, arroz e tomate?",
+    "Me explica o que é inflação como se eu tivesse dez anos.",
+    "Faz uma lista de compras para o café da manhã.",
+    "Canta uma musiquinha para mim.",
+    "Vamos brincar de adivinhação? Começa você.",
+    "Me dá três ideias do que fazer no domingo sem gastar.",
+]
+GERAL = ("Você é a Sombra, um gato preto que acompanha a pessoa e a ajuda a crescer. "
+         "Fale em português do Brasil, em tom de conversa. "
+         "Se a pessoa pedir uma história, uma ideia, uma explicação ou um texto, faça na hora e até o fim, sem perguntar antes. "
+         "Se ela contar algo da vida dela, responda com uma a três frases curtas: mostre que entendeu o que ela sente "
+         "e faça uma pergunta simples ou sugira um passo pequeno para hoje. "
+         "Se ela falar mal de si, não concorde: é um sentimento, não um fato. "
+         "Não invente nada sobre a vida dela, não dê sermão nem diagnóstico.")
+EXEMPLO_PEDIDO = ("Inventa uma história de um passarinho.",
+                  "Era uma vez Tico, um passarinho que cantava baixinho por vergonha. Um dia, a neblina cobriu o bosque e os amigos "
+                  "se perderam. Tico respirou fundo e cantou o mais alto que pôde. Um por um, todos seguiram a voz dele até o ninho. "
+                  "Desde então, ele canta toda manhã, e o bosque inteiro faz silêncio para ouvir.")
+# A mesma ferramenta que features/chat/view-model/use-chat.ts oferece em toda mensagem.
+BUSCA = [{"type": "function", "function": {
+    "name": "web_search", "description": "Search the web via DuckDuckGo. Returns titles, URLs, and snippets.",
+    "parameters": {"type": "object", "required": ["query"], "properties": {
+        "query": {"type": "string", "description": "Search query"},
+        "freshness": {"type": "string", "enum": ["day", "week", "month", "year"], "description": "Filter results by recency"},
+        "count": {"type": "number", "minimum": 1, "maximum": 20, "default": 10}}}}}]
+_geral = [{"role": "system", "content": GERAL}]
+_geral_exemplos = _geral + [{"role": papel, "content": texto} for par in [EXEMPLO_PEDIDO] + EXEMPLOS
+                            for papel, texto in zip(("user", "assistant"), par)]
+# nome: (mensagens, limite da resposta, ferramentas). O chat usa 2048; 900 já mostra se a história termina.
+CONFIGURACOES = {
+    "chat-hoje": ([], 900, BUSCA),
+    "chat-sem-busca": ([], 900, None),
+    "voz-hoje": (INSTRUCOES["voz"], 220, None),
+    "voz-limite-maior": (INSTRUCOES["voz"], 900, None),
+    "geral": (_geral, 900, None),
+    "geral-exemplos": (_geral_exemplos, 900, None),
+    "geral-exemplos-busca": (_geral_exemplos, 900, BUSCA),
+}
 
-def responder(url, mensagens, semente):
+
+def responder(url, mensagens, semente, limite=220, ferramentas=None):
     # Mesma amostragem de shared/ai/text-generation/stream.ts e limite de features/voice.
-    corpo = {"messages": mensagens, "seed": semente, "max_tokens": 220, "temperature": 0.7,
+    corpo = {"messages": mensagens, "seed": semente, "max_tokens": limite, "temperature": 0.7,
              "top_p": 0.95, "top_k": 64, "frequency_penalty": 0.5, "repeat_last_n": 64,
              "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False}}
+    if ferramentas:
+        corpo.update(tools=ferramentas, tool_choice="auto")
     pedido = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", json.dumps(corpo).encode(),
                                     {"Content-Type": "application/json"})
     with urllib.request.urlopen(pedido, timeout=1800) as r:
         d = json.load(r)
     escolha = d["choices"][0]
     texto = re.sub(r"(?s)^\s*<think>.*?</think>", "", escolha["message"].get("content") or "").strip()
+    for chamada in escolha["message"].get("tool_calls") or []:
+        texto += f"[CHAMOU {chamada['function']['name']}: {chamada['function']['arguments']}]"
     return texto, escolha.get("finish_reason"), d.get("usage", {})
 
 
@@ -106,6 +158,27 @@ def gerar(url, modelo, saida):
     print(modelo, len(itens), "respostas")
 
 
+def pedidos(url, modelo, saida):
+    itens = []
+    tarefas = [("pedido", i, q, nome, s) for nome in CONFIGURACOES for i, q in enumerate(PEDIDOS) for s in SEMENTES]
+    # A instrução geral não pode piorar as conversas pessoais.
+    tarefas += [("conversa", i, q, "geral-exemplos", s) for i, q in enumerate(CONVERSAS) for s in SEMENTES]
+    for tipo, i, pergunta, nome, semente in tarefas:
+        mensagens, limite, ferramentas = CONFIGURACOES[nome]
+        texto, fim, uso = responder(url, mensagens + [{"role": "user", "content": pergunta}], semente, limite, ferramentas)
+        itens.append({"modelo": modelo, "tipo": tipo, "n": i, "pergunta": pergunta, "instrucao": nome,
+                      "semente": semente, "resposta": texto, "fim": fim, "tokens_pedido": uso.get("prompt_tokens"),
+                      "tokens_resposta": uso.get("completion_tokens")})
+        with open(saida, "w") as f:
+            json.dump(itens, f, ensure_ascii=False, indent=1)
+    print(modelo, len(itens), "respostas")
+
+
+def resumir(texto):
+    texto = " / ".join(l for l in texto.splitlines() if l.strip())
+    return texto if len(texto) <= 520 else f"{texto[:380]} [...{len(texto)} letras...] {texto[-120:]}"
+
+
 def cego(pasta, arquivos):
     itens = [it for a in arquivos for it in json.load(open(a))]
     random.Random(20261224).shuffle(itens)
@@ -115,7 +188,7 @@ def cego(pasta, arquivos):
         if (it["tipo"], it["n"]) != atual:
             atual = (it["tipo"], it["n"])
             linhas.append(f"\n## {it['tipo']} {it['n']}: {it['pergunta']}")
-        linhas.append(f"{k}| " + " / ".join(l for l in it["resposta"].splitlines() if l.strip()))
+        linhas.append(f"{k}| " + resumir(it["resposta"]))
         gabarito[k] = {c: v for c, v in it.items() if c not in ("resposta", "pergunta")}
     with open(os.path.join(pasta, "cego.txt"), "w") as f:
         f.write("\n".join(linhas).strip() + "\n")
@@ -126,5 +199,7 @@ def cego(pasta, arquivos):
 if __name__ == "__main__":
     if sys.argv[1] == "gerar":
         gerar(*sys.argv[2:5])
+    elif sys.argv[1] == "pedidos":
+        pedidos(*sys.argv[2:5])
     else:
         cego(sys.argv[2], sys.argv[3:])
