@@ -135,12 +135,40 @@ describe("LiveVoiceSession", () => {
     session.pause();
   });
 
+  it("keeps the written answer when it cannot be said aloud", async () => {
+    let attempts = 0;
+    const { session } = setup(["Oi"], {
+      speak: async () => {
+        attempts += 1;
+        throw new Error();
+      },
+    });
+    session.start();
+    await settle();
+    expect(attempts).toBe(1);
+    expect(session.getState().reply).toBe("Primeira frase aqui. E a segunda");
+  });
+
+  it("does not start listening when the opening cannot be said", async () => {
+    const { session, phases } = setup([], {
+      speak: () => Promise.reject(new Error()),
+    });
+    session.start("O que você vem adiando?");
+    await settle();
+    expect(phases).toEqual(["speaking", "paused"]);
+    expect(session.getState().notice).toBe(NOTICES.speech);
+  });
+
   it("pauses and explains when a step fails", async () => {
     const cases: [Partial<VoiceSessionDeps>, string][] = [
       [{ listen: async () => null }, NOTICES.idle],
       [{ listen: () => Promise.reject(new Error()) }, NOTICES.microphone],
-      [{ transcribe: () => Promise.reject(new Error()) }, NOTICES.transcription],
+      [
+        { transcribe: () => Promise.reject(new Error()) },
+        NOTICES.transcription,
+      ],
       [{ reply: () => Promise.reject(new Error()) }, NOTICES.reply],
+      [{ speak: () => Promise.reject(new Error()) }, NOTICES.speech],
     ];
     for (const [overrides, notice] of cases) {
       const { session } = setup(["Oi"], overrides);

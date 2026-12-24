@@ -8,7 +8,7 @@ import Svg, { Polygon } from "react-native-svg";
 import { CatFigure, type CatPose } from "./cat-figure";
 
 const SCENE_HEIGHT = 300;
-const CAT_HEIGHT = 230;
+const CAT_HEIGHT = 205;
 
 // Four window panes, slanted like light falling on the wall.
 const PANES = [
@@ -47,12 +47,12 @@ export function CatScene({ pose, title, message, action }: CatSceneProps) {
         </Svg>
       </View>
 
-      <View className="absolute bottom-6 right-3">
-        <CatFigure pose={pose} height={CAT_HEIGHT} />
+      <View className="absolute bottom-7 right-2">
+        <CatFigure pose={pose} height={CAT_HEIGHT} animated />
       </View>
 
       <View
-        className="absolute left-5 w-[46%] gap-2"
+        className="absolute left-5 w-[40%] gap-2"
         style={{ top: insets.top + 56 }}
       >
         <Text variant="h1" className="text-left text-wall-foreground">

@@ -53,9 +53,9 @@ const BUTTONS_WIDTH = 192;
 const MIN_CAT_HEIGHT = 48;
 
 const LISTENING_CAT = require("@/assets/images/cat/listening.webp");
-const LISTENING_RATIO = 551 / 720;
+const LISTENING_RATIO = 782 / 895;
 const SITTING_CAT = require("@/assets/images/cat/sitting.webp");
-const SITTING_RATIO = 547 / 720;
+const SITTING_RATIO = 828 / 867;
 
 interface LinkButtonProps {
   label: string;

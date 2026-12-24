@@ -1,0 +1,233 @@
+import { Asset } from "expo-asset";
+import { File } from "expo-file-system";
+import { Platform } from "react-native";
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import type { CatCamera } from "./cat-framing";
+import { desenhar } from "./rig/estilo";
+import { criarGato } from "./rig/gato";
+import { criarSombra } from "./rig/sombra";
+
+/** What the cat is doing. The names are the ones of the animation files. */
+export type CatState =
+  | "presente"
+  | "ouvindo"
+  | "pensando"
+  | "pesquisando"
+  | "dormindo"
+  | "espelho"
+  | "escutando"
+  | "refletindo"
+  | "falando"
+  | "enrolado";
+
+export interface CatStage {
+  /** The cat and the camera move from where they are to the new state. */
+  setState(state: CatState, camera: CatCamera): void;
+  render(seconds: number): void;
+  dispose(): void;
+}
+
+/** What the stage uses from the drawing area; the project has no DOM types. */
+export interface DrawingArea {
+  readonly drawingBufferWidth: number;
+  readonly drawingBufferHeight: number;
+  readonly UNPACK_FLIP_Y_WEBGL: number;
+  readonly UNPACK_ALIGNMENT: number;
+  readonly RGBA: number;
+  readonly UNSIGNED_BYTE: number;
+  pixelStorei(option: number, value: number | boolean): void;
+  readPixels(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    format: number,
+    type: number,
+    pixels: Uint8Array,
+  ): void;
+  endFrameEXP(): void;
+}
+
+interface CatStageOptions {
+  camera: CatCamera;
+  state: CatState;
+  /** Color of the shadow on the wall, which only some states show. */
+  shadowColor: string;
+  /** Pixels of the drawing for each point of the screen. */
+  pixelRatio: number;
+}
+
+/** How fast the camera follows a change, per second. */
+const CAMERA_SPEED = 5;
+const CHEST = new THREE.Vector3(0, 1.1, 0.3);
+
+async function readModel(module: number): Promise<ArrayBuffer> {
+  const asset = await Asset.fromModule(module).downloadAsync();
+  const uri = asset.localUri ?? asset.uri;
+  if (Platform.OS === "web") return (await fetch(uri)).arrayBuffer();
+  return new File(uri).arrayBuffer();
+}
+
+let models: Promise<ArrayBuffer[]> | null = null;
+
+/** The files stay in memory, so going back to a screen does not read them again. */
+function readModels(): Promise<ArrayBuffer[]> {
+  models ??= Promise.all([
+    readModel(require("@/assets/models/cat.glb")),
+    readModel(require("@/assets/models/cat-props.glb")),
+  ]).catch((error) => {
+    models = null;
+    throw error;
+  });
+  return models;
+}
+
+/**
+ * expo-gl writes to the log each time an option it does not know is set, and
+ * three.js sets two of them for every texture, in every frame.
+ */
+function silenceUnknownOptions(gl: DrawingArea) {
+  if (Platform.OS === "web") return;
+  const known = new Set<number>([gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_ALIGNMENT]);
+  const pixelStorei = gl.pixelStorei.bind(gl);
+  gl.pixelStorei = (option, value) => {
+    if (known.has(option)) pixelStorei(option, value);
+  };
+}
+
+function createRenderer(gl: DrawingArea): THREE.WebGLRenderer {
+  const width = gl.drawingBufferWidth;
+  const height = gl.drawingBufferHeight;
+  // three.js only needs these from a canvas when it receives the context.
+  const canvas = {
+    width,
+    height,
+    style: {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  } as unknown as HTMLCanvasElement;
+
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    context: gl as unknown as WebGL2RenderingContext,
+  });
+  renderer.setSize(width, height, false);
+  renderer.setClearColor(0x000000, 0);
+  return renderer;
+}
+
+/**
+ * Some phones accept every command and still draw nothing, so the only proof
+ * that the cat works is a painted pixel in the middle of its chest.
+ */
+function isCatVisible(gl: DrawingArea, camera: THREE.Camera): boolean {
+  const { x, y } = CHEST.clone().project(camera);
+  const pixel = new Uint8Array(4);
+  gl.readPixels(
+    Math.round(((x + 1) / 2) * gl.drawingBufferWidth),
+    Math.round(((y + 1) / 2) * gl.drawingBufferHeight),
+    1,
+    1,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    pixel,
+  );
+  return pixel[3] === 255;
+}
+
+/** Opens the 3D cat in a drawing area. Throws if this phone cannot draw it. */
+export async function createCatStage(
+  gl: DrawingArea,
+  { camera: framing, state, shadowColor, pixelRatio }: CatStageOptions,
+): Promise<CatStage> {
+  const [catFile, propsFile] = await readModels();
+  const loader = new GLTFLoader();
+  const [{ scene: cat }, { scene: props }] = await Promise.all([
+    loader.parseAsync(catFile, ""),
+    loader.parseAsync(propsFile, ""),
+  ]);
+
+  silenceUnknownOptions(gl);
+  const renderer = createRenderer(gl);
+  let shaderFailed = false;
+  renderer.debug.onShaderError = () => {
+    shaderFailed = true;
+  };
+
+  const shadowCat = clone(cat);
+  const scene = new THREE.Scene();
+  scene.add(cat, props, shadowCat);
+  const rig = criarGato(cat, props);
+  const shadow = criarSombra(THREE, shadowCat, rig);
+  shadowCat.traverse((part) => {
+    // The body is drawn first; the eyes keep their light color.
+    if (part instanceof THREE.Mesh && part.renderOrder === -2) {
+      (part.material as THREE.MeshBasicMaterial).color.set(shadowColor);
+    }
+  });
+  desenhar(THREE, cat, pixelRatio);
+  desenhar(THREE, props, pixelRatio);
+
+  const camera = new THREE.PerspectiveCamera(
+    framing.fov,
+    gl.drawingBufferWidth / gl.drawingBufferHeight,
+    0.1,
+    100,
+  );
+  const target = new THREE.Vector3(...framing.target);
+  const nextPosition = new THREE.Vector3(...framing.position);
+  const nextTarget = target.clone();
+  /** From 0, no movement, to 1, all the way. */
+  const moveCamera = (amount: number) => {
+    camera.position.lerp(nextPosition, amount);
+    camera.lookAt(target.lerp(nextTarget, amount));
+    camera.updateMatrixWorld();
+  };
+  moveCamera(1);
+
+  /** Goes straight to the pose, without the way there. */
+  const settle = (pose: CatState) => {
+    rig.estado(pose);
+    for (let i = 0; i < 60; i++) rig.atualizar(0.05, false);
+    // The tail and the ears arrive late, so they need the cat in motion.
+    for (let i = 0; i < 45; i++) rig.atualizar(1 / 30);
+    rig.estado(pose);
+    for (let i = 0; i < 10; i++) rig.atualizar(0.05, false);
+  };
+
+  const dispose = () => {
+    scene.traverse((part) => {
+      if (!(part instanceof THREE.Mesh)) return;
+      part.geometry.dispose();
+      for (const material of [part.material].flat()) material.dispose();
+    });
+    renderer.dispose();
+  };
+
+  settle("presente");
+  renderer.render(scene, camera);
+  if (shaderFailed || !isCatVisible(gl, camera)) {
+    dispose();
+    throw new Error("The 3D cat was not drawn");
+  }
+
+  settle(state);
+
+  return {
+    setState(next, { position, target: point }) {
+      rig.estado(next);
+      nextPosition.set(...position);
+      nextTarget.set(...point);
+    },
+    render(seconds) {
+      rig.atualizar(seconds);
+      shadow.atualizar(seconds);
+      moveCamera(1 - Math.exp(-seconds * CAMERA_SPEED));
+      renderer.render(scene, camera);
+      gl.endFrameEXP();
+    },
+    dispose,
+  };
+}

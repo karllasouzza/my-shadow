@@ -9,11 +9,7 @@ import {
 } from "@/features/voice/model/live-voice-session";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
 import { listenForTurn } from "@/features/voice/service/microphone";
-import {
-  findVoice,
-  speakSentence,
-  stopSpeaking,
-} from "@/features/voice/service/speaker";
+import { prepareSpeaker } from "@/features/voice/service/speaker";
 import { transcribeTurn } from "@/features/voice/service/transcriber";
 import {
   loadVoiceModels,
@@ -30,7 +26,7 @@ import { AppState, Platform } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
 export type VoiceBlocker =
-  MissingModel | "microphone-denied" | "microphone-blocked";
+  MissingModel | "speech" | "microphone-denied" | "microphone-blocked";
 
 const KEEP_AWAKE_TAG = "live-voice";
 const MAX_REPLY_TOKENS = 220;
@@ -81,7 +77,6 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
 
   const [state, setState] = useState<VoiceState | null>(null);
   const [blocker, setBlocker] = useState<VoiceBlocker | null>(null);
-  const [canSpeak, setCanSpeak] = useState(true);
   const [attempt, setAttempt] = useState(0);
 
   const reply = useCallback(
@@ -142,15 +137,17 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     const voiceWasLoaded = getWhisperRuntime().isModelLoaded();
 
     const prepare = async () => {
-      const problem = (await askForMicrophone()) ?? (await loadVoiceModels());
+      const microphoneProblem = await askForMicrophone();
       if (!active) return;
-      if (problem) {
-        setBlocker(problem);
-        return;
-      }
-      const voice = await findVoice();
+      if (microphoneProblem) return setBlocker(microphoneProblem);
+
+      const speaker = await prepareSpeaker();
       if (!active) return;
-      setCanSpeak(voice !== null);
+      if (!speaker) return setBlocker("speech");
+
+      const missingModel = await loadVoiceModels();
+      if (!active) return;
+      if (missingModel) return setBlocker(missingModel);
 
       const session = new LiveVoiceSession({
         listen: async (options) => {
@@ -162,11 +159,10 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         transcribe: transcribeTurn,
         reply,
         speak: async (sentence) => {
-          if (!voice) return;
           await setRecordingMode(false);
-          await speakSentence(sentence, voice);
+          await speaker.speak(sentence);
         },
-        stopSpeaking,
+        stopSpeaking: speaker.stop,
         onChange: (next) => {
           if (active) setState(next);
         },
@@ -199,6 +195,20 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     return () => subscription.remove();
   }, []);
 
+  const retry = useCallback(() => {
+    setBlocker(null);
+    setAttempt((value) => value + 1);
+  }, []);
+
+  // The person unblocks the microphone in the phone settings and comes back.
+  useEffect(() => {
+    if (blocker !== "microphone-blocked") return;
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "active") retry();
+    });
+    return () => subscription.remove();
+  }, [blocker, retry]);
+
   const awake = state !== null && state.phase !== "paused";
   useEffect(() => {
     if (!awake) return;
@@ -212,16 +222,12 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   return {
     state,
     blocker,
-    canSpeak,
     level,
     getConversationId: useCallback(() => conversationRef.current, []),
     resume: useCallback(() => sessionRef.current?.start(), []),
     pause: useCallback(() => sessionRef.current?.pause(), []),
     interrupt: useCallback(() => sessionRef.current?.interrupt(), []),
     finishTurn: useCallback(() => sessionRef.current?.finishTurn(), []),
-    retry: useCallback(() => {
-      setBlocker(null);
-      setAttempt((value) => value + 1);
-    }, []),
+    retry,
   };
 }
