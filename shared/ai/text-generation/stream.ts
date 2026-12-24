@@ -163,6 +163,8 @@ export async function runStream(
   options: GenerateOptions,
   config: ContextConfig,
   toolDefinitions?: unknown[],
+  /** Tokens left in the cache, also when the request was cancelled. */
+  onCacheSize?: (tokens: number) => void,
 ): Promise<Result<CompletionOutput>> {
   const accumulator = createAccumulator();
   const thinkParser = new ThinkTagParser();
@@ -203,6 +205,7 @@ export async function runStream(
         }
       })
       .finally(() => options.abortSignal?.removeEventListener("abort", stop));
+    onCacheSize?.(result.tokens_cached ?? 0);
 
     if (options.abortSignal?.aborted) {
       return fail("ABORTED", "Generation aborted");

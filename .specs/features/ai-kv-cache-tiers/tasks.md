@@ -285,9 +285,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Grava a anterior antes de restaurar a nova
-- [ ] Não regrava com menos de 256 tokens novos
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Grava a anterior antes de restaurar a nova
+- [x] Não regrava com menos de 256 tokens novos
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

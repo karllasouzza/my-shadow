@@ -12,6 +12,11 @@ let maxActiveLoads = 0;
 let completions: (() => Promise<unknown>)[] = [];
 let streamedBeforeFailure = "";
 let stops = 0;
+/** Order of what happens to the context. */
+let calls: string[] = [];
+let savedWith: object[] = [];
+let files: Record<string, { tokenCount: number; cut: number }> = {};
+let cacheTokens = 0;
 let prompts: string[][] = [];
 
 mock.module("react-native", () => ({ Platform: { OS: "ios" } }));
@@ -26,6 +31,17 @@ mock.module("react-native-device-info", () => ({
 mock.module("@/modules/ai-native", () => ({
   getAvailableMemory: () => null,
   getCpuMaxFrequencies: () => [],
+}));
+mock.module("@/shared/ai/context-cache", () => ({
+  save: async (_: unknown, id: string, model: object, cut: number) => {
+    calls.push(`save ${id}`);
+    savedWith.push({ model, cut });
+    return true;
+  },
+  restore: async (_: unknown, id: string) => {
+    calls.push(`restore ${id}`);
+    return files[id] ?? null;
+  },
 }));
 mock.module("@/shared/ai/log", () => ({
   aiDebug: () => {},
@@ -54,16 +70,17 @@ mock.module("llama.rn", () => ({
       }),
       tokenize: async (text: string) => ({ tokens: [...text] }),
       clearCache: async () => {},
-      release: async () => {},
+      release: async () => void calls.push("release"),
       stopCompletion: async () => void stops++,
       completion: async (
         params: { n_predict: number; messages: { content: string }[] },
         onToken: (data: { token: string }) => void,
       ) => {
         if (params.n_predict <= 1) return {}; // warmup
+        calls.push("completion");
         prompts.push(params.messages.map((m) => m.content));
         if (streamedBeforeFailure) onToken({ token: streamedBeforeFailure });
-        return completions.shift()?.() ?? {};
+        return completions.shift()?.() ?? { tokens_cached: cacheTokens };
       },
       get parallel() {
         throw new Error("o modo paralelo não deve ser usado");
@@ -87,6 +104,10 @@ describe("TextEngine", () => {
     completions = [];
     streamedBeforeFailure = "";
     stops = 0;
+    calls = [];
+    savedWith = [];
+    files = {};
+    cacheTokens = 0;
     prompts = [];
   });
 
@@ -250,6 +271,109 @@ describe("TextEngine", () => {
     const result = await first;
     expect(!result.ok && result.error.code).toBe("ABORTED");
     expect(prompts).toHaveLength(0);
+  });
+
+  const ask = (engine: InstanceType<typeof TextEngine>, id: string) =>
+    engine.generate(messages, { conversationId: id });
+
+  it("grava a conversa anterior antes da nova", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("m", "/m.gguf", GB);
+    cacheTokens = 1000;
+    files.b = { tokenCount: 500, cut: 0 };
+
+    await ask(engine, "a");
+    await ask(engine, "a");
+    await ask(engine, "b");
+    expect(calls).toEqual([
+      ...["restore a", "completion", "completion"],
+      ...["save a", "restore b", "completion"],
+    ]);
+    expect(savedWith).toEqual([
+      {
+        model: {
+          modelId: "m",
+          modelBytes: GB,
+          cacheTypeK: "q8_0",
+          cacheTypeV: "q8_0",
+        },
+        cut: 0,
+      },
+    ]);
+  });
+
+  it("mantém o ponto de corte que veio do arquivo", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("m", "/m.gguf", GB);
+    files.a = { tokenCount: 500, cut: 2 };
+    await engine.generate(
+      [...messages, { role: "assistant", content: "Olá" }, ...messages],
+      { conversationId: "a" },
+    );
+    expect(prompts).toEqual([["Oi"]]);
+  });
+
+  it("grava antes de descarregar", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("m", "/m.gguf", GB);
+    cacheTokens = 1000;
+    await ask(engine, "a");
+    calls = [];
+    await engine.unloadModel();
+    expect(calls).toEqual(["save a", "release"]);
+  });
+
+  it("grava uma conversa cancelada", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("m", "/m.gguf", GB);
+    cacheTokens = 1000;
+    const abort = new AbortController();
+    const request = engine.generate(messages, {
+      conversationId: "a",
+      abortSignal: abort.signal,
+    });
+    await engineStarted();
+    abort.abort();
+    await request;
+    await engine.persistCache();
+    expect(calls.at(-1)).toBe("save a");
+  });
+
+  it("regrava só com 256 tokens novos", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("m", "/m.gguf", GB);
+    const savesAfter = async (tokens: number) => {
+      cacheTokens = tokens;
+      await ask(engine, "a");
+      await engine.persistCache();
+      return savedWith.length;
+    };
+    expect(await savesAfter(255)).toBe(0);
+    expect(await savesAfter(256)).toBe(1);
+    expect(await savesAfter(511)).toBe(1);
+    expect(await savesAfter(512)).toBe(2);
+  });
+
+  it("não grava o cache de uma geração que falhou", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("m", "/m.gguf", GB);
+    cacheTokens = 1000;
+    await ask(engine, "a");
+    completions = [() => Promise.reject(new Error("decode failed"))];
+    expect((await ask(engine, "a")).ok).toBe(false);
+    await engine.unloadModel();
+    expect(savedWith).toEqual([]);
+  });
+
+  it("não grava durante uma geração", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("m", "/m.gguf", GB);
+    cacheTokens = 1000;
+    await ask(engine, "a");
+    const request = ask(engine, "a");
+    await engine.persistCache();
+    expect(savedWith).toEqual([]);
+    await request;
   });
 
   it("does not retry forever, nor after part of the answer was shown", async () => {

@@ -1,5 +1,6 @@
 import { readDevice } from "@/shared/device";
 import { initLlama, loadLlamaModelInfo, type LlamaContext } from "llama.rn";
+import * as contextCache from "../context-cache";
 import { aiDebug, aiError, aiInfo, aiWarn } from "../log";
 import { findModelById } from "./catalog";
 import {
@@ -29,9 +30,29 @@ interface InternalState {
   modelId: ModelId | null;
   config: ContextConfig | null;
   path: string | null;
+  fileSizeBytes: number;
   isToolUseSupported: boolean;
   isThinkingSupported: boolean;
 }
+
+/** A smaller gain than this does not pay for writing the file again. */
+const MIN_NEW_TOKENS_TO_SAVE = 256;
+
+/** The conversation whose tokens are in the context. */
+interface ActiveCache {
+  conversationId?: string;
+  /** Where the conversation is cut to fit the context. */
+  cut: number;
+  tokens: number;
+  saved: { cut: number; tokens: number };
+}
+
+const emptyCache = (conversationId?: string): ActiveCache => ({
+  conversationId,
+  cut: 0,
+  tokens: 0,
+  saved: { cut: 0, tokens: 0 },
+});
 
 export class TextEngine {
   private state: InternalState = {
@@ -39,6 +60,7 @@ export class TextEngine {
     modelId: null,
     config: null,
     path: null,
+    fileSizeBytes: 0,
     isToolUseSupported: false,
     isThinkingSupported: false,
   };
@@ -51,10 +73,10 @@ export class TextEngine {
   /** True once the current request was told to stop. */
   private isStopping: () => boolean = () => false;
   private wasCancelled = false;
-  /** The native call in progress; the context can't be used until it ends. */
-  private completion: Promise<unknown> | null = null;
-  /** Where the current conversation is cut to fit the context. */
-  private window: { conversationId?: string; cut: number } = { cut: 0 };
+  /** Tail of the native calls: the context accepts one at a time. */
+  private nativeCalls: Promise<unknown> = Promise.resolve();
+  private isCompleting = false;
+  private cache = emptyCache();
 
   // ─── Lifecycle Methods ───
 
@@ -96,12 +118,12 @@ export class TextEngine {
     const start = Date.now();
     aiInfo("UNLOAD:start", `modelId=${this.state.modelId}`);
     try {
-      if (this.completion) {
-        await this.cancel();
-        await this.completion;
-      }
-      await this.state.context?.release?.().catch(() => {});
-      this.resetState();
+      if (this.isCompleting) await this.cancel();
+      await this.exclusive(async () => {
+        await this.saveCache();
+        await this.state.context?.release().catch(() => {});
+        this.resetState();
+      });
       const duration = Date.now() - start;
       aiInfo("UNLOAD:done", `duration_ms=${duration}`);
       return ok(undefined);
@@ -116,10 +138,67 @@ export class TextEngine {
 
   async cancel(): Promise<void> {
     this.wasCancelled = true;
-    if (this.completion) await this.state.context?.stopCompletion();
+    if (this.isCompleting) await this.state.context?.stopCompletion();
+  }
+
+  /** Keeps the current conversation in a file, for when the app is closed. */
+  async persistCache(): Promise<void> {
+    if (this.generation) return;
+    await this.exclusive(() => this.saveCache());
   }
 
   // ─── Private Methods ───
+
+  private exclusive<T>(run: () => Promise<T>): Promise<T> {
+    const call = this.nativeCalls.then(run);
+    this.nativeCalls = call.catch(() => {});
+    return call;
+  }
+
+  private cacheModel(): contextCache.CacheModel {
+    const { modelId, fileSizeBytes, config } = this.state;
+    return {
+      modelId: modelId!,
+      modelBytes: fileSizeBytes,
+      cacheTypeK: String(config!.cache_type_k),
+      cacheTypeV: String(config!.cache_type_v),
+    };
+  }
+
+  private async saveCache(): Promise<void> {
+    const { conversationId, cut, tokens, saved } = this.cache;
+    const { context } = this.state;
+    if (!context || conversationId === undefined || tokens === 0) return;
+    const isUpToDate =
+      cut === saved.cut && tokens - saved.tokens < MIN_NEW_TOKENS_TO_SAVE;
+    if (isUpToDate) return;
+
+    const model = this.cacheModel();
+    if (await contextCache.save(context, conversationId, model, cut)) {
+      this.cache.saved = { cut, tokens };
+    }
+  }
+
+  private async switchConversation(
+    context: LlamaContext,
+    conversationId: string | undefined,
+    nCtx: number,
+  ): Promise<void> {
+    if (this.cache.conversationId === conversationId) return;
+    await this.saveCache();
+    this.cache = emptyCache(conversationId);
+    if (conversationId === undefined) return;
+
+    const saved = await contextCache.restore(
+      context,
+      conversationId,
+      this.cacheModel(),
+      nCtx,
+    );
+    if (!saved) return;
+    const state = { cut: saved.cut, tokens: saved.tokenCount };
+    this.cache = { conversationId, ...state, saved: state };
+  }
 
   private async doLoad(
     modelId: string,
@@ -149,7 +228,7 @@ export class TextEngine {
       if (!validateContextConfig(config)) {
         return fail("INVALID_CONFIG", "Configuração do modelo inválida.");
       }
-      return await this.openContext(modelId, path, config, 0);
+      return await this.openContext(modelId, path, fileSizeBytes, config, 0);
     } catch (error) {
       if (error instanceof InsufficientMemoryError) {
         aiError("LOAD:insufficient-memory", error.message);
@@ -165,6 +244,7 @@ export class TextEngine {
   private async openContext(
     modelId: string,
     path: string,
+    fileSizeBytes: number,
     config: ContextConfig,
     retryCount: number,
   ): Promise<Result<LoadedModel>> {
@@ -180,6 +260,7 @@ export class TextEngine {
       this.state.context = context;
       this.state.modelId = modelId as ModelId;
       this.state.path = path;
+      this.state.fileSizeBytes = fileSizeBytes;
       this.state.config = config;
 
       const duration = Date.now() - start;
@@ -196,7 +277,13 @@ export class TextEngine {
       });
       if (isOOM && canRetry(retryCount)) {
         const degraded = degradeConfig(config);
-        return this.openContext(modelId, path, degraded, retryCount + 1);
+        return this.openContext(
+          modelId,
+          path,
+          fileSizeBytes,
+          degraded,
+          retryCount + 1,
+        );
       }
       return isOOM
         ? fail("OOM", "Memória insuficiente para carregar o modelo.", error)
@@ -315,7 +402,7 @@ export class TextEngine {
 
   /** Context size is fixed at load time, so degrading it needs a reload. */
   private async reloadWithDegradedConfig(): Promise<boolean> {
-    const { modelId, path, config } = this.state;
+    const { modelId, path, fileSizeBytes, config } = this.state;
     if (!modelId || !path || !config) return false;
 
     aiWarn("ENGINE:oom-degraded", "OOM during generation, reloading model");
@@ -323,7 +410,8 @@ export class TextEngine {
       // Another model may have been loaded while this one waited in the queue
       if (this.state.modelId !== modelId) return false;
       const degraded = degradeConfig(config);
-      return (await this.openContext(modelId, path, degraded, 1)).ok;
+      return (await this.openContext(modelId, path, fileSizeBytes, degraded, 1))
+        .ok;
     });
     this.loadQueue = reload.catch(() => {});
     return reload;
@@ -374,16 +462,31 @@ export class TextEngine {
     }
   }
 
-  private async complete(
+  private complete(
     ...args: Parameters<TextEngine["fitAndRun"]>
   ): Promise<Result<CompletionOutput>> {
-    const completion = this.fitAndRun(...args);
-    this.completion = completion;
-    try {
-      return await completion;
-    } finally {
-      this.completion = null;
-    }
+    return this.exclusive(async () => {
+      // The model may be unloaded while a tool waits for the user's consent
+      if (args[0] !== this.state.context) {
+        return fail("ABORTED", "The model was unloaded");
+      }
+      this.isCompleting = true;
+      try {
+        const result = await this.fitAndRun(...args);
+        if (!result.ok && result.error.code === "GENERATION_FAILED") {
+          await this.discardCache(args[0]);
+        }
+        return result;
+      } finally {
+        this.isCompleting = false;
+      }
+    });
+  }
+
+  /** After a failure the tokens in the context can't be trusted. */
+  private async discardCache(context: LlamaContext): Promise<void> {
+    this.cache = emptyCache();
+    await context.clearCache().catch(() => {});
   }
 
   private async fitAndRun(
@@ -393,25 +496,35 @@ export class TextEngine {
     config: ContextConfig,
     toolDefs?: unknown[],
   ): Promise<Result<CompletionOutput>> {
-    const { conversationId } = options;
-    const isSameConversation = this.window.conversationId === conversationId;
+    await this.switchConversation(
+      context,
+      options.conversationId,
+      config.n_ctx!,
+    );
     const fit = await fitMessages(
       messages,
       (candidate) => countPromptTokens(context, candidate, options, toolDefs),
       config.n_ctx!,
-      isSameConversation ? this.window.cut : 0,
+      this.cache.cut,
     );
     if (!fit) {
       return messages.at(-1)?.role === "user"
         ? fail("MESSAGE_TOO_LONG", "A mensagem não cabe no contexto do modelo.")
         : fail("GENERATION_FAILED", "O resultado da ferramenta não cabe.");
     }
-    this.window = { conversationId, cut: fit.cut };
+    this.cache.cut = fit.cut;
     options.onEvent?.({ type: "context", cutMessages: fit.cut });
 
     // Stopping has no effect on the engine before the native call starts
     if (this.isStopping()) return fail("ABORTED", "Generation aborted");
-    return runStream(context, fit.messages, options, config, toolDefs);
+    return runStream(
+      context,
+      fit.messages,
+      options,
+      config,
+      toolDefs,
+      (tokens) => (this.cache.tokens = tokens),
+    );
   }
 
   private resetState(): void {
@@ -419,6 +532,7 @@ export class TextEngine {
     this.state.modelId = null;
     this.state.path = null;
     this.state.config = null;
+    this.cache = emptyCache();
     this.state.isToolUseSupported = false;
     this.state.isThinkingSupported = false;
   }

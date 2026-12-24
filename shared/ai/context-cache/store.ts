@@ -61,7 +61,11 @@ async function withPlainFile<T>(run: (plain: File) => Promise<T>): Promise<T> {
 
 /** Also call it when the app starts, in case it was closed halfway. */
 export function clearTemporary(): void {
-  if (temporary().exists) temporary().delete();
+  try {
+    if (temporary().exists) temporary().delete();
+  } catch (error) {
+    aiWarn("CACHE:temporary-left", (error as Error)?.message);
+  }
 }
 
 function savedFiles(): File[] {
