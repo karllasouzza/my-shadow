@@ -29,7 +29,7 @@ export function ConversationErrorState({
         </Text>
 
         {/* Description */}
-        <Text className="text-muted text-center text-sm mb-6">
+        <Text className="text-muted-foreground text-center text-sm mb-6">
           {description}
         </Text>
 

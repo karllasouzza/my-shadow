@@ -17,6 +17,8 @@
     "test:watch": "bun test --watch"
   },
   "dependencies": {
+    "@expo-google-fonts/gabarito": "^0.4.2",
+    "@expo-google-fonts/instrument-sans": "^0.4.2",
     "@expo/vector-icons": "^15.1.1",
     "@fugood/react-native-audio-pcm-stream": "^1.1.4",
     "@legendapp/list": "^2.0.19",

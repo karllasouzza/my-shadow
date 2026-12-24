@@ -19,7 +19,7 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
               }}
-              initialRouteName="index"
+              initialRouteName="(tabs)"
             >
               <Stack.Screen
                 name="history"
@@ -28,13 +28,19 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
-                name="index"
+                name="(tabs)"
                 options={{
                   animation: "fade",
                 }}
               />
               <Stack.Screen
                 name="models"
+                options={{
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
+                name="controle"
                 options={{
                   animation: "slide_from_right",
                 }}

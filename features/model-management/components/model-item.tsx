@@ -4,12 +4,13 @@
  * Shows model name, size, RAM estimate, and download button.
  * Load/unload is handled in the Chat screen.
  */
+import { Text } from "@/components/ui/text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { CatalogEntry } from "@/features/model-management/view-model/use-models";
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { ModelItemStatus } from "../view-model/types";
 
 interface ModelItemProps {
@@ -45,18 +46,18 @@ export function ModelItem({
   const ramMB = Math.round(estimatedRamBytes / 1024 / 1024);
   return (
     <View className="px-5 py-4 border-border/50 border-b">
-      <View className="flex-row justify-between items-start">
+      <View className="flex-row justify-between items-start gap-3">
         <View className="flex flex-1 gap-3">
           <View className="flex flex-col items-start gap-0.5">
             <View className="flex flex-row justify-center items-center gap-2">
               <Text className="font-semibold text-foreground text-base">
                 {displayName}
               </Text>
-              <Text className="text-primary/75 text-base">{bytes}</Text>
+              <Text className="text-muted-foreground text-base">{bytes}</Text>
             </View>
             <Text className="text-muted-foreground text-xs">{description}</Text>
           </View>
-          <View className="flex flex-row gap-1">
+          <View className="flex flex-row flex-wrap gap-1">
             <Badge variant="outline">
               <Text className="text-muted-foreground text-xs">~{sizeMB}MB</Text>
             </Badge>
@@ -76,7 +77,7 @@ export function ModelItem({
               </Badge>
             )}
           </View>
-          <View className="flex flex-row gap-1">
+          <View className="flex flex-row flex-wrap gap-1">
             {tags.map((tag) => (
               <Badge key={tag} variant="outline">
                 <Text className="text-muted-foreground text-xs">{tag}</Text>
@@ -98,7 +99,7 @@ export function ModelItem({
           </Button>
         ) : itemStatus.status === "downloading" ? (
           <View className="flex flex-row items-center gap-2 px-3 py-2">
-            <Text className="font-medium text-blue-500 text-sm">
+            <Text className="font-medium text-foreground text-sm">
               {Math.round(itemStatus.progress)}%
             </Text>
           </View>
@@ -109,20 +110,20 @@ export function ModelItem({
             disabled={isLoading}
             variant="destructive"
           >
-            <Text className="sr-only font-semibold text-white text-sm">
+            <Text className="sr-only font-semibold text-destructive-foreground text-sm">
               Tentar novamente
             </Text>
             <Icon
               as={require("lucide-react-native").RotateCw}
-              className="size-5 text-white"
+              className="size-5 text-destructive-foreground"
             />
           </Button>
         ) : itemStatus.isLowRam ? (
-          <View className="flex flex-row items-center gap-2 bg-yellow-500/10 px-3 py-2 rounded-lg">
-            <Text className="text-yellow-600 text-xs">RAM insuficiente</Text>
+          <View className="flex flex-row items-center gap-2 bg-eye px-3 py-2 rounded-lg">
+            <Text className="text-eye-foreground text-xs">RAM insuficiente</Text>
             <Icon
               as={require("lucide-react-native").AlertTriangle}
-              className="size-5 text-yellow-600"
+              className="size-5 text-eye-foreground"
             />
           </View>
         ) : (
