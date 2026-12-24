@@ -8,7 +8,7 @@ Na conversa por voz, só um botão interrompe a Sombra, porque o microfone fica 
 
 ## Goals
 
-- [ ] Falar por cima da Sombra a faz parar, sem tocar na tela.
+- [x] Falar por cima da Sombra a faz parar, sem tocar na tela.
 - [ ] Nenhuma interrupção causada pela voz dela em 3 minutos de fala, no volume máximo e no usado pela Karlla.
 - [ ] O som para em até 500 ms depois que a pessoa começa a falar.
 
@@ -101,3 +101,47 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 
 - [ ] No celular, com a voz da Karlla: interrompe em 9 de cada 10 falas por cima.
 - [ ] O tempo até a primeira fala não piora mais de 10% contra a medição anterior, na mesma temperatura.
+
+## Checks
+
+**Build**: `npx tsc --noEmit`
+**Run voz**: `env -u CLAUDECODE bun test --isolate tests/unit/features/voice`
+
+**C1** - O microfone fica aberto, com cancelamento de eco, enquanto ela fala (INT-01)
+Proof: run voz | (pass) microphone > usa a gravação com cancelamento de eco quando pedida (INT-01)
+
+**C2** - A voz cala quando alguém fala (INT-02)
+Proof: run voz | (pass) falar por cima da Sombra > silencia ao ouvir uma voz, antes de entender (INT-02)
+
+**C3** - Uma palavra de verdade cancela a resposta (INT-03)
+Proof: run voz | (pass) falar por cima da Sombra > cancela assim que entende uma palavra, sem esperar o fim (INT-03)
+
+**C4** - Ela responde ao que foi dito por cima (INT-04)
+Proof: run voz | (pass) falar por cima da Sombra > cancela e responde ao que a pessoa disse (INT-03, INT-04)
+
+**C5** - Um barulho não cancela, e ela retoma (INT-05)
+Proof: run voz | (pass) falar por cima da Sombra > retoma quando era um ruído de máquina (INT-05)
+
+**C6** - O silêncio não conta enquanto ela fala (INT-06)
+Proof: run voz | (pass) microphone > não conta o silêncio enquanto a Sombra fala (INT-06)
+
+**C7** - A tela mostra Pausar (INT-07)
+Proof: run voz | (pass) voice-screens > troca Interromper por Pausar onde dá para falar por cima (INT-07, INT-08)
+
+**C8** - Sem cancelamento de eco, o microfone fecha enquanto ela fala (INT-08)
+Proof: run voz | (pass) falar por cima da Sombra > sem cancelamento de eco, só ouve depois que ela termina (INT-08)
+
+**C9** - O microfone fecha com a conversa (INT-09)
+Proof: run voz | (pass) microphone > fecha quando a conversa para enquanto ele abre (INT-09)
+
+**C10** - O botão do Espelho abre a voz (INT-10)
+Proof: run voz | (pass) voice-screens > abre a voz em Pensar em voz alta comigo (INT-10)
+
+**C11** - Encerrar fica ao lado de Pausar (INT-11)
+Proof: run voz | (pass) voice-screens > encerra ao lado de pausar (INT-11)
+
+**C12** - Desligado, o microfone para de gravar (INT-12)
+Proof: run voz | (pass) microphone > desligado pela pessoa > não fica gravando quando é desligado enquanto abre (INT-12)
+
+**C13** - Ligado de novo, a mesma conversa segue (INT-13)
+Proof: run voz | (pass) microphone > desligado pela pessoa > para de gravar e volta na mesma escuta (INT-12, INT-13)
