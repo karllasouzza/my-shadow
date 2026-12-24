@@ -35,3 +35,6 @@ b kv th=2 np=256 kv=q8_0 cold_ms=4434 hot_ms=881 disk_ms=947(load 60) save_ms=16
 # repetição com o aparelho mais frio, 0.12.0-rc.9
 kv th=5 np=1024 kv=q8_0 cold_ms=49225 hot_ms=3250 disk_ms=3423(load 175) save_ms=83 fsync_ms=270 file=59.52MB bytes_tok=60945 same_tok=1/1 ok=1 n=1024
 # RAM em repouso, app mínimo Kotlin/Compose release (com.myshadow.composeperf), PSS em KB: 77317 76240 52652 60353
+# RAM em repouso sem modelo, release, rodadas alternadas, PSS em KB
+# My Shadow (Expo, com.myshadow.app.perf): 181682 168008 168034
+# app mínimo Kotlin/Compose: 68686 67807 67516
