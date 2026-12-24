@@ -29,6 +29,7 @@ const THREADS = 2;
 
 let listening: Listening | null = null;
 let ownsWhisper = false;
+let canSpeak = false;
 
 /** Loading and releasing run one at a time, in the order they were asked. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -58,9 +59,32 @@ async function loadWhisper(): Promise<boolean> {
 
 async function free(): Promise<void> {
   listening = null;
+  canSpeak = false;
   await nativeSpeech?.releaseSpeech();
   if (ownsWhisper) await getWhisperRuntime().unloadModel();
   ownsWhisper = false;
+}
+
+async function openSpeaking(): Promise<void> {
+  if (canSpeak) return;
+  await native().loadSpeaking(getVoicePath("speaking"), THREADS);
+  canSpeak = true;
+}
+
+/** Opens only what is needed to hear a voice, without listening. */
+export function loadSpeaking(): Promise<Result<void>> {
+  return inOrder(async () => {
+    if (!isVoicePackDownloaded()) {
+      return fail("NOT_READY", "A voz ainda não foi baixada.");
+    }
+    try {
+      await openSpeaking();
+      return ok(undefined);
+    } catch (error) {
+      aiError("SPEECH:load-failed", (error as Error)?.message);
+      return fail("LOAD_FAILED", "Falha ao abrir a voz.", error);
+    }
+  });
 }
 
 /** Opens the models that listen and speak, choosing by the free memory. */
@@ -83,7 +107,7 @@ export function loadSpeech(): Promise<Result<Listening>> {
           "Não há memória livre para conversar por voz. Feche outros apps e tente de novo.",
         );
       }
-      await nativeSpeech.loadSpeaking(getVoicePath("speaking"), THREADS);
+      await openSpeaking();
     } catch (error) {
       aiError("SPEECH:load-failed", (error as Error)?.message);
       await free();

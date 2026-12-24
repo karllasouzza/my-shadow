@@ -1,4 +1,5 @@
 export {
+  loadSpeaking,
   loadSpeech,
   play,
   releaseSpeech,

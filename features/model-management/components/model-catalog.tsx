@@ -31,10 +31,19 @@ function buildListData(models: CatalogEntry[]): ListItem[] {
     });
     llm.forEach((e) => items.push({ type: "item", entry: e }));
   }
+  const voice = models.filter((m) => m.modelCategory === "voice");
+  if (voice.length > 0) {
+    items.push({
+      type: "header",
+      title: "Conversa por voz",
+      key: "header-voice",
+    });
+    voice.forEach((e) => items.push({ type: "item", entry: e }));
+  }
   if (whisper.length > 0) {
     items.push({
       type: "header",
-      title: "Modelos de Voz (Whisper)",
+      title: "Escuta mais leve (Whisper)",
       key: "header-whisper",
     });
     whisper.forEach((e) => items.push({ type: "item", entry: e }));
