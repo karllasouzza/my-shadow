@@ -19,7 +19,6 @@ mock.module("@/shared/ai/log", () => ({
 mock.module("sonner-native", () => ({ toast: { error: () => {} } }));
 mock.module("@/database/chat", () => ({
   default: {
-    isReasoningEnabled: { get: () => false, set: () => {} },
     conversations: {},
   },
 }));
@@ -33,7 +32,6 @@ mock.module("@/shared/memory", () => ({
 mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({
     getState: () => ({ modelId: "m" }),
-    prepareTools: async () => {},
   }),
 }));
 const appAction = mock(async (..._: unknown[]) => null);
@@ -43,23 +41,7 @@ mock.module("@/features/chat/model/app-action", () => ({
   needsNoModel: () => isAppRequest,
   withLastMessage: (messages: unknown[]) => messages,
 }));
-mock.module("@/shared/device-files", () => ({
-  deviceFiles: {},
-  hasFileAccess: () => true,
-}));
-mock.module("expo-network", () => ({
-  getNetworkStateAsync: async () => ({ isConnected: true }),
-}));
-mock.module("@/shared/ai/tools", () => ({
-  createFileTools: () => [],
-  webSearchDefinition: { name: "web_search" },
-  getToolEngine: () => ({
-    register: () => {},
-    getEnabled: () => [{ name: "web_search" }, { name: "search_files" }],
-  }),
-  denyPendingConsents: () => {},
-  requestConsent: async () => true,
-}));
+mock.module("@/shared/abilities", () => ({ isAbilityOn: () => false }));
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
   useConversation: () => ({
     id: null,
@@ -118,19 +100,6 @@ test("o modelo responde às outras mensagens", async () => {
   expect(messages).toHaveLength(1);
 });
 
-test("cada ferramenta só é oferecida quando o pedido precisa dela", async () => {
-  await send("Me conta uma história de um gato.");
-  expect(generate.mock.lastCall?.[1]).toMatchObject({ tools: [] });
-  await send("Pesquisa as notícias de hoje");
-  expect(generate.mock.lastCall?.[1]).toMatchObject({
-    tools: [{ name: "web_search" }],
-  });
-  messages = [];
-  // The app runs the requests about files by itself
-  await send("O que tem nos meus arquivos sobre o aluguel?");
-  expect(generate.mock.lastCall?.[1]).toMatchObject({ tools: [] });
-});
-
 test("o modelo não responde sobre saúde, mas a pessoa pode ler os arquivos dela", async () => {
   const question = "Qual remédio a médica receitou? Procure nos meus arquivos.";
   await send(question);
@@ -144,7 +113,7 @@ test("o modelo não responde sobre saúde, mas a pessoa pode ler os arquivos del
     prepare: () => Promise<unknown>;
   };
   await prepare();
-  expect(appAction.mock.lastCall?.[2]).toBe(true);
+  expect(appAction.mock.lastCall?.[2]).toMatchObject({ withoutModel: true });
 
   await send("Não quero mais viver.");
   expect(messages.at(-1)).toMatchObject({ helpRisk: "life" });

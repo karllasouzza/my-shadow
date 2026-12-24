@@ -40,7 +40,6 @@ import {
 } from "@/features/voice/service/voice-models";
 import { releaseSpeech } from "@/shared/ai/speech";
 import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
-import { denyPendingConsents } from "@/shared/ai/tools";
 import { recall } from "@/shared/memory";
 import { checkForHelp, type Risk } from "@/shared/safety";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -117,10 +116,9 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       }
 
       const history = getMessages(id);
-      // A request to leave the screen also answers the question about files
-      signal.addEventListener("abort", denyPendingConsents, { once: true });
-      const action = await runAppAction(history, id).catch(() => null);
-      signal.removeEventListener("abort", denyPendingConsents);
+      const action = await runAppAction(history, id, { signal }).catch(
+        () => null,
+      );
       if (action?.kind === "answer") {
         const { documentIds, text: said } = action;
         addMessage(id, {

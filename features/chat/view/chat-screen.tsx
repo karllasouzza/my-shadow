@@ -21,9 +21,7 @@ import { Keyboard, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { ContextNotice } from "../components/context-notice";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FileAccessConsent } from "../components/file-access-consent";
 import { MessagesList } from "../components/messages-list";
-import { WebSearchConsent } from "../components/web-search-consent";
 
 function answerActivity(
   answer: StreamingMessage | null,
@@ -165,8 +163,6 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         open={optionsOpen}
         onOpenChange={setOptionsOpen}
         onNewConversation={chat.hasContent ? handleNewConversation : undefined}
-        reasoningEnabled={chat.reasoningEnabled}
-        onToggleReasoning={chat.toggleReasoning}
         models={chat.availableModels}
         selectedModelId={chat.selectedModelId}
         selectedWhisperModelId={chat.selectedWhisperModelId}
@@ -175,8 +171,6 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         onSelectLlm={chat.handleLoadModel}
         onSelectWhisper={chat.handleLoadWhisperModel}
       />
-      <WebSearchConsent />
-      <FileAccessConsent />
     </View>
   );
 });

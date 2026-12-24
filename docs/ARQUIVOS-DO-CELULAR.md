@@ -1,7 +1,7 @@
 # Arquivos do celular
 
-A Sombra procura e lê documentos do celular durante a conversa, como faz com a
-busca na web. Tudo acontece no aparelho: nenhum nome, trecho ou texto de arquivo
+A Sombra procura e lê documentos do celular durante a conversa, quando a opção
+está ligada. Tudo acontece no aparelho: nenhum nome, trecho ou texto de arquivo
 é enviado para fora.
 
 ## Como funciona
@@ -12,7 +12,7 @@ busca na web. Tudo acontece no aparelho: nenhum nome, trecho ou texto de arquivo
 | Contrato e acesso aos ajustes do Android | `shared/device-files/index.ts` |
 | Busca por nome e conteúdo, leitura em partes | `shared/device-files/search.ts` |
 | `search_files` e `read_file`, que o app chama | `shared/ai/tools/handlers/device-files.ts` |
-| Pedido de acesso na conversa | `features/chat/components/file-access-consent.tsx` |
+| Opção de ligar e desligar | `shared/abilities` e `components/ability-switch` |
 
 - Lê PDF, DOCX, ODT, PPTX, XLSX, TXT, MD, CSV e HTML. O PDF usa o PdfBox, dentro
   do app.
@@ -26,7 +26,8 @@ busca na web. Tudo acontece no aparelho: nenhum nome, trecho ou texto de arquivo
 ## Acesso
 
 Usa `MANAGE_EXTERNAL_STORAGE` (Android 11 ou mais novo), decisão da Karlla em
-2026-12-24. A pessoa liga e desliga nos ajustes do Android. A permissão também
+2026-12-24. Ao ligar a opção, o app abre os ajustes do Android se o acesso ainda
+não foi dado. Sem ele, a opção aparece desligada. A permissão também
 daria direito de escrita, mas o módulo só tem funções de leitura.
 
 A alternativa é a pessoa escolher pastas (`ACTION_OPEN_DOCUMENT_TREE`), mas o
