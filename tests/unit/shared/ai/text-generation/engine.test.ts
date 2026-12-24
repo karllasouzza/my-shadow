@@ -11,6 +11,8 @@ let activeLoads = 0;
 let maxActiveLoads = 0;
 let completions: (() => Promise<unknown>)[] = [];
 let streamedBeforeFailure = "";
+let liveContexts = 0;
+let enableErrors: Error[] = [];
 
 mock.module("react-native", () => ({ Platform: { OS: "ios" } }));
 mock.module("react-native-device-info", () => ({
@@ -32,14 +34,19 @@ mock.module("llama.rn", () => ({
     maxActiveLoads = Math.max(maxActiveLoads, ++activeLoads);
     await new Promise((resolve) => setTimeout(resolve, 5));
     activeLoads--;
+    liveContexts++;
     loads.push(params);
     return {
       model: {},
       completion: async () => ({}),
-      release: async () => {},
+      release: async () => {
+        liveContexts--;
+      },
       parallel: {
         enable: async (config: { n_batch?: number }) => {
           slotBatches.push(config.n_batch);
+          const error = enableErrors.shift();
+          if (error) throw error;
         },
         disable: async () => {},
         completion: async (
@@ -71,6 +78,8 @@ describe("TextEngine", () => {
     maxActiveLoads = 0;
     completions = [];
     streamedBeforeFailure = "";
+    liveContexts = 0;
+    enableErrors = [];
   });
 
   it("loads one model at a time and ends with the last one requested", async () => {
@@ -104,6 +113,40 @@ describe("TextEngine", () => {
 
     expect(loads).toHaveLength(2);
     expect(slotBatches).toEqual(loads.map((l) => l.n_batch));
+  });
+
+  it("ends unloaded when the unload is requested during a load", async () => {
+    const engine = new TextEngine();
+    const load = engine.loadModel("a", "/a.gguf", GB);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await Promise.all([load, engine.unloadModel()]);
+
+    expect(engine.isReady()).toBe(false);
+    expect(liveContexts).toBe(0);
+  });
+
+  it("ends unloaded when the unload is requested during the reload after OOM", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    completions = [outOfMemory];
+
+    const answer = engine.generate(messages, {});
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await Promise.all([answer, engine.unloadModel()]);
+
+    expect(loads).toHaveLength(2);
+    expect(engine.isReady()).toBe(false);
+    expect(liveContexts).toBe(0);
+  });
+
+  it("frees the first attempt before retrying a load that ran out of memory", async () => {
+    enableErrors = [new Error("failed to allocate")];
+    const engine = new TextEngine();
+    const result = await engine.loadModel("a", "/a.gguf", GB);
+
+    expect(result.ok).toBe(true);
+    expect(loads.map((l) => l.n_ctx)).toEqual([4096, 2048]);
+    expect(liveContexts).toBe(1);
   });
 
   it("reports how much memory is missing", async () => {
