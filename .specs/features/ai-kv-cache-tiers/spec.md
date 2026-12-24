@@ -285,18 +285,18 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | KVT-28 | P1: Retomar conversas | T10 | In Tasks |
 | KVT-29 | P1: Retomar conversas | T10 | In Tasks |
 | KVT-30 | P1: Retomar conversas | T10 | In Tasks |
-| KVT-31 | P1: Retomar conversas | T9 | In Tasks |
-| KVT-32 | P1: Retomar conversas | T9 | In Tasks |
+| KVT-31 | P1: Retomar conversas | T9 | Implementing |
+| KVT-32 | P1: Retomar conversas | T9 | Implementing |
 | KVT-33 | P1: Retomar conversas | T8 | Implementing |
-| KVT-34 | P1: Retomar conversas | T9 | In Tasks |
-| KVT-35 | P1: Retomar conversas | T9 | In Tasks |
-| KVT-36 | P1: Retomar conversas | T9 | In Tasks |
+| KVT-34 | P1: Retomar conversas | T9 | Implementing |
+| KVT-35 | P1: Retomar conversas | T9 | Implementing |
+| KVT-36 | P1: Retomar conversas | T9 | Implementing |
 | KVT-37 | P1: Privacidade do cache | T8 | Implementing |
-| KVT-38 | P1: Privacidade do cache | T9 | In Tasks |
-| KVT-39 | P1: Privacidade do cache | T9 | In Tasks |
+| KVT-38 | P1: Privacidade do cache | T9 | Implementing |
+| KVT-39 | P1: Privacidade do cache | T9 | Implementing |
 | KVT-40 | P1: Privacidade do cache | T12 | In Tasks |
 | KVT-41 | P1: Privacidade do cache | T12 | In Tasks |
-| KVT-42 | P1: Privacidade do cache | T9 | In Tasks |
+| KVT-42 | P1: Privacidade do cache | T9 | Implementing |
 | KVT-43 | P1: Medir no celular | T13 | In Tasks |
 | KVT-44 | P1: Medir no celular | T13 | In Tasks |
 | KVT-45 | P1: Medir no celular | T14 | In Tasks |
@@ -316,7 +316,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | KVT-59 | Edge Cases | T5 | Implementing |
 | KVT-60 | Edge Cases | T5 | Implementing |
 | KVT-61 | Edge Cases | T5 | Implementing |
-| KVT-62 | Edge Cases | T9 | In Tasks |
+| KVT-62 | Edge Cases | T9 | Implementing |
 
 **Coverage:** 62 total, 62 mapped to tasks.
 
