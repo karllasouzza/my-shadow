@@ -1,4 +1,10 @@
 import { CatPortrait } from "@/components/cat/cat-portrait";
+import {
+  AppModal,
+  AppModalContent,
+  AppModalHandle,
+  AppModalHeader,
+} from "@/components/molecules/app-modal";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
@@ -8,8 +14,11 @@ import {
   type VoiceId,
 } from "@/features/voice/model/sample-player";
 import {
+  MACHINE_VOICE_NOTICE,
   VOICE_CREDITS,
   VOICE_RULES,
+  VOICE_TERMS_NOTICE,
+  type VoiceCredit,
 } from "@/features/voice/model/voice-credits";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, Play, Square } from "lucide-react-native";
@@ -109,7 +118,45 @@ function VoiceRow({
   );
 }
 
+function LicenseModal({
+  credit,
+  onClose,
+}: {
+  credit: VoiceCredit | null;
+  onClose: () => void;
+}) {
+  const { height } = useWindowDimensions();
+  return (
+    <AppModal open={credit !== null} onOpenChange={onClose}>
+      <AppModalContent>
+        <AppModalHandle className="mb-0" />
+        <AppModalHeader title={credit?.license ?? ""} />
+        <ScrollView
+          style={{ maxHeight: height * 0.65 }}
+          contentContainerStyle={{ paddingHorizontal: 24, gap: 12 }}
+        >
+          {credit?.licenseText?.split("\n\n").map((paragraph, index) => (
+            <Text key={index} className="text-sm" selectable>
+              {paragraph}
+            </Text>
+          ))}
+        </ScrollView>
+        <Button className="mx-5 mt-4" onPress={onClose}>
+          <Text>Fechar</Text>
+        </Button>
+      </AppModalContent>
+    </AppModal>
+  );
+}
+
 function Credits() {
+  const [opened, setOpened] = useState<VoiceCredit | null>(null);
+
+  const openLicense = (credit: VoiceCredit) => {
+    if (credit.licenseText) setOpened(credit);
+    else void Linking.openURL(credit.licenseUrl);
+  };
+
   return (
     <View className="gap-4">
       <Text variant="h4">De onde vem a voz</Text>
@@ -119,13 +166,16 @@ function Credits() {
           <Text className="text-sm text-muted-foreground">
             {`${credit.role}. Feito por ${credit.author}`}
           </Text>
+          <Text className="text-sm text-muted-foreground">
+            {credit.changes}
+          </Text>
           <Pressable
-            onPress={() => void Linking.openURL(credit.licenseUrl)}
-            accessibilityRole="link"
+            onPress={() => openLicense(credit)}
+            accessibilityRole={credit.licenseText ? "button" : "link"}
             className="min-h-11 justify-center self-start active:opacity-70"
           >
             <Text className="text-sm font-semibold underline">
-              {`Licença ${credit.license}`}
+              {`Ler a licença ${credit.license}`}
             </Text>
           </Pressable>
         </View>
@@ -133,8 +183,9 @@ function Credits() {
       <View className="gap-2">
         <Text className="font-semibold">Regras de uso da voz</Text>
         <Text className="text-sm text-muted-foreground">
-          A licença do Supertonic vale para quem usa a voz. Em resumo, a voz não
-          pode servir para:
+          O Supertonic 3 segue o parágrafo 5 e o Anexo A da licença dele, e quem
+          usa a voz precisa cumprir essas regras. Em resumo, é proibido usar a
+          voz para:
         </Text>
         {VOICE_RULES.map((rule) => (
           <View key={rule} className="flex-row gap-2">
@@ -143,6 +194,7 @@ function Credits() {
           </View>
         ))}
       </View>
+      <LicenseModal credit={opened} onClose={() => setOpened(null)} />
     </View>
   );
 }
@@ -225,6 +277,9 @@ export function VoiceSettings({
                   : "A escolha vale a partir da próxima frase. A voz funciona sem internet, dentro do celular."}
               </Text>
             </View>
+            <Text className="text-sm text-muted-foreground">
+              {MACHINE_VOICE_NOTICE}
+            </Text>
             {!isDownloaded && (
               <View className="gap-3 rounded-3xl bg-accent p-5">
                 <Text className="leading-6">
@@ -234,6 +289,9 @@ export function VoiceSettings({
                 <Button onPress={onDownload}>
                   <Text>Baixar a voz</Text>
                 </Button>
+                <Text className="text-sm text-muted-foreground">
+                  {VOICE_TERMS_NOTICE} Elas estão mais abaixo.
+                </Text>
               </View>
             )}
           </View>
