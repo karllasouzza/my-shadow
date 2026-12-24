@@ -1,5 +1,8 @@
-import chatState$ from "@/database/chat";
-import { downloadModelById, findModelById } from "@/shared/ai/models";
+import {
+  downloadModelById,
+  findModelById,
+  noteDownloadedModel,
+} from "@/shared/ai/models";
 import { observable } from "@legendapp/state";
 
 /** The lightest one made for Portuguese. */
@@ -33,9 +36,6 @@ export async function startFirstDownload(): Promise<void> {
     modelType,
     ({ progress }) => firstDownload$.progress.set(Math.round(progress)),
   );
-  // The chat loads the last model used, and there is none yet
-  if (result.success && !chatState$.lastModelId.peek()) {
-    chatState$.lastModelId.set(id);
-  }
+  if (result.success) noteDownloadedModel(id, modelType);
   firstDownload$.status.set(result.success ? "done" : "failed");
 }

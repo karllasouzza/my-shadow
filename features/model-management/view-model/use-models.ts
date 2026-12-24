@@ -16,6 +16,7 @@ import {
   VOICE_PACK_BYTES,
   WHISPER_CATALOG,
   type Model,
+  noteDownloadedModel,
 } from "@/shared/ai/models";
 import { releaseSpeech } from "@/shared/ai/speech";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -183,9 +184,8 @@ export function useModels() {
         },
       );
 
-      if (!result.success) {
-        setErrorMessage(result.error.message);
-      }
+      if (result.success) noteDownloadedModel(modelId, model.modelType);
+      else setErrorMessage(result.error.message);
     } catch (error) {
       console.error("Failed to download model", error);
       setErrorMessage("Falha ao baixar modelo.");
