@@ -12,6 +12,18 @@ const SEARCHES_THE_WEB = new RegExp(`^${BEFORE}${SEARCH}\\b.*\\b${WEB}\\b`);
 const LOOKS_AT_THE_WEB = new RegExp(
   `^${BEFORE}(?:veja|ve|olhe|olha|de uma olhada)(?: ai| la)? ${WEB}\\b`,
 );
+/**
+ * "Na internet, uma receita de bolo": the voice can miss the verb. Only the
+ * subjects that people look up count, because "na internet, um cara brigou com
+ * a Ana" starts the same way and must stay in the phone.
+ */
+const STARTS_WITH_THE_WEB = new RegExp(
+  `^${BEFORE}${WEB} (?:(?:um|uma|o|a|os|as|algum|alguma|alguns|algumas) )?(?:(?:receitas?|noticias?|precos?|cotacao|previsao|endereco|telefone|horarios?|letra|significado|resultado|placar|enderecos|telefones|dicas?|filmes?|livros?|musicas?|videos?|cursos?|restaurantes?|hoteis|hotel|passagens?|historia|biografia|definicao|traducao|sinonimos?) (?:de|do|da|dos|das|para|pra|sobre|em|no|na)\\b|(?:o )?que e\\b|quanto custa\\b|onde (?:comprar|fica|encontrar)\\b|como [a-z]+(?:ar|er|ir)\\b)`,
+);
+/** Something that happened, and not a subject: "uma receita de bolo deu errado". */
+const TELLS_A_STORY =
+  /\b(?:me|deu|deram|fez|fizeram|foi|foram|era|eram|estava|estavam|ficou|ficaram|falou|falaram|disse|disseram|mostrou|mostraram|viralizou|enganou|enganaram)\b/;
+
 /** "Minha pesquisa ...": what follows is not a subject to search. */
 const IS_A_NOUN = /^(?:e |a |uma )*pesquisa (?:e|foi|esta|era|que|mostra)\b/;
 
@@ -50,7 +62,10 @@ const asksToSearch = (words: string): boolean =>
   !IS_A_NOUN.test(words) &&
   ((STARTS_WITH_SEARCH.test(words) && !IN_THE_PHONE.test(words)) ||
     SEARCHES_THE_WEB.test(words) ||
-    LOOKS_AT_THE_WEB.test(words));
+    LOOKS_AT_THE_WEB.test(words) ||
+    (STARTS_WITH_THE_WEB.test(words) &&
+      !TELLS_A_STORY.test(words) &&
+      !ABOUT_THE_PERSON.test(words)));
 
 /** "Tive um dia ruim, pesquisa um filme": the request can come after a comma. */
 function withoutBeginning(sentence: string): string[] {

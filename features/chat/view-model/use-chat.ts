@@ -152,7 +152,7 @@ export function useChat() {
           const assistantMessage = createChatMessage(
             "assistant",
             action?.kind === "ask_model" && action.ending
-              ? text.trimEnd() + action.ending
+              ? text.trimEnd() + action.ending(text)
               : text,
             reasoning,
             modelId,
