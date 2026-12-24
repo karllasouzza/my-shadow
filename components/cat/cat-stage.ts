@@ -147,6 +147,8 @@ const TUCK_START = 0.9;
 const TUCK = 0.1;
 /** How far the plants on the right move out, so they do not hide the cat. */
 const SPREAD = 0.4;
+/** How tall the front plants on the left stay, below the cat's face. */
+const FRONT_HEIGHT = 0.7;
 
 /**
  * Keeps the grass clear of text on the left of the cat, and the cat clear of
@@ -158,8 +160,11 @@ function tuckGrass(plants: Record<string, THREE.Object3D>) {
     if (!plant.visible) continue;
     // The far grass and the ground are one piece each, around the cat.
     if (name === "longe" || name === "chao") plant.scale.x *= 0.6;
-    else if (/^(mato|tufo|flor)/.test(name) && plant.position.x < -TUCK_START) {
-      plant.position.x = -TUCK_START + (plant.position.x + TUCK_START) * TUCK;
+    else if (/^(mato|tufo|flor)/.test(name) && plant.position.x < 0) {
+      if (plant.position.z > 0) plant.scale.multiplyScalar(FRONT_HEIGHT);
+      if (plant.position.x < -TUCK_START) {
+        plant.position.x = -TUCK_START + (plant.position.x + TUCK_START) * TUCK;
+      }
     } else if (/^(mato|tufo)/.test(name) && plant.position.x > 0) {
       plant.position.x += SPREAD;
     }

@@ -38,7 +38,7 @@ export const HAS_TALL_GRASS = true;
 export const TALL_GRASS: CatCamera = {
   fov: 24,
   position: [-2.3, 2.75, 16],
-  target: [-3.3, 2.6, 0],
+  target: [-3.05, 2.6, 0],
   tuckGrass: true,
 };
 
