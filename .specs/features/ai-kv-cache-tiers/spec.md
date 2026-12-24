@@ -262,7 +262,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | KVT-05 | P1: Continuar a conversa sem reler tudo | T5 | In Tasks |
 | KVT-06 | P1: Continuar a conversa sem reler tudo | T5 | In Tasks |
 | KVT-07 | P1: Continuar a conversa sem reler tudo | T4 | In Tasks |
-| KVT-08 | P1: Configurar o motor pelo aparelho real | T2 | In Tasks |
+| KVT-08 | P1: Configurar o motor pelo aparelho real | T2 | Implementing |
 | KVT-09 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
 | KVT-10 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
 | KVT-11 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |

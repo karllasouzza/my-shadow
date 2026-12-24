@@ -115,9 +115,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Módulo local compila na versão release
-- [ ] Sem o módulo (iOS ou teste), as funções devolvem `null` e lista vazia
-- [ ] Gate `build` passa sem falhas novas
+- [x] Módulo local compila na versão release
+- [x] Sem o módulo (iOS ou teste), as funções devolvem `null` e lista vazia
+- [x] Gate `build` passa sem falhas novas
 
 **Tests**: none
 **Gate**: build
