@@ -236,7 +236,9 @@ describe("internet", () => {
     ]);
     const { prompt, ending } = action as { prompt: string; ending: string };
     expect(prompt).toContain("Fechou a R$ 5,42.");
-    expect(ending).toContain("[Dólar hoje](https://exemplo.com/a%281%29)");
+    expect(ending).toContain(
+      "- [Dólar hoje](https://exemplo.com/a%281%29): Fechou a R$ 5,42.",
+    );
   });
 
   test("desligada, nada sai do celular", async () => {
@@ -251,6 +253,8 @@ describe("internet", () => {
     toolResult = { success: false, errorCode: "UNAVAILABLE" };
     expect(await answerTo("pesquisa gatos")).toContain("sem internet");
     toolResult = { success: false, errorCode: "BLOCKED" };
+    expect(await answerTo("pesquisa gatos")).toContain("bloqueou");
+    toolResult = { success: false, errorCode: "TIMEOUT" };
     expect(await answerTo("pesquisa gatos")).toContain("Não consegui");
     toolResult = { success: true, data: { results: [] } };
     expect(await answerTo("pesquisa gatos")).toContain("não achei nada");

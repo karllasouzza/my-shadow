@@ -105,6 +105,15 @@ describe("fetchUrl (unit tests with mocked fetch)", () => {
     globalThis.fetch = originalFetch;
   });
 
+  it("percebe a página que pede prova de que não é um robô", async () => {
+    globalThis.fetch = mock(
+      async () =>
+        new Response("<html>Select all ducks</html>", { status: 202 }),
+    ) as unknown as typeof globalThis.fetch;
+    const result = await fetchUrl("https://html.duckduckgo.com/html/?q=pao");
+    expect(result.error.code).toBe("CAPTCHA");
+  });
+
   it("blocks invalid URLs via SSRF protection", async () => {
     const result = await fetchUrl("http://localhost:8080");
     expect(result.success).toBe(false);
