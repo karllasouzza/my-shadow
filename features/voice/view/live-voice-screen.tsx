@@ -1,3 +1,4 @@
+import { HelpContacts } from "@/features/chat/components/help-contacts";
 import { VOICE_PACK_BYTES } from "@/shared/ai/models";
 import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
 import { Button } from "@/components/ui/button";
@@ -209,6 +210,7 @@ export function LiveVoiceScreen() {
           {!blocker && state?.reply ? (
             <Text className="text-center text-xl leading-8">{state.reply}</Text>
           ) : null}
+          {voice.helpRisk && <HelpContacts risk={voice.helpRisk} />}
         </ScrollView>
 
         <View className="gap-3 px-5 pt-3">

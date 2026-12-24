@@ -36,8 +36,6 @@ mock.module("@/shared/ai/text-generation", () => ({
 mock.module("@/shared/ai/tools", () => ({
   webSearchDefinition: {},
   getToolEngine: () => ({ register: () => {}, getEnabled: () => [] }),
-}));
-mock.module("@/shared/ai/tools/consent", () => ({
   denyPendingConsents: () => {},
   requestConsent: () => {},
 }));

@@ -18,6 +18,7 @@ import {
 import { releaseSpeech } from "@/shared/ai/speech";
 import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
 import { recall } from "@/shared/memory";
+import { checkForHelp, type Risk } from "@/shared/safety";
 import { AudioModule } from "expo-audio";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -78,6 +79,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   const [state, setState] = useState<VoiceState | null>(null);
   const [blocker, setBlocker] = useState<VoiceBlocker | null>(null);
   const [attempt, setAttempt] = useState(0);
+  /** Shows who to call while the last answer was help. */
+  const [helpRisk, setHelpRisk] = useState<Risk | null>(null);
 
   const reply = useCallback(
     async (
@@ -90,6 +93,18 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       const id = conversationRef.current ?? create(modelId);
       conversationRef.current = id;
       addMessage(id, createChatMessage("user", text));
+
+      // Small models gave dangerous answers to people in danger
+      const help = checkForHelp(getMessages(id));
+      setHelpRisk(help?.risk ?? null);
+      if (help) {
+        addMessage(id, {
+          ...createChatMessage("assistant", help.text),
+          helpRisk: help.risk,
+        });
+        onText(help.text);
+        return { success: true };
+      }
 
       await waitForEngine(signal);
       const history = getMessages(id);
@@ -231,6 +246,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   return {
     state,
     blocker,
+    helpRisk,
     level,
     getConversationId: useCallback(() => conversationRef.current, []),
     resume: useCallback(() => sessionRef.current?.start(), []),
