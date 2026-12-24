@@ -50,14 +50,14 @@ describe("voice-screens", () => {
   it("encerra ao lado de pausar (INT-11)", async () => {
     const screen = await source("features/voice/view/live-voice-screen.tsx");
     expect(screen).toMatch(
-      /state && !blocker && .*<Button [^>]*onPress=\{close\} ?> <Text>Encerrar/,
+      /<CallButton icon=\{PhoneOff\} label="Encerrar"[^>]*onPress=\{close\}/,
     );
   });
 
   it("liga e desliga o microfone, entre Pausar e Encerrar (INT-12, INT-13)", async () => {
     const screen = await source("features/voice/view/live-voice-screen.tsx");
     expect(screen).toMatch(
-      /\{view\.action\}<\/Text>.*onPress=\{\(\) => voice\.setMuted\(!voice\.isMuted\)\}.*<Text>Encerrar/,
+      /onPress=\{act\} \/>.*onPress=\{\(\) => voice\.setMuted\(!voice\.isMuted\)\}.*label="Encerrar"/,
     );
     expect(screen).toContain(
       'voice.isMuted ? "Ligar microfone" : "Desligar microfone"',
