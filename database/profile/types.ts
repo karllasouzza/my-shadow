@@ -3,10 +3,15 @@ export type Treatment = "feminine" | "masculine" | "neutral";
 
 export type CatSex = "female" | "male";
 
+/** Saved on the phone, so an id never changes. The drawings use the same ids. */
+export type CatLook =
+  "preto" | "frajola" | "tigrado" | "laranja" | "branco" | "siames" | "pintado";
+
 /** What the person chose for the cat. Without a choice it is the Sombra. */
 export interface Cat {
   name?: string;
   sex?: CatSex;
+  look?: CatLook;
 }
 
 export interface Profile {

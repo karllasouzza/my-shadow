@@ -1,6 +1,7 @@
 import { CatFigure, type CatPose } from "@/components/cat/cat-figure";
 import { WindowLight } from "@/components/cat/window-light";
 import { Text } from "@/components/ui/text";
+import type { CatLook } from "@/shared/profile";
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -13,6 +14,8 @@ const PANEL_OVERLAP = 28;
 export interface Scene {
   pose: CatPose;
   catHeight: number;
+  /** To try a look on before choosing it. */
+  look?: CatLook;
   /** The whole cat, on the floor. */
   isBig?: boolean;
 }
@@ -29,6 +32,7 @@ interface StageProps extends Scene {
 export function Stage({
   pose,
   catHeight,
+  look,
   isBig = false,
   label,
   title,
@@ -59,7 +63,7 @@ export function Stage({
             <WindowLight />
           </View>
           <View style={{ marginBottom: -hidden }}>
-            <CatFigure pose={pose} height={catHeight} animated />
+            <CatFigure pose={pose} height={catHeight} look={look} animated />
           </View>
         </View>
 

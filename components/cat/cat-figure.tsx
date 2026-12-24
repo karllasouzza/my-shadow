@@ -1,12 +1,15 @@
+import { getCat, type CatLook } from "@/shared/profile";
+import { useValue } from "@legendapp/state/react";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { View } from "react-native";
 import { CatCanvas } from "./cat-canvas";
 import { FULL_BODY, FULL_BODY_FRAME } from "./cat-framing";
+import { CAT_IMAGES, type CatImage } from "./cat-images";
 import type { CatState } from "./cat-stage";
 
 interface Still {
-  source: number;
+  image: CatImage;
   /** Where the image was cut from in the full picture. */
   crop: { x: number; y: number; width: number; height: number };
 }
@@ -21,69 +24,69 @@ interface Pose extends Still {
 }
 
 const SITTING: Still = {
-  source: require("@/assets/images/cat/sitting.webp"),
+  image: "sitting",
   crop: { x: 411, y: 206, width: 828, height: 867 },
 };
 
 /** The same cut as `waking`, so the cat wakes up in the same place. */
 const NAPPING: Still = {
-  source: require("@/assets/images/cat/napping.webp"),
+  image: "napping",
   crop: { x: 220, y: 171, width: 992, height: 927 },
 };
 
 const POSES = {
   sitting: { ...SITTING, state: "presente" },
   listening: {
-    source: require("@/assets/images/cat/listening.webp"),
+    image: "listening",
     state: "ouvindo",
     crop: { x: 378, y: 187, width: 782, height: 895 },
   },
   thinking: {
-    source: require("@/assets/images/cat/thinking.webp"),
+    image: "thinking",
     state: "pensando",
-    crop: { x: 470, y: 245, width: 692, height: 867 },
+    crop: { x: 460, y: 245, width: 716, height: 874 },
   },
   searching: {
-    source: require("@/assets/images/cat/searching.webp"),
+    image: "searching",
     state: "pesquisando",
     crop: { x: 206, y: 519, width: 884, height: 604 },
   },
   sleeping: {
-    source: require("@/assets/images/cat/sleeping.webp"),
+    image: "sleeping",
     state: "dormindo",
     crop: { x: 220, y: 267, width: 875, height: 831 },
   },
   mirror: {
-    source: require("@/assets/images/cat/mirror.webp"),
+    image: "mirror",
     state: "espelho",
-    crop: { x: 202, y: 90, width: 976, height: 952 },
+    crop: { x: 202, y: 76, width: 1010, height: 966 },
   },
   arriving: {
-    source: require("@/assets/images/cat/arriving.webp"),
+    image: "arriving",
     state: "chegada",
     crop: { x: 333, y: 198, width: 931, height: 881 },
     opening: null,
   },
   cuddling: {
-    source: require("@/assets/images/cat/cuddling.webp"),
+    image: "cuddling",
     state: "cabecada",
-    crop: { x: 383, y: 180, width: 823, height: 910 },
+    crop: { x: 383, y: 180, width: 842, height: 910 },
   },
   collar: {
-    source: require("@/assets/images/cat/collar.webp"),
+    image: "collar",
     state: "coleira",
     crop: { x: 411, y: 217, width: 806, height: 853 },
     opening: SITTING,
   },
   napping: { ...NAPPING, state: "dormindo" },
   waking: {
-    source: require("@/assets/images/cat/waking.webp"),
+    image: "waking",
     state: "acorda",
     crop: NAPPING.crop,
     opening: NAPPING,
   },
   celebrating: {
-    source: require("@/assets/images/cat/celebrating.webp"),
+    image: "celebrating",
     state: "pronto",
     crop: { x: 376, y: 179, width: 792, height: 902 },
     opening: SITTING,
@@ -97,6 +100,8 @@ interface CatFigureProps {
   height: number;
   /** Omit when the cat only decorates text that already says the same. */
   label?: string;
+  /** To try a look on. Without it the cat wears the one that was chosen. */
+  look?: CatLook;
   /**
    * Plays the 3D animation over the still image. Only for parts of a screen:
    * windows such as dialogs are outside the navigation it depends on.
@@ -109,8 +114,11 @@ export function CatFigure({
   pose,
   height,
   label,
+  look: triedLook,
   animated = false,
 }: CatFigureProps) {
+  const { look: chosenLook } = useValue(getCat);
+  const look = triedLook ?? chosenLook;
   const [isMoving, setIsMoving] = useState(false);
   const [isStill, setIsStill] = useState(!animated);
   const { state, crop, opening, ...still }: Pose = POSES[pose];
@@ -126,7 +134,7 @@ export function CatFigure({
     >
       {shown && (
         <Image
-          source={shown.source}
+          source={CAT_IMAGES[look][shown.image]}
           style={{
             position: "absolute",
             left: (shown.crop.x - crop.x) * scale,
@@ -151,6 +159,7 @@ export function CatFigure({
         >
           <CatCanvas
             state={state}
+            look={look}
             camera={FULL_BODY}
             onVisibleChange={setIsMoving}
             onUnavailable={() => setIsStill(true)}
