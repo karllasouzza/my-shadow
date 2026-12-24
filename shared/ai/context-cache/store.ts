@@ -63,6 +63,9 @@ async function withPlainFile<T>(run: (plain: File) => Promise<T>): Promise<T> {
 export function clearTemporary(): void {
   try {
     if (temporary().exists) temporary().delete();
+    for (const file of savedFiles()) {
+      if (file.name.endsWith(".partial")) file.delete();
+    }
   } catch (error) {
     aiWarn("CACHE:temporary-left", (error as Error)?.message);
   }

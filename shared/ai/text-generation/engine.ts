@@ -9,6 +9,7 @@ import {
   validateContextConfig,
   type ModelMetadata,
 } from "./config";
+import { STOP_RETRY_MS } from "./constants";
 import { fitMessages } from "./context-window";
 import { canRetry, degradeConfig, isOOMError } from "./oom-recovery";
 import { countPromptTokens, createStreamConfig, runStream } from "./stream";
@@ -39,7 +40,6 @@ const MIN_NEW_TOKENS_TO_SAVE = 256;
 
 /** A quick follow-up should not find the engine busy preparing. */
 const IDLE_BEFORE_PREPARING_MS = 1000;
-const STOP_RETRY_MS = 20;
 
 /** Templates format an answer differently while it is the last message. */
 const NEXT_USER_MESSAGE: Message = { role: "user", content: "" };
@@ -76,9 +76,10 @@ export class TextEngine {
 
   /** The request being answered, tool calls included; one at a time. */
   private generation: Promise<unknown> | null = null;
-  /** True once the current request was told to stop. */
-  private isStopping: () => boolean = () => false;
-  private wasCancelled = false;
+  /** Stops the current request, whoever asks for it. */
+  private stopper = new AbortController();
+  /** Deleted while being answered, so the answer must not save them again. */
+  private forgotten = new Set<string>();
   /** Tail of the native calls: the context accepts one at a time. */
   private nativeCalls: Promise<unknown> = Promise.resolve();
   private isCompleting = false;
@@ -143,8 +144,7 @@ export class TextEngine {
   }
 
   async cancel(): Promise<void> {
-    this.wasCancelled = true;
-    if (this.isCompleting) await this.state.context?.stopCompletion();
+    this.stopper.abort();
   }
 
   /** Keeps the current conversation in a file, for when the app is closed. */
@@ -166,6 +166,7 @@ export class TextEngine {
 
   /** Call it when a conversation is deleted. */
   async forgetConversation(conversationId: string): Promise<void> {
+    this.forgotten.add(conversationId);
     await this.exclusive(async () => {
       if (this.state.context && this.cache.conversationId === conversationId) {
         await this.discardCache(this.state.context);
@@ -201,6 +202,7 @@ export class TextEngine {
     const { conversationId, cut, tokens, saved } = this.cache;
     const { context } = this.state;
     if (!context || conversationId === undefined || tokens === 0) return;
+    if (this.forgotten.has(conversationId)) return;
     const isUpToDate =
       cut === saved.cut && tokens - saved.tokens < MIN_NEW_TOKENS_TO_SAVE;
     if (isUpToDate) return;
@@ -402,16 +404,22 @@ export class TextEngine {
   ): Promise<Result<CompletionOutput>> {
     while (this.generation) {
       // A cancelled request may still be finishing its last step
-      if (!this.isStopping()) {
+      if (!this.stopper.signal.aborted) {
         return fail("BUSY", "Já há uma resposta em andamento.");
       }
       await this.generation;
     }
 
-    this.wasCancelled = false;
-    this.isStopping = () =>
-      this.wasCancelled || options.abortSignal?.aborted === true;
-    const generation = this.generateWithRecovery(messages, options);
+    const stopper = new AbortController();
+    this.stopper = stopper;
+    const stop = () => stopper.abort();
+    options.abortSignal?.addEventListener("abort", stop, { once: true });
+    if (options.abortSignal?.aborted) stop();
+    if (options.conversationId) this.forgotten.delete(options.conversationId);
+    const generation = this.generateWithRecovery(messages, {
+      ...options,
+      abortSignal: stopper.signal,
+    });
     this.generation = generation;
     void this.stopPreparing();
     try {
@@ -420,6 +428,7 @@ export class TextEngine {
         this.prepareWhenIdle(messages, result.data.text, options);
       return result;
     } finally {
+      options.abortSignal?.removeEventListener("abort", stop);
       this.generation = null;
     }
   }
@@ -435,6 +444,13 @@ export class TextEngine {
         hasOutput ||= event.type === "text" || event.type === "thinking";
         options.onEvent?.(event);
       },
+      // Running a tool twice could ask the user for permission twice
+      onToolCall:
+        options.onToolCall &&
+        ((name, params) => {
+          hasOutput = true;
+          return options.onToolCall!(name, params);
+        }),
     };
 
     const result = await this.runGeneration(messages, trackedOptions);
@@ -646,7 +662,8 @@ export class TextEngine {
     options.onEvent?.({ type: "context", cutMessages: fit.cut });
 
     // Stopping has no effect on the engine before the native call starts
-    if (this.isStopping()) return fail("ABORTED", "Generation aborted");
+    if (options.abortSignal?.aborted)
+      return fail("ABORTED", "Generation aborted");
     return runStream(
       context,
       fit.messages,

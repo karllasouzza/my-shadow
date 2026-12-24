@@ -68,9 +68,9 @@ describe("stream", () => {
     );
     const result = await runStream(context, messages, {}, {});
 
-    expect(result.success && result.data.toolCalls.map((c) => c.function)).toEqual([
-      { name: "web_search", arguments: '{"query":"x"}' },
-    ]);
+    expect(
+      result.success && result.data.toolCalls.map((c) => c.function),
+    ).toEqual([{ name: "web_search", arguments: '{"query":"x"}' }]);
   });
 
   it("envia as chamadas de ferramenta com o tipo que o motor exige", () => {

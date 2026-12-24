@@ -2,7 +2,7 @@ import { createError, err, ok, Result } from "@/shared/utils/app-error";
 // @ts-ignore
 import { initWhisper, type WhisperContext } from "whisper.rn";
 
-export class WhisperRuntime {
+class WhisperRuntime {
   private context: WhisperContext | null = null;
   private modelId: string | null = null;
 

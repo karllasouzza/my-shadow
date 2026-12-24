@@ -89,6 +89,8 @@ internal class FileVault(private val masterKey: () -> SecretKey) {
             out.write(chunkCipher(Cipher.DECRYPT_MODE, key, prefix, index++, last, aad).doFinal(chunk))
           } while (!last)
         }
+        // Lets the caller know which files were used last
+        source.setLastModified(System.currentTimeMillis())
         return String(headerBytes)
       }
     } catch (error: Exception) {

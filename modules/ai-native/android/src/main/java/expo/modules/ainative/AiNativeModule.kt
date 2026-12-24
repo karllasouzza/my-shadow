@@ -23,8 +23,6 @@ class AiNativeModule : Module() {
     }
     AsyncFunction("decryptFile") { source: String, target: String ->
       vault.decrypt(File(source), File(target))
-        // Lets the caller know which files were used last
-        .also { File(source).setLastModified(System.currentTimeMillis()) }
     }
     AsyncFunction("readFileHeader") { source: String -> vault.readHeader(File(source)) }
   }

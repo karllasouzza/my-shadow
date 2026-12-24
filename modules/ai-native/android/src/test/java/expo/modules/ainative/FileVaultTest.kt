@@ -70,6 +70,16 @@ class FileVaultTest {
     assertFalse(File(sealed.path + ".partial").exists())
   }
 
+  @Test fun marksAsUsedWhenRead() {
+    plain.writeText("texto")
+    vault.encrypt(plain, sealed, "{}")
+    sealed.setLastModified(1000)
+    vault.readHeader(sealed)
+    assertEquals(1000, sealed.lastModified())
+    vault.decrypt(sealed, opened)
+    assertTrue(sealed.lastModified() > System.currentTimeMillis() - 60_000)
+  }
+
   @Test fun rejectsAnotherKey() {
     plain.writeText("segredo")
     vault.encrypt(plain, sealed, "{}")

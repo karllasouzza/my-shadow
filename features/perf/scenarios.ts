@@ -82,6 +82,12 @@ async function ask(
 
 type Answer = Awaited<ReturnType<typeof ask>>;
 
+/** The last answer, the new message and 32 tokens of formatting. */
+async function limitFor(engine: TextEngine, last: Answer, message: Message) {
+  const { tokens } = await engine.getContext()!.tokenize(message.content);
+  return last.timings[0].generatedTokens + tokens.length + 32;
+}
+
 function toMeasurement(scenario: string, answer: Answer): Measurement {
   const last = answer.timings.at(-1)!;
   const generationMs = (t: CompletionTimings) =>
@@ -146,14 +152,10 @@ export async function runSession(run: Run): Promise<void> {
   await measure(run, "turno seguinte após uma pausa", () =>
     ask(engine, next, options),
   );
-  const { tokens } = await engine
-    .getContext()!
-    .tokenize(text.nextQuestion.content);
   emit({
     event: "check",
     name: "turno seguinte",
-    // The last answer, the new message and 32 tokens of formatting
-    value: { limit: first.timings[0].generatedTokens + tokens.length + 32 },
+    value: { limit: await limitFor(engine, first, text.nextQuestion) },
   });
   await engine.persistCache();
   await measureTool(run);
@@ -228,7 +230,10 @@ export async function runChecks({ engine, emit }: Run): Promise<void> {
   emit({
     event: "check",
     name: "raciocínio",
-    value: { ...thinking.timings[0] },
+    value: {
+      ...thinking.timings[0],
+      limit: await limitFor(engine, first, text.nextQuestion),
+    },
   });
 
   await ask(engine, question, { ...short, maxTokens: 96, conversationId });
@@ -237,25 +242,36 @@ export async function runChecks({ engine, emit }: Run): Promise<void> {
   emit({
     event: "check",
     name: "interromper a preparação",
-    value: { delayMs: Math.round(interrupting.waitedMs) },
+    value: {
+      delayMs: Math.round(interrupting.waitedMs),
+      // Without the preparation only the question would be in the cache
+      preparedTokens:
+        interrupting.timings[0].cachedTokens! - again.timings[0].cachedTokens!,
+    },
   });
 
   await engine.forgetConversation(conversationId);
   const withoutCancelling = await askTwice();
   await engine.forgetConversation(conversationId);
+  let cancelledWith = "";
   const afterCancelling = await askTwice(async () => {
     const abort = new AbortController();
-    await engine.generate([...question, reply("Pronto."), text.shortQuestion], {
-      temperature: 0,
-      conversationId,
-      abortSignal: abort.signal,
-      onEvent: (event) => event.type === "text" && abort.abort(),
-    });
+    const cancelled = await engine.generate(
+      [...question, reply("Pronto."), text.shortQuestion],
+      {
+        temperature: 0,
+        conversationId,
+        abortSignal: abort.signal,
+        onEvent: (event) => event.type === "text" && abort.abort(),
+      },
+    );
+    if (!cancelled.success) cancelledWith = cancelled.error.code;
   });
   emit({
     event: "check",
     name: "texto após cancelar",
     value: {
+      cancelledWith,
       equal: withoutCancelling.text === afterCancelling.text,
       cachedTokens: afterCancelling.timings[0].cachedTokens,
       without: withoutCancelling.text,

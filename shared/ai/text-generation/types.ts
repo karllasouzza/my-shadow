@@ -82,13 +82,13 @@ export interface ToolResultForEngine {
   readonly errorCode?: string;
 }
 
-export interface JSONSchemaObject {
+interface JSONSchemaObject {
   readonly type: "object";
   readonly properties: Record<string, JSONSchemaProperty>;
   readonly required?: readonly string[];
 }
 
-export interface JSONSchemaProperty {
+interface JSONSchemaProperty {
   readonly type: string;
   readonly description?: string;
   readonly enum?: readonly string[];

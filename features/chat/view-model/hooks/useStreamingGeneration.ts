@@ -49,9 +49,6 @@ export function useStreamingGeneration() {
   const [cut, setCut] = useState({ conversationId: "", messages: 0 });
 
   const abortRef = useRef<AbortController | null>(null);
-  const contentRef = useRef("");
-  const reasoningRef = useRef("");
-
   const clearStreamingState = useCallback(() => {
     setStreaming(null);
     setIsGenerating(false);
@@ -61,8 +58,9 @@ export function useStreamingGeneration() {
     async (messages: ChatMessage[], options: GenerateOptions) => {
       const abortController = new AbortController();
       abortRef.current = abortController;
-      contentRef.current = "";
-      reasoningRef.current = "";
+      // A cancelled request may still be ending when the next one starts
+      const contentRef = { current: "" };
+      const reasoningRef = { current: "" };
 
       const messageId = generateUUID();
       const base = createStreamingBase(messageId);
@@ -82,18 +80,11 @@ export function useStreamingGeneration() {
         ),
       );
 
-      abortRef.current = null;
-
       if (abortController.signal.aborted) {
-        onAborted(
-          messageId,
-          contentRef,
-          reasoningRef,
-          options,
-          clearStreamingState,
-        );
+        onAborted(messageId, contentRef, reasoningRef, options);
         return;
       }
+      abortRef.current = null;
       if (!result.success) {
         onFailed(
           result.error,
@@ -238,10 +229,8 @@ function onAborted(
   contentRef: { current: string },
   reasoningRef: { current: string },
   options: GenerateOptions,
-  clearStreamingState: () => void,
 ): void {
   aiInfo("INFERENCE:ui:aborted", `messageId=${messageId}`);
-  clearStreamingState();
   options.onError?.(
     "ABORTED",
     contentRef.current,

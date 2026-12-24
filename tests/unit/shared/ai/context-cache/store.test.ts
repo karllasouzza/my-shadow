@@ -31,6 +31,8 @@ mock.module("@/modules/ai-native", () => ({
         throw new Error("bad tag");
       }
       fs.writeFileSync(target, content);
+      // As FileVault.kt does
+      fs.utimesSync(source, new Date(), new Date());
       return header;
     },
     readFileHeader: async (source: string) =>
@@ -160,6 +162,27 @@ describe("context-cache", () => {
     expect(await restore("middle")).toEqual(state);
     expect(await restore("newest")).toEqual(state);
     expect(await restore("last")).toEqual(state);
+  });
+
+  it("mantém o arquivo antigo que acabou de ser usado", async () => {
+    for (const [index, id] of ["oldest", "middle", "newest"].entries()) {
+      await save(id);
+      const file = savedPaths().find((p) => !File.sizes.has(p))!;
+      File.sizes.set(file, 200 * MB);
+      fs.utimesSync(file, index + 1, index + 1);
+    }
+    expect(await restore("oldest")).toEqual(state);
+    await save("last");
+    expect(await restore("middle")).toBeNull();
+    expect(await restore("oldest")).toEqual(state);
+  });
+
+  it("apaga a gravação que o app não terminou", async () => {
+    await save("a");
+    const [file] = savedPaths();
+    fs.writeFileSync(`${file}.partial`, "half");
+    store.clearTemporary();
+    expect(savedPaths()).toEqual([file]);
   });
 
   it("aceita exatamente 512 MB", async () => {
