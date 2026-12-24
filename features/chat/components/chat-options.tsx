@@ -9,7 +9,7 @@ import { Icon } from "@/components/ui/icon";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
-import { Package, Plus } from "lucide-react-native";
+import { FileDown, Package, Plus } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 import { ModelSelector, type ModelSelectorProps } from "./model-selector";
 
@@ -18,6 +18,8 @@ interface ChatOptionsProps extends ModelSelectorProps {
   onOpenChange: (open: boolean) => void;
   /** Left out while the conversation is still empty. */
   onNewConversation?: () => void;
+  /** Left out when there is nothing to export yet. */
+  onExport?: () => void;
   reasoningEnabled: boolean;
   onToggleReasoning: () => void;
 }
@@ -27,6 +29,7 @@ export function ChatOptions({
   open,
   onOpenChange,
   onNewConversation,
+  onExport,
   reasoningEnabled,
   onToggleReasoning,
   ...modelSelector
@@ -53,6 +56,18 @@ export function ChatOptions({
                 <Icon as={Plus} className="size-5 text-primary-foreground" />
                 <Text>Nova conversa</Text>
               </Button>
+            )}
+            {onExport && (
+              <View className="gap-1.5">
+                <Button variant="outline" onPress={closeAnd(onExport)}>
+                  <Icon as={FileDown} className="size-5 text-foreground" />
+                  <Text>Exportar conversa</Text>
+                </Button>
+                <Text className="px-1 text-sm text-muted-foreground">
+                  Salva um arquivo de texto onde você escolher. Ele sai sem a
+                  proteção do app: quem abrir o arquivo consegue ler tudo.
+                </Text>
+              </View>
             )}
             {supportsReasoning && (
               <View className="min-h-16 flex-row items-center gap-4">
