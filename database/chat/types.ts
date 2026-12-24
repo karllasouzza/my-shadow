@@ -1,4 +1,5 @@
-import type { NativeCompletionResultTimings } from "llama.rn";
+import type { CompletionTimings } from "@/shared/ai/text-generation/types";
+import type { ToolCall } from "llama.rn";
 
 export type MessageRole = "system" | "user" | "assistant" | "tool";
 
@@ -7,12 +8,16 @@ export interface ChatMessage {
   role: MessageRole;
   content: string;
   reasoning_content?: string;
-  timings?: NativeCompletionResultTimings;
+  timings?: CompletionTimings;
   modelId?: string;
   errorCode?: string;
   createdAt: string;
   updatedAt?: string;
   _isStreaming?: boolean;
+  /** Tool call ID (for role: "tool" messages linking to the tool call) */
+  tool_call_id?: string;
+  /** Tool calls made by the assistant (for role: "assistant" messages) */
+  tool_calls?: ToolCall[];
 }
 
 export interface ChatConversation {
