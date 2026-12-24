@@ -11,6 +11,11 @@ describe("catalog", () => {
     for (const id of RESEARCH_ONLY) expect(ids([])).not.toContain(id);
   });
 
+  it("só mostra um modelo em teste para quem tem o arquivo", () => {
+    expect(ids([])).not.toContain("tucano2-0.5b");
+    expect(ids(["tucano2-0.5b"])).toContain("tucano2-0.5b");
+  });
+
   it("mantém o que a pessoa já baixou", () => {
     expect(ids(["sabia-7b"])).toContain("sabia-7b");
     for (const id of RESEARCH_ONLY) expect(findModelById(id)?.id).toBe(id);

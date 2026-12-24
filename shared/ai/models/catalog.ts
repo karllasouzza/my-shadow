@@ -298,6 +298,20 @@ const MODEL_CATALOG: Model[] = [
     modelType: "gguf",
   },
 
+  // Tucano 2: Apache-2.0, converted from Polygl0t/Tucano2-qwen-0.5B-Instruct
+  {
+    id: "tucano2-0.5b",
+    isInTest: true,
+    displayName: "Tucano 2",
+    description: "Modelo leve, ajustado para o português. Em teste.",
+    downloadLink: "",
+    fileSizeBytes: 305_604_288,
+    estimatedRamBytes: 700 * 1024 * 1024,
+    bytes: "0.5B",
+    tags: ["ultra-leve", "português"],
+    modelType: "gguf",
+  },
+
   // TinyLlama
   {
     id: "tinyllama-1.1b",
@@ -323,7 +337,8 @@ export function getAllModels(): Model[] {
 /** What can be downloaded, plus what the person already has. */
 export function getOfferedModels(downloadedIds: readonly string[]): Model[] {
   return MODEL_CATALOG.filter(
-    ({ id, isResearchOnly }) => !isResearchOnly || downloadedIds.includes(id),
+    ({ id, isResearchOnly, isInTest }) =>
+      !(isResearchOnly || isInTest) || downloadedIds.includes(id),
   );
 }
 
