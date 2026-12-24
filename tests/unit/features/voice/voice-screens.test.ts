@@ -47,6 +47,13 @@ describe("voice-screens", () => {
     );
   });
 
+  it("encerra ao lado de pausar (INT-11)", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toMatch(
+      /state && !blocker && \( <Button [^>]*onPress=\{close\}> <Text>Encerrar/,
+    );
+  });
+
   it("abre a voz em Pensar em voz alta comigo (INT-10)", async () => {
     const screen = await source("features/mirror/view/mirror-screen.tsx");
     expect(screen).toMatch(

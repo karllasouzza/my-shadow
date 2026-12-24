@@ -43,7 +43,7 @@ const PHASES: Record<
   hearing: {
     title: "Pode falar",
     mood: "listening",
-    action: "Já terminei de falar",
+    action: "Já falei",
   },
   transcribing: { title: "Entendendo", mood: "thinking", action: "Pausar" },
   thinking: { title: "Pensando", mood: "thinking", action: "Pausar" },
@@ -265,11 +265,22 @@ export function LiveVoiceScreen() {
         </ScrollView>
 
         <View className="gap-3 px-5 pt-3">
-          {view.action && (
-            <Button size="lg" onPress={blocker ? solveBlocker : act}>
-              <Text>{view.action}</Text>
-            </Button>
-          )}
+          <View className="flex-row gap-3">
+            {view.action && (
+              <Button
+                size="lg"
+                className="flex-1"
+                onPress={blocker ? solveBlocker : act}
+              >
+                <Text>{view.action}</Text>
+              </Button>
+            )}
+            {state && !blocker && (
+              <Button size="lg" variant="outline" onPress={close}>
+                <Text>Encerrar</Text>
+              </Button>
+            )}
+          </View>
           <Text className="text-center text-sm text-muted-foreground">
             Sua voz é entendida aqui no celular e o áudio não é guardado. A voz
             da Sombra é gerada por computador.
