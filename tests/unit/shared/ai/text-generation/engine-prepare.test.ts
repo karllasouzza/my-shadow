@@ -14,6 +14,7 @@ let requests: Request[] = [];
 const isPreparation = (request: Request) =>
   request.add_generation_prompt === false;
 let stops = 0;
+let cacheTokens = 10;
 /** Ends the preparation in progress; stopCompletion does it too. */
 let endPreparation: (() => void) | null = null;
 
@@ -27,9 +28,20 @@ mock.module("@/shared/device", () => ({
   }),
 }));
 mock.module("@/shared/random-id", () => ({ generateUUID: () => "0" }));
+const saved = new Map<string, { tokenCount: number; cut: number }>();
+let restored: string[] = [];
 mock.module("@/shared/ai/context-cache", () => ({
-  save: async () => true,
-  restore: async () => null,
+  async save(_: unknown, id: string, _model: object, cut: number) {
+    saved.set(id, { tokenCount: cacheTokens, cut });
+    return true;
+  },
+  async restore(_: unknown, id: string) {
+    if (saved.has(id)) restored.push(id);
+    return saved.get(id) ?? null;
+  },
+  async removeConversation(id: string) {
+    saved.delete(id);
+  },
 }));
 mock.module("@/shared/ai/log", () => ({
   aiDebug() {},
@@ -60,12 +72,13 @@ mock.module("llama.rn", () => ({
         endPreparation = null;
       }
       onToken?.({ token: "Olá" });
-      return { tokens_cached: 10 };
+      return { tokens_cached: cacheTokens };
     },
   }),
 }));
 
-const { TextEngine } = await import("@/shared/ai/text-generation/engine");
+const { TextEngine, voiceCacheId } =
+  await import("@/shared/ai/text-generation/engine");
 const question = { role: "user" as const, content: "Oi" };
 const tools = [
   {
@@ -87,6 +100,9 @@ describe("TextEngine", () => {
     requests = [];
     stops = 0;
     endPreparation = null;
+    cacheTokens = 10;
+    saved.clear();
+    restored = [];
   });
 
   it("prepara o cache após 1 segundo", async () => {
@@ -173,5 +189,74 @@ describe("TextEngine", () => {
     await engine.prepareTools(tools);
     expect(preparations()).toHaveLength(1);
     await engine.unloadModel();
+  });
+});
+
+describe("engine", () => {
+  beforeEach(() => {
+    requests = [];
+    saved.clear();
+    restored = [];
+    cacheTokens = 1000;
+  });
+
+  it("lê a conversa antes da primeira fala", async () => {
+    const engine = await loadEngine();
+    const history = [question, { role: "assistant" as const, content: "Olá" }];
+
+    const reading = engine.prepareConversation(history, {
+      conversationId: "a",
+    });
+    await Bun.sleep(5);
+
+    expect(preparations()).toHaveLength(1);
+    expect(preparations()[0]).toMatchObject({
+      n_predict: 1,
+      messages: [...history, { role: "user", content: "" }],
+    });
+
+    // A turn that arrives first does not wait for the end of the reading
+    const answer = engine.generate([...history, question], {
+      conversationId: "a",
+    });
+    expect((await answer).success).toBe(true);
+    await reading;
+    await engine.unloadModel();
+  });
+
+  it("não lê a conversa enquanto o chat responde", async () => {
+    const engine = await loadEngine();
+    const answer = engine.generate([question], { conversationId: "a" });
+    await engine.prepareConversation([question], { conversationId: "a" });
+    expect(preparations()).toHaveLength(0);
+    await answer;
+    await engine.unloadModel();
+  });
+
+  it("a voz não substitui o cache do chat", async () => {
+    const engine = await loadEngine();
+    await engine.generate([question], { conversationId: "a" });
+    await engine.generate([question], { conversationId: voiceCacheId("a") });
+    expect([...saved.keys()]).toEqual(["a"]);
+
+    await engine.generate([question], { conversationId: "a" });
+
+    expect([...saved.keys()]).toEqual(["a", voiceCacheId("a")]);
+    expect(restored).toEqual(["a"]);
+    await engine.unloadModel();
+  });
+
+  it("apagar a conversa apaga o cache do chat e o da voz", async () => {
+    const engine = await loadEngine();
+    await engine.generate([question], { conversationId: "a" });
+    await engine.generate([question], { conversationId: voiceCacheId("a") });
+    await engine.generate([question], { conversationId: "b" });
+    expect(saved.size).toBe(2);
+
+    await engine.forgetConversation("a");
+
+    expect(saved.size).toBe(0);
+    await engine.unloadModel();
+    expect([...saved.keys()]).toEqual(["b"]);
   });
 });

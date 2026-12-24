@@ -1,4 +1,4 @@
-export { TextEngine } from "./engine";
+export { TextEngine, voiceCacheId } from "./engine";
 export { getTextEngine } from "./singleton";
 export type {
   CompletionOutput,

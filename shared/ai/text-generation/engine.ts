@@ -44,6 +44,13 @@ const IDLE_BEFORE_PREPARING_MS = 1000;
 /** Templates format an answer differently while it is the last message. */
 const NEXT_USER_MESSAGE: Message = { role: "user", content: "" };
 
+/**
+ * A spoken conversation has other instructions, so it is another cache of the
+ * same conversation. With one cache for both, talking would erase the chat's.
+ */
+export const voiceCacheId = (conversationId: string) =>
+  `voice:${conversationId}`;
+
 /** The conversation whose tokens are in the context. */
 interface ActiveCache {
   conversationId?: string;
@@ -164,14 +171,30 @@ export class TextEngine {
     });
   }
 
-  /** Call it when a conversation is deleted. */
-  async forgetConversation(conversationId: string): Promise<void> {
-    this.forgotten.add(conversationId);
+  /** Reads a conversation before its next message, as when a screen opens. */
+  async prepareConversation(
+    history: readonly Message[],
+    options: Pick<GenerateOptions, "conversationId" | "enableThinking">,
+  ): Promise<void> {
     await this.exclusive(async () => {
-      if (this.state.context && this.cache.conversationId === conversationId) {
+      const { context, config } = this.state;
+      if (!context || !config || this.generation) return;
+      const { conversationId } = options;
+      await this.switchConversation(context, conversationId, config.n_ctx!);
+      await this.prepare([...history, NEXT_USER_MESSAGE], options);
+    });
+  }
+
+  /** Call it when a conversation is deleted. Forgets the spoken one too. */
+  async forgetConversation(conversationId: string): Promise<void> {
+    const ids = [conversationId, voiceCacheId(conversationId)];
+    for (const id of ids) this.forgotten.add(id);
+    await this.exclusive(async () => {
+      const { conversationId: active } = this.cache;
+      if (this.state.context && active && ids.includes(active)) {
         await this.discardCache(this.state.context);
       }
-      await contextCache.removeConversation(conversationId);
+      for (const id of ids) await contextCache.removeConversation(id);
     });
   }
 

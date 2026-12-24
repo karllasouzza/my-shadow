@@ -247,9 +247,9 @@ T11 → T12
 
 **Done when**:
 
-- [ ] Apagar a conversa apaga o cache do chat e o da voz
-- [ ] O primeiro turno encontra a conversa lida
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Apagar a conversa apaga o cache do chat e o da voz
+- [x] O primeiro turno encontra a conversa lida
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
