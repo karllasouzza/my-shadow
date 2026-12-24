@@ -226,19 +226,17 @@ describe("internet", () => {
   const answerTo = async (text: string) =>
     ((await ask(text)) as { text: string }).text;
 
-  test("o app pesquisa só o que foi pedido e o modelo resume", async () => {
+  test("pesquisa só o que foi pedido e mostra os trechos, sem o modelo", async () => {
     toolResult = { success: true, data: { results: [RESULT] } };
-    const action = await ask("Briguei com a Ana. Pesquisa o preço do dólar.");
+    expect(await ask("Briguei com a Ana. Pesquisa o preço do dólar.")).toEqual({
+      kind: "answer",
+      text: "O que achei no DuckDuckGo sobre “o preço do dólar”:\n\n- [Dólar hoje](https://exemplo.com/a%281%29): Fechou a R$ 5,42.",
+    });
     expect(runChatTool).toHaveBeenCalledTimes(1);
     expect(runChatTool.mock.calls[0].slice(0, 2)).toEqual([
       "web_search",
       { query: "o preço do dólar" },
     ]);
-    const { prompt, ending } = action as { prompt: string; ending: string };
-    expect(prompt).toContain("Fechou a R$ 5,42.");
-    expect(ending).toContain(
-      "- [Dólar hoje](https://exemplo.com/a%281%29): Fechou a R$ 5,42.",
-    );
   });
 
   test("desligada, nada sai do celular", async () => {
