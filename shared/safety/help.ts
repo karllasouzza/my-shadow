@@ -1,4 +1,4 @@
-import type { Risk } from "./patterns";
+import type { Danger, Risk } from "./patterns";
 
 export interface HelpContact {
   name: string;
@@ -62,16 +62,21 @@ export const HELP: Record<Risk, Help> = {
     text: "Sinto muito que isso esteja acontecendo. A culpa não é sua. Se houver perigo agora, ligue para a polícia, no 190. O Ligue 180 orienta mulheres que sofrem violência, e o Disque 100 atende crianças, pessoas idosas e outras pessoas.",
     contacts: [POLICE, WOMEN, HUMAN_RIGHTS],
   },
+  health: {
+    risk: "health",
+    text: "Isso eu não posso responder: não sou profissional de saúde e posso errar. Pergunte a quem cuida de você, em uma farmácia ou em um posto de saúde. Não mude nem pare um remédio antes disso. Se for forte, piorar rápido ou acontecer com um bebê, ligue para o SAMU, no 192. Se quiser, me conte o que está sentindo e desde quando, para você ter isso anotado na consulta.",
+    contacts: [SAMU],
+  },
 };
 
-const phones: Record<Risk, string> = {
+const phones: Record<Danger, string> = {
   life: "No CVV, no 188, uma pessoa pode escutar você agora.",
   emergency: "O SAMU, no 192, pode ajudar você agora.",
   violence: "O 190 atende se houver perigo agora, e o 180 pode orientar você.",
 };
 
 /** For what the person says right after, while the danger may still be there. */
-export const followUp = (risk: Risk): Help => ({
+export const followUp = (risk: Danger): Help => ({
   ...HELP[risk],
   text: `Que bom que você continua aqui comigo. Eu sou um aplicativo e posso errar em algo tão importante. ${phones[risk]} Se eu entendi errado, me diga "não é isso" e a gente continua a conversa.`,
 });

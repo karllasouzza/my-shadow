@@ -22,7 +22,8 @@ mock.module("@/features/chat/model/chat-tools", () => ({
   runChatTool,
 }));
 
-const { runAppAction } = await import("@/features/chat/model/app-action");
+const { needsNoModel, runAppAction } =
+  await import("@/features/chat/model/app-action");
 const docs = await import("@/shared/documents");
 
 const ask = (text: string, before: { role: string; content: string }[] = []) =>
@@ -49,7 +50,11 @@ describe("arquivos", () => {
       success: true,
       data: {
         files: [
-          { name: "contrato.docx", modified: "1/12/2026", excerpt: "Multa: 7%" },
+          {
+            name: "contrato.docx",
+            modified: "1/12/2026",
+            excerpt: "Multa: 7%",
+          },
         ],
       },
     };
@@ -64,6 +69,28 @@ describe("arquivos", () => {
     expect((action as { ending: string }).ending).toBe(
       "\n\n> Multa: 7%\n\n_Arquivo: contrato.docx_",
     );
+  });
+
+  test("sobre saúde, mostra o trecho sem o modelo", async () => {
+    toolResult = {
+      success: true,
+      data: { files: [{ name: "receita.pdf", excerpt: "Zuripex\n1 por dia" }] },
+    };
+    const messages = [
+      { role: "user", content: "qual o remédio? procure nos meus arquivos" },
+    ];
+    expect(needsNoModel(messages, "c1")).toBe(true);
+    const action = await runAppAction(messages, "c1", true);
+    expect(action).toMatchObject({ kind: "answer" });
+    expect((action as { text: string }).text).toContain(
+      "> Zuripex\n> 1 por dia\n\n_Arquivo: receita.pdf_",
+    );
+    for (const content of [
+      "posso tomar ibuprofeno?",
+      "escreva um texto sobre dor e guarde em um documento",
+    ]) {
+      expect(needsNoModel([{ role: "user", content }], "c1")).toBe(false);
+    }
   });
 
   test("só ler um arquivo não passa pelo modelo", async () => {
