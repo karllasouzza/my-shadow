@@ -30,6 +30,7 @@ const SPARE_BYTES = 400 * MB;
 const THREADS = 2;
 
 let listening: Listening | null = null;
+let isTrialOpen = false;
 let ownsWhisper = false;
 let canSpeak = false;
 let isConversationOpen = false;
@@ -106,6 +107,7 @@ async function openListening(neededLater: number): Promise<Listening | null> {
     return null;
   }
   listening = isFull ? "full" : "light";
+  isTrialOpen = isFull && isTrial;
   return listening;
 }
 
@@ -165,6 +167,11 @@ export function releaseListening(): Promise<void> {
 export function releaseSpeech(): Promise<void> {
   stopSpeaking();
   return inOrder(free);
+}
+
+/** The model in test writes a period even where the sentence goes on. */
+export function hasReliablePeriods(): boolean {
+  return !isTrialOpen;
 }
 
 /** Takes 16-bit mono audio at 16 kHz, which never leaves the memory. */

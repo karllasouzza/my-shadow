@@ -11,7 +11,10 @@ import { toVoiceMessages } from "@/features/voice/model/voice-messages";
 import { toStoryMessages } from "@/features/voice/model/story-request";
 import { createEars } from "@/features/voice/service/microphone";
 import { createSpeaker } from "@/features/voice/service/speaker";
-import { transcribeTurn } from "@/features/voice/service/transcriber";
+import {
+  isTurnFinished,
+  transcribeTurn,
+} from "@/features/voice/service/transcriber";
 import { getVoicePath, VOICE_PACK_FILES } from "@/shared/ai/models";
 import { loadSpeech, releaseSpeech, transcribe } from "@/shared/ai/speech";
 import {
@@ -204,7 +207,12 @@ async function speakTurn(
   const countTokens = async (content: string) =>
     (await engine.getContext()!.tokenize(content)).tokens.length;
 
-  const ears = createEars(transcribeTurn, () => {}, recording.open);
+  const ears = createEars(
+    transcribeTurn,
+    () => {},
+    recording.open,
+    isTurnFinished,
+  );
   const speaker = createSpeaker(
     () => finish(),
     (startedAt) => (at.sound ??= startedAt),
@@ -262,6 +270,9 @@ async function speakTurn(
   await Promise.race([finished, wait(TURN_TIMEOUT_MS)]);
   const problem = session.getState().notice;
   session.pause();
+  if (!recording.speechEndedAt) {
+    throw new Error(`O turno terminou antes da fala em ${speech.name}`);
+  }
   if (!at.sound || !at.text || !at.thinking) {
     throw new Error(`O turno não chegou à fala: ${problem ?? "sem aviso"}`);
   }

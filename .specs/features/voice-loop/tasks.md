@@ -328,7 +328,7 @@ T11 → T13
 **Where**: `features/voice/service/microphone.ts`
 **Depends on**: T11
 **Reuses**: `transcribeTurn`, `VOICE_PACK_FILES`
-**Requirement**: VOZ-60, VOZ-61, VOZ-62, VOZ-63
+**Requirement**: VOZ-60, VOZ-61, VOZ-62, VOZ-63, VOZ-64
 
 **Done when**:
 
@@ -533,6 +533,9 @@ Proof: run unit | (pass) dictation > não mostra ao vivo com o Whisper, que é l
 
 **C63** - O download nunca traz a escuta em teste (VOZ-63)
 Proof: run unit | (pass) voice-pack > o download nunca traz a escuta em teste
+
+**C64** - Com a escuta em teste, o app espera o silêncio inteiro (VOZ-64)
+Proof: run unit | (pass) microphone > espera o silêncio inteiro quando o ponto final não é confiável
 
 ---
 

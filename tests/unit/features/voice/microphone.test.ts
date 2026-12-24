@@ -165,6 +165,34 @@ describe("microphone", () => {
     expect(jobs).toHaveLength(1);
   });
 
+  it("espera o silêncio inteiro quando o ponto final não é confiável", async () => {
+    const ears = createEars(
+      transcribe,
+      () => {},
+      undefined,
+      () => false,
+    );
+    let isOver = false;
+    void ears
+      .listen({
+        signal,
+        finish: new AbortController().signal,
+        onSpeechStart() {},
+        onNoise() {},
+      })
+      .then(() => (isOver = true));
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    await silence(4);
+    await talk(10);
+    await silence(3);
+    jobs[0].resolve("O que me faz bem.");
+    await settled();
+    await silence(8);
+    expect(isOver).toBe(false);
+    await silence(1);
+    expect(isOver).toBe(true);
+  });
+
   it("faz uma transcrição por vez", async () => {
     const { ears, turn } = await open();
     await talk(10);

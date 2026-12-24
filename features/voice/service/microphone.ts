@@ -78,6 +78,7 @@ export function createEars(
   transcribe: (audio: Int16Array, signal: AbortSignal) => Promise<string>,
   onLevel: (level: number) => void,
   openAudio = openMicrophone,
+  isFinished = soundsFinished,
 ) {
   let roomNoise: number | undefined;
   let guess: Guess | null = null;
@@ -137,7 +138,7 @@ export function createEars(
         .then((text) => {
           if (talking) known = { text, frames: count };
           show(text);
-          if (current.isWhole && soundsFinished(text)) detector.finishSooner();
+          if (current.isWhole && isFinished(text)) detector.finishSooner();
         })
         // The turn is transcribed again when it ends
         .catch(() => {})

@@ -210,6 +210,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-61: WHILE a pessoa dita no chat THEN o app SHALL mostrar no campo o que já entendeu, e trocar pelo texto da fala inteira no fim.
 - VOZ-62: IF a escuta em uso for o Whisper THEN o app SHALL mostrar o texto só no fim da fala, porque ele é lento demais para acompanhar.
 - VOZ-63: The download do app SHALL trazer só modelos com uso comercial permitido. A escuta em teste SHALL entrar só pelo cabo e sair com um comando.
+- VOZ-64: WHILE a escuta em teste está em uso THEN o app SHALL esperar 1,2 s de silêncio antes de responder, porque ela escreve ponto final também no meio das frases. (Medido em 24/12/2026: uma pausa de 0,8 s cortou a fala.)
 
 ### Dimensões implícitas
 
@@ -294,5 +295,6 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-61 | Edge Cases | Tasks | In Tasks |
 | VOZ-62 | Edge Cases | Tasks | In Tasks |
 | VOZ-63 | Edge Cases | Tasks | In Tasks |
+| VOZ-64 | Edge Cases | Tasks | In Tasks |
 
-**Coverage:** 63 no total, 63 em tarefas, 0 sem tarefa.
+**Coverage:** 64 no total, 64 em tarefas, 0 sem tarefa.
