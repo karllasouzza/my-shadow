@@ -34,6 +34,7 @@ interface Job {
   reject: (error: Error) => void;
 }
 let jobs: Job[] = [];
+let noises = 0;
 const transcribe = (audio: Int16Array) =>
   new Promise<string>((resolve, reject) => {
     jobs.push({ frames: audio.length / FRAME, resolve, reject });
@@ -45,7 +46,12 @@ async function open() {
   const finish = new AbortController();
   let turn: Int16Array | null | undefined;
   void ears
-    .listen({ signal, finish: finish.signal, onSpeechStart() {} })
+    .listen({
+      signal,
+      finish: finish.signal,
+      onSpeechStart() {},
+      onNoise: () => (noises += 1),
+    })
     .then((audio) => (turn = audio));
   await new Promise((resolve) => setTimeout(resolve, 310));
   await silence(4);
@@ -57,6 +63,20 @@ beforeEach(() => {
 });
 
 describe("microphone", () => {
+  it("descarta um ruído que parecia voz e continua ouvindo", async () => {
+    noises = 0;
+    const { turn } = await open();
+    await hear(0.05, 40);
+    expect(noises).toBe(1);
+    await silence(20);
+    expect(turn()).toBeUndefined();
+    expect(jobs).toEqual([]);
+    await talk(10);
+    await silence(12);
+    // Nothing of the noise is left in the turn
+    expect(turn()!.length / 1_600).toBeLessThan(30);
+  });
+
   it("começa a transcrever em 300 ms de pausa", async () => {
     const { turn } = await open();
     await talk(10);

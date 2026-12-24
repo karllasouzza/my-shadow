@@ -84,6 +84,18 @@ describe("speech-text", () => {
     expect(reader.finish("🎉🎉 ```let a = 1``` *** ")).toEqual([]);
   });
 
+  it("não lê código, mesmo com várias linhas e ainda sendo escrito", () => {
+    const text =
+      "Veja este exemplo:\n```js\nconst other = 2;\nreturn total. Depois;\n```\nPronto, é só isso.";
+    const reader = new SentenceReader();
+    const spoken: string[] = [];
+    for (let end = 1; end <= text.length; end++) {
+      spoken.push(...reader.read(text.slice(0, end)));
+    }
+    spoken.push(...reader.finish(text));
+    expect(spoken).toEqual(["Veja este exemplo:", "Pronto, é só isso."]);
+  });
+
   it("começa a falar antes quando a primeira frase é longa", () => {
     const text =
       "Eu entendo que esta semana foi corrida demais para você e que sobrou pouco tempo para descansar e ler. Depois a gente continua.";

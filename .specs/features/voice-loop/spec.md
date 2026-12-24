@@ -107,7 +107,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 5. VOZ-19: WHEN o turno se encerra THEN o app SHALL usar a transcrição já pronta, se ela cobrir toda a fala.
 6. VOZ-20: WHEN a tela de voz abre THEN o motor SHALL começar a ler as instruções e a conversa antes da primeira fala.
 7. VOZ-21: WHEN um turno chega com essa leitura concluída THEN o motor SHALL avaliar no máximo os tokens da última resposta, da mensagem nova, das lembranças e mais 64.
-8. VOZ-22: WHEN a resposta começa a ser escrita THEN o app SHALL aceitar como primeira frase um trecho de pelo menos 12 letras terminado em ponto, interrogação, exclamação, dois-pontos, ponto e vírgula ou vírgula.
+8. VOZ-22: WHEN a resposta começa a ser escrita THEN o app SHALL aceitar como primeira frase um trecho de pelo menos 12 caracteres terminado em ponto, interrogação, exclamação, dois-pontos, ponto e vírgula ou vírgula.
 9. VOZ-23: WHEN a tela de voz abre THEN o app SHALL carregar a voz antes de mostrar que está ouvindo.
 10. VOZ-24: The mediana do fim da fala até o primeiro som SHALL ser de até 5 s no POCO, em conversa nova, no turno seguinte e no primeiro turno de uma conversa de 1.000 tokens com a tela aberta há 20 s.
 
@@ -202,7 +202,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-55: WHEN o ditado termina sem texto, sem modelo ou com falha THEN o app SHALL explicar o motivo e voltar o botão ao início.
 - VOZ-56: WHILE uma frase vira som THEN o modelo de texto SHALL esperar, porque os dois usam os mesmos núcleos rápidos.
 - VOZ-57: WHEN uma história pedida por voz termina de ser escrita THEN o app SHALL guardá-la nos documentos da Sombra, e a continuação SHALL ir para o mesmo documento. (Karlla, 24/12/2026: "contrua ferramentas sabe, permtir ela criar docuemntos, ler eles, editar")
-- VOZ-58: WHEN a conversa por voz fala de documentos, resumos, listas ou textos THEN o app SHALL oferecer ao modelo só as ferramentas de criar, ler e editar documentos.
+- VOZ-58: WHEN a pessoa pede por voz para criar, ler, listar ou mudar um documento THEN o app SHALL executar o pedido ele mesmo, sem depender de o modelo escolher uma ferramenta, e falar o que aconteceu. (No teste da outra parte do projeto, os modelos pequenos disseram que guardaram sem guardar.)
+- VOZ-59: IF a história ou o texto não puder ser guardado THEN o app SHALL dizer isso em voz alta.
 
 ### Dimensões implícitas
 
@@ -282,5 +283,6 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-56 | Edge Cases | Tasks | In Tasks |
 | VOZ-57 | Edge Cases | Tasks | In Tasks |
 | VOZ-58 | Edge Cases | Tasks | In Tasks |
+| VOZ-59 | Edge Cases | Tasks | In Tasks |
 
-**Coverage:** 58 no total, 58 em tarefas, 0 sem tarefa.
+**Coverage:** 59 no total, 59 em tarefas, 0 sem tarefa.

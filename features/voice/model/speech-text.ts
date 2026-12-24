@@ -22,6 +22,10 @@ export function toSpeakable(text: string): string {
   return spellOut(plain);
 }
 
+/** Blanks the code, even unfinished, keeping every other letter in its place. */
+const withoutCode = (text: string) =>
+  text.replace(/```[\s\S]*?(```|$)/g, (code) => " ".repeat(code.length));
+
 const SENTENCE_END = /[.!?…]+["”»)]*(?=\s)|\n+/g;
 /** The first words can be said before the sentence ends. */
 const FIRST_END = /[.!?…:;,]+["”»)]*(?=\s)|\n+/g;
@@ -56,7 +60,8 @@ function cutAtSpace(text: string, from: number, longest: number): number {
 export class SentenceReader {
   private position = 0;
 
-  read(text: string): string[] {
+  read(written: string): string[] {
+    const text = withoutCode(written);
     const sentences: string[] = [];
     for (
       let end = findSentenceEnd(text, this.position);
@@ -70,7 +75,7 @@ export class SentenceReader {
 
   finish(text: string): string[] {
     const sentences = this.read(text);
-    this.take(text, text.length, sentences);
+    this.take(withoutCode(text), text.length, sentences);
     return sentences;
   }
 

@@ -87,6 +87,7 @@ export function createEars(
     signal,
     finish,
     onSpeechStart,
+    onNoise,
   }: ListenOptions): Promise<Int16Array | null> {
     const detector = new TurnDetector(roomNoise);
     let frames: Int16Array[] = [];
@@ -139,6 +140,10 @@ export function createEars(
       } else if (event === "resume") {
         paused = false;
         if (guess) guess.isWhole = false;
+      } else if (event === "noise") {
+        talking = false;
+        guess = null;
+        onNoise();
       } else if (event === "speech-end") {
         end(joinFrames(frames));
       } else if (!talking) {

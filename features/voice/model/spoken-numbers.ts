@@ -42,6 +42,10 @@ const MEASURES: Record<string, [string, string]> = {
 const MASCULINE =
   /^(dias?|(?:\p{L}*[eo])mas?|\p{L}*gramas?|mapas?|planetas?)$/iu;
 
+/** Common feminine words that do not end in "a". */
+const FEMININE =
+  /^(vez(es)?|mulher(es)?|noites?|tardes?|partes?|frases?|mães?|irmãs?|(?!coração|corações)\p{L}+(ção|ções)|\p{L}+dades?|\p{L}+gens?)$/iu;
+
 function below100(n: number): string {
   if (n < 20) return UNITS[n];
   const rest = n % 10;
@@ -124,7 +128,8 @@ function date(match: string, day: string, month: string, year?: string) {
     return match;
   }
   const words = Number(day) === 1 ? "primeiro" : inWords(Number(day));
-  const ending = year ? ` de ${inWords(Number(year))}` : "";
+  const fullYear = Number(year) + (year?.length === 2 ? 2000 : 0);
+  const ending = year ? ` de ${inWords(fullYear)}` : "";
   return `${words} de ${MONTHS[Number(month) - 1]}${ending}`;
 }
 
@@ -139,38 +144,51 @@ const AMOUNT = String.raw`\d+(?:\.\d{3})*(?:[.,]\d+)?`;
 /** Writes in full what the voice reads wrong: numbers, times, money, dates. */
 export function spellOut(text: string): string {
   for (const [short, full] of SHORT_FORMS) text = text.replace(short, full);
-  return text
-    .replace(
-      /R\$\s*(\d+(?:\.\d{3})*(?:,\d{1,2})?)(?!\d)(?:\s+(mil|milhão|milhões|bilhão|bilhões)\b)?/g,
-      money,
-    )
-    .replace(/\b(\d{1,2})\/(\d{2})(?:\/(\d{4}))?\b/g, date)
-    .replace(/\b(\d{1,2})(?:h(\d{2})?|:(\d{2}))\b/g, (match, hour, a, b) =>
-      time(match, hour, a ?? b),
-    )
-    .replace(/\b(\d{1,2})([ºª°])/g, ordinal)
-    .replace(
-      new RegExp(`\\b(${AMOUNT})\\s?%`, "g"),
-      (_, amount) => `${amountInWords(amount) ?? amount} por cento`,
-    )
-    .replace(
-      new RegExp(`\\b(${AMOUNT})\\s?(km|cm|kg|ml|min|m|g|l)\\b`, "gi"),
-      (match, amount, unit) => {
-        const words = amountInWords(amount);
-        const [one, many] = MEASURES[unit.toLowerCase()];
-        return words ? `${words} ${amount === "1" ? one : many}` : match;
-      },
-    )
-    .replace(
-      new RegExp(
-        `(?<![\\p{L}\\d])(${AMOUNT})(?![\\p{L}\\d])(?=(\\s+\\p{L}+)?)`,
-        "gu",
-      ),
-      (match, amount, next = "") => {
-        const word = next.trim();
-        const isFeminine =
-          /as?$/i.test(word) && !MASCULINE.test(word) && word.length > 2;
-        return amountInWords(amount, isFeminine) ?? match;
-      },
-    );
+  return (
+    text
+      .replace(
+        /R\$\s*(\d+(?:\.\d{3})*(?:,\d{1,2})?)(?!\d)(?:\s+(mil|milhão|milhões|bilhão|bilhões)\b)?/g,
+        money,
+      )
+      .replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/g, date)
+      .replace(/\b(\d{1,2})\/(\d{2})\b/g, (match, day, month) =>
+        date(match, day, month),
+      )
+      // Without "dia", 1/2 is half of something
+      .replace(/(?<=\bdia )(\d{1,2})\/(\d)\b/gi, (match, day, month) =>
+        date(match, day, month),
+      )
+      .replace(/\b(\d{1,2})(?:h(\d{2})?|:(\d{2})h?)\b/g, (match, hour, a, b) =>
+        time(match, hour, a ?? b),
+      )
+      .replace(/\b(\d{1,2})([ºª°])/g, ordinal)
+      .replace(
+        new RegExp(`\\b(${AMOUNT})\\s?%`, "g"),
+        (_, amount) => `${amountInWords(amount) ?? amount} por cento`,
+      )
+      .replace(
+        new RegExp(
+          `\\b(${AMOUNT})\\s?(km|cm|kg|ml|min|m|g|l)(?![\\p{L}\\d])`,
+          "giu",
+        ),
+        (match, amount, unit) => {
+          const words = amountInWords(amount);
+          const [one, many] = MEASURES[unit.toLowerCase()];
+          return words ? `${words} ${amount === "1" ? one : many}` : match;
+        },
+      )
+      .replace(
+        new RegExp(
+          `(?<![\\p{L}\\d])(${AMOUNT})(?![\\p{L}\\d])(?=(\\s+\\p{L}+)?)`,
+          "gu",
+        ),
+        (match, amount, next = "") => {
+          const word = next.trim();
+          const isFeminine =
+            FEMININE.test(word) ||
+            (/as?$/i.test(word) && !MASCULINE.test(word) && word.length > 2);
+          return amountInWords(amount, isFeminine) ?? match;
+        },
+      )
+  );
 }

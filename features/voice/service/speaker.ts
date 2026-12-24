@@ -8,6 +8,8 @@ export interface Speaker {
   /** Resolves when the sentence ends or is stopped. Rejects without sound. */
   speak: (sentence: string) => Promise<void>;
   stop: () => void;
+  /** The answer ended, so the next one may take the audio from other apps. */
+  rest: () => void;
 }
 
 interface Line {
@@ -26,6 +28,7 @@ export function createSpeaker(
 ): Speaker {
   /** The sentence being said and those after it, in order. */
   let lines: Line[] = [];
+  let isFirst = true;
 
   const generate = (line: Line | undefined) => {
     if (!line || line.sound) return;
@@ -57,7 +60,9 @@ export function createSpeaker(
         generate(lines[lines.indexOf(line) + 1]);
 
         const asked = Date.now();
-        const { startMs, lostAudio } = await play(sound);
+        const playing = play(sound, isFirst);
+        isFirst = false;
+        const { startMs, lostAudio } = await playing;
         if (startMs !== null) onSound?.(asked + startMs);
         if (lostAudio) return onLostAudio();
         const wasStopped = !lines.includes(line);
@@ -67,8 +72,11 @@ export function createSpeaker(
       }
     },
 
+    rest: () => void (isFirst = true),
+
     stop() {
       lines = [];
+      isFirst = true;
       stopSpeaking();
     },
   };

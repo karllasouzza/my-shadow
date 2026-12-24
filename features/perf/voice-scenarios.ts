@@ -62,6 +62,8 @@ export async function runVoice(run: VoiceRun): Promise<void> {
   const start = Date.now();
   await releaseSpeech();
   run.emit({ event: "check", name: "fechar", value: { ms: since(start) } });
+  await wait(3_000); // Android takes a while to take the memory back
+  run.emit({ event: "check", name: "depois de fechar", value: {} });
   await run.pause(); // the script reads the memory
 }
 

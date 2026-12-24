@@ -20,6 +20,8 @@ export interface ListenOptions {
   /** Aborted when the person taps to say that they are done talking. */
   finish: AbortSignal;
   onSpeechStart: () => void;
+  /** What seemed a voice was only noise, and the microphone is still open. */
+  onNoise: () => void;
 }
 
 export interface VoiceSessionDeps {
@@ -159,6 +161,9 @@ export class LiveVoiceSession {
         finish: finish.signal,
         onSpeechStart: () => {
           if (!signal.aborted) this.update({ phase: "hearing", notice: null });
+        },
+        onNoise: () => {
+          if (!signal.aborted) this.update({ phase: "listening" });
         },
       });
     } catch {

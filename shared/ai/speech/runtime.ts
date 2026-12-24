@@ -203,8 +203,8 @@ export async function synthesize(
 }
 
 /** Resolves when the sound ends or is stopped. */
-export async function play(sound: number): Promise<Playback> {
-  return native().play(sound);
+export async function play(sound: number, isFirst = true): Promise<Playback> {
+  return native().play(sound, isFirst);
 }
 
 /** Stops the sound, drops what was waiting and gives the audio back. */

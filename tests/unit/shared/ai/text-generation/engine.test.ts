@@ -319,6 +319,18 @@ describe("TextEngine", () => {
     expect(prompts.map((p) => p.length)).toEqual([1, 1, 3]);
   });
 
+  it("deixa metade do contexto para uma resposta longa", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB); // 4096 tokens
+    const ask = (length: number) =>
+      engine.generate([{ role: "user", content: "a".repeat(length) }], {
+        isLongReply: true,
+      });
+    expect((await ask(2040)).success).toBe(true);
+    expect((await ask(2060)).success).toBe(false);
+    expect(prompts).toHaveLength(1);
+  });
+
   it("recusa mensagem maior que o contexto sem chamar o motor", async () => {
     const engine = new TextEngine();
     await engine.loadModel("a", "/a.gguf", GB);

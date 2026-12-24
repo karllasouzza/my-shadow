@@ -10,6 +10,20 @@ const VOICE_STYLE = [
   "Não use listas, títulos, markdown, links nem emojis.",
 ].join(" ");
 
+/** Said while a text for a document is written, as with the stories. */
+export const WRITING_OPENING = "Estou escrevendo primeiro. Já leio para você.";
+
+const WRITING_STYLE =
+  "Você escreve textos em português do Brasil, com frases simples. Escreva só o texto pedido, sem comentários.";
+
+/** For a text to keep, without the short answers of a spoken conversation. */
+export function toWritingMessages(
+  history: readonly Pick<ChatMessage, "role" | "content">[],
+): Message[] {
+  const [, ...messages] = toVoiceMessages(history);
+  return [{ role: "system", content: WRITING_STYLE }, ...messages];
+}
+
 /**
  * What the model reads in a spoken conversation. Messages in a row from the
  * same side are joined, because an interrupted answer can leave two of them and

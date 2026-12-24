@@ -53,10 +53,17 @@ const conversation = {
   getMessages: () => saved,
 };
 let said = "Oi";
+let hearing: Promise<string> | null = null;
 let spoken: string[] = [];
-let asked: { tools?: object[]; onToolCall?: Function } = {};
-let offered: string[] = [];
+let asked: { conversationId?: string } = {};
+let prompt: { role: string; content: string }[] = [];
 let kept: unknown[] = [];
+let keptResult: object = {};
+let story: object | undefined;
+let action: object | null = null;
+let onLostAudio = () => {};
+let releaseSentence: (() => void) | null = null;
+let holdSpeech = false;
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
   useConversation: () => conversation,
 }));
@@ -78,15 +85,25 @@ mock.module("@/features/voice/service/microphone", () => ({
         });
       });
     },
-    understand: async () => said,
+    understand: async () => (hearing ? await hearing : said),
   }),
 }));
 mock.module("@/features/voice/service/speaker", () => ({
-  createSpeaker: () => ({
-    prepare() {},
-    speak: async (sentence: string) => void spoken.push(sentence),
-    stop: () => log.push("stop sound"),
-  }),
+  createSpeaker: (lost: () => void) => {
+    onLostAudio = lost;
+    return {
+      prepare() {},
+      rest() {},
+      async speak(sentence: string) {
+        spoken.push(sentence);
+        if (holdSpeech) await new Promise<void>((r) => (releaseSentence = r));
+      },
+      stop() {
+        log.push("stop sound");
+        releaseSentence?.();
+      },
+    };
+  },
 }));
 mock.module("@/features/voice/service/voice-models", () => ({
   async loadVoiceModels() {
@@ -104,7 +121,8 @@ mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({
     getState: () => ({ modelId: "m", isGenerating: isChatAnswering }),
     prepareConversation: async () => void log.push("read conversation"),
-    async generate(_: unknown, options: object) {
+    async generate(messages: typeof prompt, options: object) {
+      prompt = messages;
       log.push("answer");
       asked = options;
       return { success: true, data: { text: "Olá" } };
@@ -112,19 +130,24 @@ mock.module("@/shared/ai/text-generation", () => ({
   }),
 }));
 
-mock.module("@/shared/documents", () => ({
-  documentsChangedSince: () => kept.map((_, index) => `d${index + 1}`),
-}));
 mock.module("@/shared/ai/tools", () => ({
-  DOCUMENT_TOOLS: ["write_document"],
+  denyPendingConsents: () => log.push("deny"),
 }));
-mock.module("@/features/chat/model/chat-tools", () => ({
-  chatTools: () => offered.map((name) => ({ name })),
-  runChatTool: async (...call: unknown[]) => call,
+mock.module("@/shared/documents", () => ({
+  getDocument: (id: string) => ({ title: `Título ${id}` }),
+}));
+mock.module("@/features/chat/model/app-action", () => ({
+  runAppAction: async () => action,
+  withLastMessage: (messages: object[], content: string) => [
+    ...messages,
+    { role: "user", content },
+  ],
 }));
 mock.module("@/features/voice/service/keep-story", () => ({
-  keepStory: (...story: unknown[]) => {
-    kept.push(story);
+  lastStory: () => story,
+  keepStory: (...told: unknown[]) => {
+    kept.push(told);
+    return keptResult;
   },
 }));
 
@@ -154,8 +177,12 @@ beforeEach(() => {
   saved = [];
   said = "Oi";
   spoken = [];
-  offered = ["web_search"];
   kept = [];
+  keptResult = { documentIds: ["d1"] };
+  story = undefined;
+  action = null;
+  holdSpeech = false;
+  releaseSentence = null;
 });
 
 describe("use-live-voice", () => {
@@ -253,29 +280,129 @@ describe("use-live-voice", () => {
     expect(saved.map(({ content }) => content)).toEqual([said, "Olá"]);
     expect(kept).toEqual([[said, "Olá", "a", undefined]]);
     expect(saved.at(-1)).toMatchObject({ documentIds: ["d1"] });
-    expect(asked.tools).toBeUndefined();
     act(() => screen.unmount());
   });
 
-  it("só oferece as ferramentas de documentos", async () => {
+  async function talk(text: string) {
+    said = text;
+    heard!(new Int16Array(1));
+    await wait(20);
+  }
+  async function start() {
     const screen = await open();
     finishLoading();
     await wait();
-    heard!(new Int16Array(1));
-    await wait(20);
-    expect(asked.tools).toBeUndefined();
-    expect(kept).toEqual([]);
+    return screen;
+  }
 
-    offered = ["web_search", "write_document"];
-    heard!(new Int16Array(1));
-    await wait(20);
-    expect(asked.tools).toEqual([{ name: "write_document" }]);
-    expect(await asked.onToolCall!("write_document", { title: "x" })).toEqual([
-      "a",
-      "write_document",
-      { title: "x" },
-    ]);
+  it("continua a história mesmo depois de outro assunto", async () => {
+    const screen = await start();
+    story = { id: "d1", text: "Era uma vez um gato." };
+    await talk("Que bom que gostou!");
+    expect(kept).toEqual([]);
+    await talk("Continua a história.");
+    expect(kept).toEqual([["Continua a história.", "Olá", "a", story]]);
+    expect(prompt.at(-2)).toEqual({
+      role: "assistant",
+      content: "Era uma vez um gato.",
+    });
+    // Right after the story, one word is enough
+    await talk("Continua.");
+    expect(kept).toHaveLength(2);
     act(() => screen.unmount());
+  });
+
+  it("fala quando a história não pôde ser guardada", async () => {
+    keptResult = { problem: "Não cabem mais documentos." };
+    const screen = await start();
+    await talk("Conta uma história de um gato.");
+    expect(spoken.join(" ")).toContain("Não cabem mais documentos.");
+    expect(saved.at(-1)?.content).toBe("Olá");
+    act(() => screen.unmount());
+  });
+
+  it("o app executa o pedido e fala o que fez, sem o modelo", async () => {
+    action = {
+      kind: "answer",
+      text: "Tenho 2 documentos guardados:",
+      documentIds: ["1", "2"],
+    };
+    const screen = await start();
+    await talk("Quais documentos você tem?");
+    expect(log).not.toContain("answer");
+    expect(spoken.join(" ")).toContain("Título um.");
+    expect(saved.at(-1)).toMatchObject({ documentIds: ["1", "2"] });
+    act(() => screen.unmount());
+  });
+
+  it("escreve o documento inteiro, guarda e só então lê", async () => {
+    const written: string[] = [];
+    action = {
+      kind: "ask_model",
+      prompt: "Escreva o resumo.",
+      onAnswer: (text: string) => {
+        written.push(text);
+        return ["d9"];
+      },
+    };
+    const screen = await start();
+    await talk("Crie um documento com o resumo da conversa.");
+    expect(spoken).toEqual([
+      "Estou escrevendo primeiro. Já leio para você.",
+      "Olá",
+    ]);
+    expect(written).toEqual(["Olá"]);
+    expect(prompt.at(-1)?.content).toContain("Escreva o resumo.");
+    expect(prompt[0].content).not.toContain("frases curtas");
+    expect(saved.at(-1)).toMatchObject({ documentIds: ["d9"] });
+    act(() => screen.unmount());
+  });
+
+  it("responde sobre um documento com o que está nele", async () => {
+    action = { kind: "ask_model", prompt: "Documento: leite." };
+    const screen = await start();
+    await talk("O que tem na lista?");
+    expect(prompt.at(-1)?.content).toContain("Documento: leite.");
+    expect(asked.conversationId).toBe("voice:a");
+    act(() => screen.unmount());
+  });
+
+  it("pausa a conversa quando outro app toma o áudio", async () => {
+    holdSpeech = true;
+    const screen = await start();
+    await talk("Oi");
+    expect(voice.state?.phase).toBe("speaking");
+    act(() => onLostAudio());
+    await wait();
+    expect(voice.state?.phase).toBe("paused");
+    expect(log).toContain("stop sound");
+    act(() => screen.unmount());
+  });
+
+  it("cancela a fala antes de liberar os modelos ao sair", async () => {
+    holdSpeech = true;
+    const screen = await start();
+    await talk("Oi");
+    log = [];
+    act(() => screen.unmount());
+    await wait();
+    expect(log.at(-1)).toBe("release");
+    expect(log).toContain("stop sound");
+  });
+
+  it("cancela a transcrição antes de liberar os modelos ao sair", async () => {
+    let finishHearing = (_: string) => {};
+    hearing = new Promise((resolve) => (finishHearing = resolve));
+    const screen = await start();
+    await talk("Oi");
+    expect(voice.state?.phase).toBe("transcribing");
+    log = [];
+    act(() => screen.unmount());
+    finishHearing("Oi");
+    await wait(20);
+    expect(log.at(-1)).toBe("release");
+    expect(log).toContain("stop sound");
+    hearing = null;
   });
 
   it("cancela o trabalho antes de liberar os modelos ao sair", async () => {

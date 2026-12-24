@@ -9,7 +9,11 @@ interface Job {
   fail: (error: Error) => void;
 }
 let jobs: Job[] = [];
-let playing: { sound: number; end: (result: object) => void }[] = [];
+let playing: {
+  sound: number;
+  isFirst: boolean;
+  end: (result: object) => void;
+}[] = [];
 let stops = 0;
 const ENDED = { startMs: 40, lostAudio: false };
 
@@ -20,7 +24,8 @@ mock.module("@/features/voice/service/voice-choice", () => ({
 mock.module("@/shared/ai/speech", () => ({
   synthesize: (sentence: string, speaker: number) =>
     new Promise((done, fail) => jobs.push({ sentence, speaker, done, fail })),
-  play: (sound: number) => new Promise((end) => playing.push({ sound, end })),
+  play: (sound: number, isFirst: boolean) =>
+    new Promise((end) => playing.push({ sound, isFirst, end })),
   stopSpeaking() {
     stops += 1;
     playing.at(-1)?.end({ startMs: 40, lostAudio: false });
@@ -108,6 +113,29 @@ describe("speaker", () => {
     playing[0].end({ startMs: 40, lostAudio: true });
     await speech;
     expect(lost).toBe(1);
+  });
+
+  it("só a primeira frase de uma resposta retoma o áudio de outro app", async () => {
+    const speaker = createSpeaker(() => {});
+    const say = async (sentence: string) => {
+      const speech = speaker.speak(sentence);
+      jobs.at(-1)!.done(jobs.length);
+      await settle();
+      playing.at(-1)!.end(ENDED);
+      await speech;
+    };
+    await say("um");
+    await say("dois");
+    speaker.rest(); // she listens again
+    await say("três");
+    speaker.stop();
+    await say("quatro");
+    expect(playing.map(({ isFirst }) => isFirst)).toEqual([
+      true,
+      false,
+      true,
+      true,
+    ]);
   });
 
   it("rejeita quando a frase não vira som", async () => {

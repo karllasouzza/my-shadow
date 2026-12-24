@@ -1,13 +1,17 @@
 import type { ChatMessage } from "@/database/chat/types";
 import {
   asksForStory,
+  continuesStory,
   findRepetition,
   STORY_OPENING,
   toStoryMessages,
 } from "@/features/voice/model/story-request";
 import chatState$ from "@/database/chat";
 import { createChatMessage } from "@/features/chat/model/chat-message";
-import { chatTools, runChatTool } from "@/features/chat/model/chat-tools";
+import {
+  runAppAction,
+  withLastMessage,
+} from "@/features/chat/model/app-action";
 import { useConversation } from "@/features/chat/view-model/hooks/useConversation";
 import {
   LiveVoiceSession,
@@ -15,8 +19,12 @@ import {
   type ReplyResult,
   type VoiceState,
 } from "@/features/voice/model/live-voice-session";
-import { toVoiceMessages } from "@/features/voice/model/voice-messages";
-import { keepStory } from "@/features/voice/service/keep-story";
+import {
+  toVoiceMessages,
+  toWritingMessages,
+  WRITING_OPENING,
+} from "@/features/voice/model/voice-messages";
+import { keepStory, lastStory } from "@/features/voice/service/keep-story";
 import { createEars } from "@/features/voice/service/microphone";
 import {
   askForMicrophone,
@@ -31,8 +39,8 @@ import {
 } from "@/features/voice/service/voice-models";
 import { releaseSpeech } from "@/shared/ai/speech";
 import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
-import { DOCUMENT_TOOLS } from "@/shared/ai/tools";
-import { documentsChangedSince } from "@/shared/documents";
+import { denyPendingConsents } from "@/shared/ai/tools";
+import { getDocument } from "@/shared/documents";
 import { recall } from "@/shared/memory";
 import { checkForHelp, type Risk } from "@/shared/safety";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -52,8 +60,20 @@ async function waitForEngine(signal: AbortSignal): Promise<void> {
   }
 }
 
-const lastAnswer = (history: readonly ChatMessage[]) =>
-  history.findLast(({ role }) => role === "assistant")?.content;
+/** Enough of a story for the model to continue it. */
+const STORY_TAIL = 1_200;
+
+/** On the screen the documents have cards. Out loud, their titles. */
+function withTitles(text: string, documentIds: string[] = []): string {
+  if (!text.endsWith(":")) return text;
+  const titles = documentIds.map((id) => getDocument(id)?.title);
+  return `${text}\n${titles.map((title) => `- ${title}.`).join("\n")}`;
+}
+
+function wasStory(history: readonly ChatMessage[], storyId?: string): boolean {
+  const last = history.findLast(({ role }) => role === "assistant");
+  return !!storyId && !!last?.documentIds?.includes(storyId);
+}
 
 interface LiveVoiceOptions {
   conversationId: string | null;
@@ -104,11 +124,39 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         return { success: true };
       }
 
-      const isStory = asksForStory(text);
+      const history = getMessages(id);
+      // A request to leave the screen also answers the question about files
+      signal.addEventListener("abort", denyPendingConsents, { once: true });
+      const action = await runAppAction(history, id).catch(() => null);
+      signal.removeEventListener("abort", denyPendingConsents);
+      if (action?.kind === "answer") {
+        const { documentIds } = action;
+        const said = withTitles(action.text, documentIds);
+        addMessage(id, {
+          ...createChatMessage("assistant", said),
+          ...(documentIds?.length && { documentIds }),
+        });
+        onText(said);
+        return { success: true };
+      }
+      if (signal.aborted) return { success: true };
+
+      const story = lastStory(id);
+      const isAfterStory = wasStory(history, story?.id);
+      // Reading or asking about a saved story is not a request for a new one
+      const isStory =
+        (!action || !!action.onAnswer) && asksForStory(text, isAfterStory);
+      const isMore = isStory && continuesStory(text, isAfterStory);
+      const continued = isMore ? story : undefined;
+      // Without the documents, the story is only in the conversation
+      const told =
+        continued?.text ??
+        history.findLast(({ role }) => role === "assistant")?.content;
+      const isWriting = !isStory && !!action?.onAnswer;
       if (isStory) onCompose(STORY_OPENING);
+      if (isWriting) onCompose(WRITING_OPENING);
 
       await waitForEngine(signal);
-      const history = getMessages(id);
       const { messages: prompt, memoryIds } = recall(
         history,
         id,
@@ -119,36 +167,40 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       signal.addEventListener("abort", stop);
       if (signal.aborted) stop();
 
-      // The others ask for permission on a screen this conversation does not have
-      const tools = isStory
-        ? []
-        : chatTools(id, history).filter(({ name }) =>
-            DOCUMENT_TOOLS.includes(name),
-          );
+      const asked = action ? withLastMessage(prompt, action.prompt) : prompt;
+      const isLong = isStory || isWriting;
 
-      const startedAt = new Date().toISOString();
+      /** The app saves what it asked the model to write. */
+      const keep = (
+        whole: string,
+      ): { documentIds?: string[]; problem?: string } => {
+        if (signal.aborted || !isLong) return {};
+        if (isStory) return keepStory(text, whole, id, continued);
+        const documentIds = action!.onAnswer!(whole);
+        return documentIds.length > 0
+          ? { documentIds }
+          : { problem: "Não consegui guardar esse texto nos documentos." };
+      };
+
       let written = "";
       const result = await engine.generate(
         isStory
-          ? toStoryMessages(text, lastAnswer(history))
-          : toVoiceMessages(prompt, question),
+          ? toStoryMessages(text, isMore ? told?.slice(-STORY_TAIL) : undefined)
+          : isWriting
+            ? toWritingMessages(asked)
+            : toVoiceMessages(asked, question),
         {
-          ...(isStory
+          ...(isLong
             ? { isLongReply: true }
             : {
                 conversationId: voiceCacheId(id),
                 history: toVoiceMessages(history, question),
-                ...(tools.length > 0 && {
-                  tools,
-                  onToolCall: (name: string, params: Record<string, unknown>) =>
-                    runChatTool(id, name, params),
-                }),
               }),
           enableThinking: false,
           maxTokens: -1,
           abortSignal: enough.signal,
           onEvent: (event) => {
-            if (event.type === "context" && !isStory) {
+            if (event.type === "context" && !isLong) {
               cutRef.current = { id, messages: event.cutMessages };
             }
             if (event.type !== "text" || enough.signal.aborted) return;
@@ -169,15 +221,13 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         onText(written);
       }
       if (written.trim()) {
-        if (isStory && !signal.aborted) {
-          keepStory(text, written.trim(), id, lastAnswer(history));
-        }
-        const documentIds = documentsChangedSince(startedAt);
+        const { documentIds, problem } = keep(written.trim());
         addMessage(id, {
           ...createChatMessage("assistant", written.trim(), undefined, modelId),
-          ...(memoryIds.length > 0 && !isStory && { memoryIds }),
-          ...(documentIds.length > 0 && { documentIds }),
+          ...(memoryIds.length > 0 && !isLong && { memoryIds }),
+          ...(documentIds?.length && { documentIds }),
         });
+        if (problem) onText(`${written.trim()}\n\n${problem}`);
       }
       return result.success || written.trim()
         ? { success: true }
@@ -194,8 +244,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       if (!active) return;
       if (microphoneProblem) return setBlocker(microphoneProblem);
 
-      const models = await loadVoiceModels();
-      if (!active) return;
+      const models = await loadVoiceModels(() => active);
+      if (!active || !models) return;
       if ("missing" in models) return setBlocker(models.missing);
 
       // The first answer does not wait for the whole conversation to be read
@@ -212,6 +262,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       const ears = createEars(transcribeTurn, (value) => level.set(value));
       const session = new LiveVoiceSession({
         listen: async (options) => {
+          speaker.rest();
           await setRecordingMode(true);
           return ears.listen(options);
         },
