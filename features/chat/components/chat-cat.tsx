@@ -1,6 +1,5 @@
 import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
 import { Text } from "@/components/ui/text";
-import { cn } from "@/lib/utils";
 import { View } from "react-native";
 
 /** The 3D here shares the phone with the AI model. False keeps still images. */
@@ -38,14 +37,17 @@ export function ChatCat({ activity }: { activity: ChatActivity }) {
       <View style={{ width: 150 }}>
         <CatPortrait mood={mood} height={CAT_HEIGHT} animated={HAS_LIVE_CAT} />
       </View>
-      <View
-        className={cn(
-          "mb-3 rounded-full px-3 py-1",
-          label && "border border-border bg-card",
+      <View className="mb-3" accessibilityLiveRegion="polite">
+        {label && (
+          // Drawn anew for each label: on Android, one kept its square corners
+          // when the text changed.
+          <View
+            key={label}
+            className="rounded-2xl border border-border bg-card px-3 py-1"
+          >
+            <Text className="text-sm text-muted-foreground">{label}</Text>
+          </View>
         )}
-        accessibilityLiveRegion="polite"
-      >
-        <Text className="text-sm text-muted-foreground">{label}</Text>
       </View>
     </View>
   );
