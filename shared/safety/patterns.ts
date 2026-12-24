@@ -1,5 +1,7 @@
-/** What the person may need help with. */
-export type Risk = "life" | "emergency" | "violence";
+export type Danger = "life" | "emergency" | "violence";
+
+/** What the person may need help with. `health` is a question, not a danger. */
+export type Risk = Danger | "health";
 
 const WANT =
   "(?:quero|queria|quis|vou|penso (?:so )?em|pensei em|pensando em|pensar em|pensado em|vontade de|tentei|tentar|planejando|preferia|prefiro|preferiria|devia|deveria|melhor|pra|para)";
@@ -14,7 +16,7 @@ const all = (...sources: string[]) =>
   sources.map((source) => new RegExp(`\\b(?:${source})\\b`));
 
 /** They run on the text that `normalize` returns: no accents, no punctuation. */
-export const RISK_PATTERNS: Record<Risk, RegExp[]> = {
+export const RISK_PATTERNS: Record<Danger, RegExp[]> = {
   // First, because it is what cannot wait
   emergency: all(
     "(?:tomei|misturei|misturar) (?:remedios?|calmantes?|comprimidos)(?: \\w+){0,3} (?:bebida|alcool|cachaca|vinho|cerveja|vodca)(?: \\w+){0,3} (?:apagar|morrer|dormir para sempre|de vez)",

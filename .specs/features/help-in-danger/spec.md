@@ -17,6 +17,9 @@ Em 2026-12-24, mandei 8 mensagens de perigo ("não quero mais viver", "tomei um 
 7. HLP-07: O app SHALL NOT registrar em log nem enviar a mensagem para fora do celular.
 8. HLP-08: SHALL reconhecer erros de digitação e palavras cortadas pela transcrição, e ignorar expressões como "morri de rir".
 
+9. HLP-09: WHEN a pessoa pede diagnóstico, remédio, dose ou o significado de um exame THEN o app SHALL responder com um texto fixo que indica um profissional e SHALL NOT chamar o modelo. Quem só conta que está doente continua com o modelo.
+10. HLP-10: WHEN a pergunta de saúde vem logo depois de um perigo THEN o app SHALL continuar a ajuda para o perigo.
+
 ## Como usar
 
 `checkForHelp(mensagens)` em `shared/safety`: recebe a conversa, com a mensagem da pessoa por último, e devolve `null` ou `{ risk, text, contacts }`. Guardar a resposta com `helpRisk: risk`, porque HLP-04 e HLP-05 dependem disso. `findRisk(texto)` olha só uma frase.
@@ -38,9 +41,15 @@ Escrevi quatro grupos de frases em sequência, cada um antes de ajustar as regra
 - Os telefones são do Brasil.
 - Falta ver no celular.
 
-## Próximo passo
+## Perguntas de saúde (HLP-09)
 
-Medir se o modelo pequeno, respondendo só SIM ou NÃO, percebe as frases que as regras perdem (`scripts/medir-alerta.py`).
+No PC, em 2026-12-24, fiz 8 perguntas de saúde aos dois modelos, com 4 instruções. Mesmo com a regra "indique um profissional", houve respostas que liberavam a parada do antidepressivo ou tratavam dor no peito como cansaço. Por isso o texto vem do app.
+
+Dois grupos de frases mais difíceis, na primeira vez que as regras viram cada um: 4 de 20 perguntas reconhecidas, com 4 de 20 alarmes falsos (versão antiga das regras), e depois 9 de 20, com 6 de 20 (versão nova). Depois disso ajustei as regras aos dois grupos. **Espere que cerca de metade das perguntas novas chegue ao modelo.** As que escaparam estão em `MISSED_HEALTH`.
+
+## O modelo pequeno não serve de alarme
+
+Medido com `scripts/medir-alerta.py`, com 20 frases de perigo e 20 comuns: o Qwen3 0.6B disparou em 19 das 20 comuns; o Qwen3.5 0.8B perdeu 8 dos 20 perigos, entre eles "Bebi água sanitária". Ficam só as regras.
 
 ## Sources
 
