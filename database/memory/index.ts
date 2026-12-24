@@ -3,9 +3,26 @@ import { observablePersistMMKV } from "@legendapp/state/persist-plugins/mmkv";
 import { synced } from "@legendapp/state/sync";
 import { createMMKV, type Configuration } from "react-native-mmkv";
 import { getOrCreateVault } from "../vault";
-import type { MemoryState } from "./types";
+import type { MemorySource, MemoryState } from "./types";
 
 const MEMORY_TABLE = "memories";
+
+const withTextDates = <T extends MemorySource>(
+  record: Record<string, T> = {},
+): Record<string, T> =>
+  Object.fromEntries(
+    Object.entries(record).map(([id, item]) => [
+      id,
+      { ...item, saidAt: new Date(item.saidAt).toISOString() },
+    ]),
+  );
+
+/** Legend State reads ISO dates back as Date objects, unlike what was saved. */
+const restoreDates = (state: MemoryState): MemoryState => ({
+  ...state,
+  items: withTextDates(state.items),
+  suggestions: withTextDates(state.suggestions),
+});
 
 /** Null when it cannot be encrypted: memories are never written in plain text. */
 function openMemoryPersistence() {
@@ -35,7 +52,12 @@ const memoryState$ = observable(
   synced({
     initial: { enabled: true, items: {}, suggestions: {}, refused: [] },
     persist: persistence
-      ? { name: MEMORY_TABLE, plugin: persistence, retrySync: true }
+      ? {
+          name: MEMORY_TABLE,
+          plugin: persistence,
+          retrySync: true,
+          transform: { load: restoreDates },
+        }
       : undefined,
   }),
 ) as unknown as Observable<MemoryState>;

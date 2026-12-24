@@ -340,6 +340,25 @@ describe("suggestions", () => {
   });
 });
 
+describe("dates that come as objects from the chat storage", () => {
+  const date = (iso: string) => new Date(iso) as unknown as string;
+
+  it("saves and suggests them as text", () => {
+    const { saidAt } = saved("Tenho aula de violão", {
+      saidAt: date("2026-03-14T10:00:00.000Z"),
+    });
+    memory.suggest(["quero ler mais"], "c", [
+      {
+        id: "s",
+        content: "quero ler mais",
+        createdAt: date("2026-03-15T10:00:00.000Z"),
+      },
+    ]);
+    expect(saidAt).toBe("2026-03-14T10:00:00.000Z");
+    expect(memory.listSuggestions()[0].saidAt).toBe("2026-03-15T10:00:00.000Z");
+  });
+});
+
 describe("storage", () => {
   let launches = 0;
   const launch = () =>
@@ -355,6 +374,23 @@ describe("storage", () => {
     const { default: state$ } = await launch();
     expect(Object.values(state$.items.get())).toMatchObject([
       { text: "Minha prova de inglês é em março" },
+    ]);
+  });
+
+  it("reads dates back as text after a restart", async () => {
+    saved("Tenho aula de violão", { saidAt: "2026-03-14T10:00:00.000Z" });
+    memory.suggest(["quero ler mais"], "c", [
+      { id: "s", content: "quero ler mais", createdAt: "2026-03-15T10:00:00.000Z" },
+    ]);
+    await settle();
+    const { default: state$ } = await launch();
+    const { items, suggestions } = state$.get();
+    const dates = [...Object.values(items), ...Object.values(suggestions)].map(
+      (entry) => (entry as { saidAt: unknown }).saidAt,
+    );
+    expect(dates).toEqual([
+      "2026-03-14T10:00:00.000Z",
+      "2026-03-15T10:00:00.000Z",
     ]);
   });
 
