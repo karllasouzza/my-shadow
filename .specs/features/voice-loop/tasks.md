@@ -355,7 +355,7 @@ T11 → T13 → T14
 
 - [x] Histórias e textos começam a ser falados antes de terminar
 - [x] A tela mostra duas linhas, com a que está sendo dita em cima
-- [ ] As pausas entre os trechos foram medidas no aparelho
+- [x] As pausas entre os trechos foram medidas no aparelho (`evidence/voice-pieces.json`: numa história, só 2 das 16 passam de 0,25 s, a maior com 1,2 s, no começo; parar o som leva até 73 ms)
 
 **Tests**: unit
 **Gate**: full

@@ -12,6 +12,12 @@ export interface Speaker {
   rest: () => void;
 }
 
+/**
+ * Sounds made before their turn. With only one, a short piece ends before the
+ * next is ready. More than two did not help, and the text model waits for them.
+ */
+const AHEAD = 2;
+
 interface Line {
   sentence: string;
   /** Null when speech was stopped before the sound was ready. */
@@ -46,8 +52,7 @@ export function createSpeaker(
   return {
     prepare(sentence) {
       add(sentence);
-      // Only one ahead: the person may interrupt, and the text model waits
-      lines.slice(0, 2).forEach(generate);
+      lines.slice(0, 1 + AHEAD).forEach(generate);
     },
 
     async speak(sentence) {
@@ -57,7 +62,8 @@ export function createSpeaker(
       try {
         const sound = await line.sound;
         if (sound === null) return;
-        generate(lines[lines.indexOf(line) + 1]);
+        const next = lines.indexOf(line) + 1;
+        lines.slice(next, next + AHEAD).forEach(generate);
 
         const asked = Date.now();
         const playing = play(sound, isFirst);

@@ -64,7 +64,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 
 1. VOZ-01: The app SHALL gerar a fala da Sombra no celular com o Supertonic 3, sem chamar o motor de voz do Android.
 2. VOZ-02: WHEN a primeira frase da resposta fica pronta THEN o app SHALL começar a gerar a fala dela antes de a resposta terminar.
-3. VOZ-03: WHILE uma frase está tocando o app SHALL gerar a fala da frase seguinte.
+3. VOZ-03: WHILE um trecho está tocando o app SHALL gerar a fala dos dois trechos seguintes.
 4. VOZ-04: The app SHALL tocar as frases na ordem em que foram escritas.
 5. VOZ-05: WHEN a pessoa toca para interromper THEN o app SHALL parar o som em até 300 ms e descartar as frases que faltam.
 6. VOZ-06: IF a geração da fala falhar THEN o app SHALL pausar a conversa e mostrar "Não consegui falar em voz alta. O texto ficou na tela."

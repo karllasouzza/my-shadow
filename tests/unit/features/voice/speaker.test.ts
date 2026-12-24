@@ -45,10 +45,10 @@ beforeEach(() => {
 describe("speaker", () => {
   it("gera a próxima frase enquanto a atual toca", async () => {
     const speaker = createSpeaker(() => {});
-    ["um", "dois", "três"].forEach(speaker.prepare);
+    ["um", "dois", "três", "quatro"].forEach(speaker.prepare);
     const first = speaker.speak("um");
-    // Never more than one ahead
-    expect(asked()).toEqual(["um", "dois"]);
+    // Never more than two ahead
+    expect(asked()).toEqual(["um", "dois", "três"]);
     expect(jobs[0].speaker).toBe(5);
     jobs[0].done(1);
     await settle();
@@ -60,7 +60,7 @@ describe("speaker", () => {
     void speaker.speak("dois");
     await settle();
     expect(playing.at(-1)?.sound).toBe(2);
-    expect(asked()).toEqual(["um", "dois", "três"]);
+    expect(asked()).toEqual(["um", "dois", "três", "quatro"]);
   });
 
   it("mantém a ordem quando a segunda fica pronta antes", async () => {
@@ -81,7 +81,7 @@ describe("speaker", () => {
 
   it("interromper para o som e descarta o resto", async () => {
     const speaker = createSpeaker(() => {});
-    ["um", "dois", "três"].forEach(speaker.prepare);
+    ["um", "dois", "três", "quatro"].forEach(speaker.prepare);
     const first = speaker.speak("um");
     jobs[0].done(1);
     await settle();
@@ -89,7 +89,7 @@ describe("speaker", () => {
     speaker.stop();
     await first;
     expect(stops).toBe(1);
-    expect(asked()).toEqual(["um", "dois"]);
+    expect(asked()).toEqual(["um", "dois", "três"]);
 
     speaker.prepare("nova");
     expect(asked().at(-1)).toBe("nova");
