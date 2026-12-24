@@ -109,7 +109,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 5. VOZ-19: WHEN o turno se encerra THEN o app SHALL usar a transcrição já pronta, se ela cobrir toda a fala.
 6. VOZ-20: WHEN a tela de voz abre THEN o motor SHALL começar a ler as instruções e a conversa antes da primeira fala.
 7. VOZ-21: WHEN um turno chega com essa leitura concluída THEN o motor SHALL avaliar no máximo os tokens da última resposta, da mensagem nova, das lembranças e mais 64.
-8. VOZ-22: WHEN a resposta começa a ser escrita THEN o app SHALL aceitar como primeira frase um trecho de pelo menos 12 caracteres terminado em ponto, interrogação, exclamação, dois-pontos, ponto e vírgula ou vírgula.
+8. VOZ-22: WHILE a resposta é escrita THEN o app SHALL falar em trechos que começam com cerca de 5 palavras e crescem até cerca de 12, sem cortar depois de uma palavra que pede a próxima. (Karlla, 24/12/2026: "podemos ir de 3 em 3 palavras ou algo do tipo, para parecer mais dinamico". Com 3 palavras fixas, gerar o som demora mais do que ouvi-lo, e a voz fica picotada)
 9. VOZ-23: WHEN a tela de voz abre THEN o app SHALL carregar a voz antes de mostrar que está ouvindo.
 10. VOZ-24: The mediana do fim da fala até o primeiro som SHALL ser de até 5 s no POCO, em conversa nova, no turno seguinte e no primeiro turno de uma conversa de 1.000 tokens com a tela aberta há 20 s.
 
@@ -199,7 +199,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-50: WHEN a pessoa volta ao chat depois de falar na mesma conversa THEN o motor SHALL reaproveitar o cache do chat, sem que a voz o substitua.
 - VOZ-51: WHEN a transcrição indica risco de vida THEN o app SHALL mostrar e falar a mensagem de ajuda, sem enviar a fala ao modelo de texto.
 - VOZ-52: WHEN a pessoa pede uma história por voz THEN o app SHALL gerar a resposta sem limite de tokens próprio, com metade do contexto livre para ela, e orientar o modelo a contá-la por inteiro. (Karlla, 24/12/2026: "remova por completo esse limite")
-- VOZ-53: WHEN a pessoa pede uma história por voz THEN o app SHALL dizer "Estou formulando a história primeiro. Já começo a contar.", escrever a história inteira e só então começar a ler. (Karlla, 24/12/2026: "ai ela monta a hisotria e depois começa a ler")
+- VOZ-53: WHEN a pessoa pede uma história ou um texto por voz THEN o app SHALL começar a falar enquanto escreve, sem o aviso de antes. (Karlla, 24/12/2026: "ajustar para ele ir falando assim que vai gerando". Substitui o pedido anterior de escrever tudo antes de ler)
 - VOZ-54: WHEN a pessoa toca no microfone do chat e depois toca para terminar THEN o app SHALL transcrever tudo com a escuta local e pôr o texto no campo, sem enviar. (Karlla, 24/12/2026: "o gravador [...] ali no microfone tem que funcionar")
 - VOZ-55: WHEN o ditado termina sem texto, sem modelo ou com falha THEN o app SHALL explicar o motivo e voltar o botão ao início.
 - VOZ-56: WHILE uma frase vira som THEN o modelo de texto SHALL esperar, porque os dois usam os mesmos núcleos rápidos.
@@ -211,6 +211,9 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-62: IF a escuta em uso for o Whisper THEN o app SHALL mostrar o texto só no fim da fala, porque ele é lento demais para acompanhar.
 - VOZ-63: The download do app SHALL trazer só modelos com uso comercial permitido. A escuta em teste SHALL entrar só pelo cabo e sair com um comando.
 - VOZ-64: WHILE a escuta em teste está em uso THEN o app SHALL esperar 1,2 s de silêncio antes de responder, porque ela escreve ponto final também no meio das frases. (Medido em 24/12/2026: uma pausa de 0,8 s cortou a fala.)
+- VOZ-65: WHILE a Sombra fala THEN a tela SHALL mostrar só duas linhas da resposta, com a que está sendo dita em cima e em destaque. (Karlla, 24/12/2026: "mostrar em 2 linhas sendo a primeira a que está sendo dita")
+- VOZ-66: IF a resposta for de ajuda a quem está em perigo, ou se não houver som, THEN a tela SHALL mostrar o texto inteiro.
+- VOZ-67: The app SHALL cortar o silêncio que o Supertonic põe em volta de cada trecho, e manter só a pausa que a pontuação pede.
 
 ### Dimensões implícitas
 
@@ -296,5 +299,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-62 | Edge Cases | Tasks | In Tasks |
 | VOZ-63 | Edge Cases | Tasks | In Tasks |
 | VOZ-64 | Edge Cases | Tasks | In Tasks |
+| VOZ-65 | Edge Cases | Tasks | In Tasks |
+| VOZ-66 | Edge Cases | Tasks | In Tasks |
+| VOZ-67 | Edge Cases | Tasks | In Tasks |
 
-**Coverage:** 64 no total, 64 em tarefas, 0 sem tarefa.
+**Coverage:** 67 no total, 67 em tarefas, 0 sem tarefa.

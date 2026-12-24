@@ -63,7 +63,7 @@ T9 → T10 → T11
 
 ```
 T11 → T12
-T11 → T13
+T11 → T13 → T14
 ```
 
 ---
@@ -343,6 +343,27 @@ T11 → T13
 
 ---
 
+### T14: Falar enquanto escreve, com legenda de duas linhas
+
+**What**: Falar em trechos curtos e mostrar só o que está sendo dito.
+**Where**: `features/voice/model/captions.ts`
+**Depends on**: T13
+**Reuses**: `SentenceReader`, `createSpeaker`
+**Requirement**: VOZ-22, VOZ-53, VOZ-65, VOZ-66, VOZ-67
+
+**Done when**:
+
+- [x] Histórias e textos começam a ser falados antes de terminar
+- [x] A tela mostra duas linhas, com a que está sendo dita em cima
+- [ ] As pausas entre os trechos foram medidas no aparelho
+
+**Tests**: unit
+**Gate**: full
+
+**Commit**: `feat(voz): fala enquanto escreve, com legenda de duas linhas`
+
+---
+
 ## Checks
 
 **C1** - A fala sai do Supertonic no app, sem o motor do Android (VOZ-01)
@@ -408,8 +429,8 @@ Proof: run unit | (pass) engine > lê a conversa antes da primeira fala
 **C21** - Depois da leitura, avalia só o que é novo mais 64 tokens (VOZ-21)
 Proof: run voz | ✓ turno por voz avalia só o que é novo
 
-**C22** - A primeira frase aceita vírgula a partir de 12 caracteres (VOZ-22)
-Proof: run unit | (pass) speech-text > começa a falar no primeiro trecho
+**C22** - A fala vai em trechos curtos que crescem (VOZ-22)
+Proof: run unit | (pass) speech-text > fala em trechos curtos que vão crescendo
 
 **C23** - A voz é carregada antes de mostrar que ouve (VOZ-23)
 Proof: run unit | (pass) use-live-voice > carrega a voz antes de ouvir
@@ -501,8 +522,8 @@ Proof: run unit | (pass) use-live-voice > fala e mostra a ajuda sem chamar o mod
 **C52** - A história é gerada sem limite próprio e com metade do contexto livre (VOZ-52)
 Proof: run unit | (pass) TextEngine > deixa metade do contexto para uma resposta longa
 
-**C53** - A Sombra avisa, escreve a história inteira e só então lê (VOZ-53)
-Proof: run unit | (pass) live-voice-session > avisa, escreve a história inteira e só então começa a ler
+**C53** - A história é falada enquanto é escrita (VOZ-53)
+Proof: run unit | (pass) speech-text > começa com cinco palavras, antes de a frase terminar
 
 **C54** - O ditado do chat entrega o texto para revisar (VOZ-54)
 Proof: run unit | (pass) useVoiceInput > grava, transcreve e entrega o texto
@@ -536,6 +557,15 @@ Proof: run unit | (pass) voice-pack > o download nunca traz a escuta em teste
 
 **C64** - Com a escuta em teste, o app espera o silêncio inteiro (VOZ-64)
 Proof: run unit | (pass) microphone > espera o silêncio inteiro quando o ponto final não é confiável
+
+**C65** - A tela mostra a linha que está sendo dita e a próxima (VOZ-65)
+Proof: run unit | (pass) live-voice-session > mostra só a linha que está sendo dita e a próxima
+
+**C66** - A ajuda e a resposta sem som aparecem inteiras (VOZ-66)
+Proof: run unit | (pass) voice-screens > mostra inteira a ajuda e a resposta sem som
+
+**C67** - Só fica a pausa que o texto pede (VOZ-67)
+Proof: `grep -q "keepsOnlyThePauseThatTheTextAsksFor" modules/ai-native/android/src/test/java/expo/modules/ainative/SpeechEdgesTest.kt`
 
 ---
 

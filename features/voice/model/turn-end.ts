@@ -10,6 +10,10 @@ const OPEN_WORDS = new Set(
   ).split(" "),
 );
 
+/** False for a word that asks for the next one, as "de" and "porque". */
+export const canEndWith = (word: string): boolean =>
+  !OPEN_WORDS.has(word.toLowerCase().replace(/[^\p{L}\p{N}-]/gu, ""));
+
 /** Whether what was heard so far sounds like a whole sentence. */
 export function soundsFinished(text: string): boolean {
   const ending = text.trim().match(/([\p{L}\p{N}-]+)[^\p{L}\p{N}]*$/u);
@@ -19,5 +23,5 @@ export function soundsFinished(text: string): boolean {
   if (!/^[.!?]+["”»)]*$/.test(punctuation) || /\.\./.test(punctuation)) {
     return false;
   }
-  return !OPEN_WORDS.has(ending[1].toLowerCase());
+  return canEndWith(ending[1]);
 }

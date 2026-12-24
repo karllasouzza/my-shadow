@@ -276,10 +276,7 @@ describe("use-live-voice", () => {
     await wait(20);
 
     expect(asked).toMatchObject({ maxTokens: -1, isLongReply: true });
-    expect(spoken).toEqual([
-      "Estou formulando a história primeiro. Já começo a contar.",
-      "Olá",
-    ]);
+    expect(spoken).toEqual(["Olá"]);
     // Only the story stays in the conversation
     expect(saved.map(({ content }) => content)).toEqual([said, "Olá"]);
     expect(kept).toEqual([[said, "Olá", "a", undefined]]);
@@ -339,7 +336,7 @@ describe("use-live-voice", () => {
     act(() => screen.unmount());
   });
 
-  it("escreve o documento inteiro, guarda e só então lê", async () => {
+  it("lê o documento enquanto escreve, e guarda no fim", async () => {
     const written: string[] = [];
     action = {
       kind: "ask_model",
@@ -351,10 +348,7 @@ describe("use-live-voice", () => {
     };
     const screen = await start();
     await talk("Crie um documento com o resumo da conversa.");
-    expect(spoken).toEqual([
-      "Estou escrevendo primeiro. Já leio para você.",
-      "Olá",
-    ]);
+    expect(spoken).toEqual(["Olá"]);
     expect(written).toEqual(["Olá"]);
     expect(prompt.at(-1)?.content).toContain("Escreva o resumo.");
     expect(prompt[0].content).not.toContain("frases curtas");

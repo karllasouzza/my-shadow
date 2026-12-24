@@ -21,6 +21,7 @@ import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -28,6 +29,7 @@ private const val MICROPHONE_RATE = 16_000
 
 /** With fewer steps the first word of a sentence can go missing. */
 private const val SPEECH_STEPS = 5
+private const val SILENCE_LEVEL = 0.01f
 
 /**
  * Turns speech into text and text into speech, all on the phone. Audio stays in
@@ -130,7 +132,8 @@ class SpeechEngine(private val audio: AudioManager) {
       val sound = TextPause.during { model.generateWithConfig(text, config) }
       check(sound.samples.isNotEmpty()) { "No sound was generated" }
       if (stops.get() != asked) return@withContext null
-      nextSound.getAndIncrement().also { sounds[it] = sound }
+      val samples = withoutEdges(sound.samples, sound.sampleRate, text)
+      nextSound.getAndIncrement().also { sounds[it] = GeneratedAudio(samples, sound.sampleRate) }
     }
   }
 
@@ -195,6 +198,24 @@ private fun path(directory: String, name: String): String {
 internal fun toSamples(pcm: ByteArray): FloatArray {
   val shorts = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
   return FloatArray(shorts.remaining()) { shorts[it] / 32_768f }
+}
+
+/**
+ * The model adds about a second of silence around each text, which would cut the
+ * sentences that are said in pieces. Only the pause that the text asks for stays.
+ */
+internal fun withoutEdges(samples: FloatArray, rate: Int, text: String): FloatArray {
+  val first = samples.indexOfFirst { abs(it) > SILENCE_LEVEL }
+  if (first < 0) return samples
+  val start = maxOf(0, first - rate / 50)
+  val pauseMs = when (text.trimEnd('"', '”', '»', ')', ' ').lastOrNull()) {
+    '.', '!', '?', '…' -> 350
+    ',', ';', ':' -> 180
+    else -> 0
+  }
+  val end = samples.indexOfLast { abs(it) > SILENCE_LEVEL } + 1
+  // The end is silence, also where the model had noise
+  return samples.copyOfRange(start, end).copyOf(end - start + rate * pauseMs / 1_000)
 }
 
 private fun speechAttributes() = AudioAttributes.Builder()

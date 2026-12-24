@@ -16,9 +16,10 @@ describe("toSpeakable", () => {
 });
 
 describe("SentenceReader", () => {
-  it("gives each sentence once, as soon as it is complete", () => {
+  it("gives each piece once, without waiting for the end", () => {
     const reader = new SentenceReader();
-    const text = "Entendi o que você sente. Vamos com calma hoje? Um passo só";
+    const text =
+      "Entendi o que você sente. Vamos com calma hoje? Um passo de cada vez";
     const spoken: string[] = [];
     for (let end = 1; end <= text.length; end++) {
       spoken.push(...reader.read(text.slice(0, end)));
@@ -27,7 +28,7 @@ describe("SentenceReader", () => {
       "Entendi o que você sente.",
       "Vamos com calma hoje?",
     ]);
-    expect(reader.finish(text)).toEqual(["Um passo só"]);
+    expect(reader.finish(text)).toEqual(["Um passo de cada vez"]);
     expect(reader.finish(text)).toEqual([]);
   });
 
@@ -64,19 +65,46 @@ describe("cleanTranscript", () => {
 });
 
 describe("speech-text", () => {
-  it("começa a falar no primeiro trecho", () => {
+  const STORY =
+    "Havia um gato chamado Pompom que vivia num lindo jardim florido. Todos os dias, ele saía para brincar com o cachorro Max, correndo entre as flores coloridas do parque que ficava ao lado da casa onde os dois moravam.";
+
+  it("fala em trechos curtos que vão crescendo", () => {
+    const pieces = new SentenceReader().finish(STORY);
+    expect(pieces.slice(0, 3)).toEqual([
+      "Havia um gato chamado Pompom",
+      "que vivia num lindo jardim florido.",
+      "Todos os dias, ele saía para brincar com o cachorro",
+    ]);
+    expect(pieces.join(" ")).toBe(STORY);
+    const sizes = pieces.map((piece) => piece.split(" ").length);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(15);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("começa com cinco palavras, antes de a frase terminar", () => {
     const reader = new SentenceReader();
-    expect(reader.read("Que dia difícil, ")).toEqual(["Que dia difícil,"]);
-    // Only the first one is cut at a comma
-    expect(reader.read("Que dia difícil, mas você conseguiu, viu? ")).toEqual([
-      "mas você conseguiu, viu?",
+    expect(reader.read("Havia um gato chamado Pompom que ")).toEqual([]);
+    expect(reader.read("Havia um gato chamado Pompom que vivia ")).toEqual([
+      "Havia um gato chamado Pompom",
     ]);
   });
 
-  it("não começa com um trecho curto demais", () => {
+  it("não corta depois de uma palavra que pede a próxima", () => {
     const reader = new SentenceReader();
-    expect(reader.read("Entendi, ")).toEqual([]);
-    expect(reader.read("Entendi, vamos lá: ")).toEqual(["Entendi, vamos lá:"]);
+    expect(
+      reader.read("A Lua brilhava em cima de uma casa muito velha e ")[0],
+    ).toBe("A Lua brilhava em cima");
+    expect(
+      new SentenceReader().read(
+        "Ele queria muito falar com a menina que morava ",
+      )[0],
+    ).toBe("Ele queria muito falar com a menina");
+  });
+
+  it("não deixa uma ou duas palavras sozinhas no fim", () => {
+    expect(
+      new SentenceReader().finish("Que bom falar com você hoje, Karlla."),
+    ).toEqual(["Que bom falar com você hoje, Karlla."]);
   });
 
   it("pula o que não tem palavras", () => {
@@ -94,14 +122,5 @@ describe("speech-text", () => {
     }
     spoken.push(...reader.finish(text));
     expect(spoken).toEqual(["Veja este exemplo:", "Pronto, é só isso."]);
-  });
-
-  it("começa a falar antes quando a primeira frase é longa", () => {
-    const text =
-      "Eu entendo que esta semana foi corrida demais para você e que sobrou pouco tempo para descansar e ler. Depois a gente continua.";
-    const [first, ...rest] = new SentenceReader().finish(text);
-    expect(first.length).toBeLessThanOrEqual(60);
-    expect([first, ...rest].join(" ")).toBe(text);
-    expect(rest[0].length).toBeLessThanOrEqual(220);
   });
 });

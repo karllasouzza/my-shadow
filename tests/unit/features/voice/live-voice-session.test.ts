@@ -237,38 +237,30 @@ describe("live-voice-session", () => {
 });
 
 describe("live-voice-session", () => {
-  it("avisa, escreve a história inteira e só então começa a ler", async () => {
-    let endReply = () => {};
-    const { session, spoken, phases } = setup(["Conta uma história"], {
-      reply: async (_text, _signal, onText, onCompose) => {
-        onCompose("Já vou contar.");
-        onText("Era uma vez um gato. Ele dormia. ");
-        await new Promise<void>((resolve) => (endReply = resolve));
-        onText("Era uma vez um gato. Ele dormia. Fim da história.");
+  it("mostra só a linha que está sendo dita e a próxima", async () => {
+    let endSpeech = () => {};
+    const { session } = setup(["Oi"], {
+      reply: async (_text, _signal, onText) => {
+        onText("Primeira frase aqui. E a segunda aqui. Agora vem a terceira.");
         return { success: true };
       },
+      speak: () => new Promise((resolve) => (endSpeech = resolve)),
     });
     session.start();
     await settle();
-
-    expect(spoken).toEqual(["Já vou contar."]);
-    expect(session.getState()).toMatchObject({
-      phase: "thinking",
-      reply: "Já vou contar.",
-    });
-
-    endReply();
+    const caption = () => session.getState().caption;
+    expect(caption()).toEqual(["Primeira frase aqui.", "E a segunda aqui."]);
+    endSpeech();
     await settle();
-    expect(spoken.slice(1).join(" ")).toBe(
-      "Era uma vez um gato. Ele dormia. Fim da história.",
-    );
-    expect(session.getState().reply).toStartWith("Era uma vez");
-    expect(phases.slice(-4)).toEqual([
-      "speaking",
-      "thinking",
-      "speaking",
-      "listening",
-    ]);
+    expect(caption()).toEqual(["E a segunda aqui.", "Agora vem a terceira."]);
+    endSpeech();
+    await settle();
+    expect(caption()).toEqual(["Agora vem a terceira.", ""]);
+    endSpeech();
+    await settle();
+    // The end of the answer stays while she listens
+    expect(caption()).toEqual(["E a segunda aqui.", "Agora vem a terceira."]);
+    session.pause();
   });
 
   it("mostra o que a pessoa diz enquanto ela fala, e desfaz se era ruído", async () => {
