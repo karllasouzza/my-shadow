@@ -53,7 +53,7 @@ mock.module("@/shared/ai/tools", () => ({
   webSearchDefinition: { name: "web_search" },
   getToolEngine: () => ({
     register: () => {},
-    getEnabled: () => [{ name: "web_search" }],
+    getEnabled: () => [{ name: "web_search" }, { name: "search_files" }],
   }),
   denyPendingConsents: () => {},
 }));
@@ -115,11 +115,16 @@ test("o modelo responde às outras mensagens", async () => {
   expect(messages).toHaveLength(1);
 });
 
-test("a busca só é oferecida quando o pedido precisa dela", async () => {
+test("cada ferramenta só é oferecida quando o pedido precisa dela", async () => {
   await send("Me conta uma história de um gato.");
   expect(generate.mock.lastCall?.[1]).toMatchObject({ tools: [] });
   await send("Pesquisa as notícias de hoje");
   expect(generate.mock.lastCall?.[1]).toMatchObject({
     tools: [{ name: "web_search" }],
+  });
+  messages = [];
+  await send("O que tem nos meus arquivos sobre o aluguel?");
+  expect(generate.mock.lastCall?.[1]).toMatchObject({
+    tools: [{ name: "search_files" }],
   });
 });

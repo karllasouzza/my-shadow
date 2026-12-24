@@ -11,6 +11,7 @@ import {
 } from "@/shared/ai/tools";
 import { deviceFiles, hasFileAccess } from "@/shared/device-files";
 import { getNetworkStateAsync } from "expo-network";
+import { wantsFiles } from "./wants-files";
 import { wantsWeb } from "./wants-web";
 
 /** Without internet there is nothing to ask the person about. */
@@ -36,9 +37,10 @@ export function chatTools(
   messages: readonly ChatMessage[],
 ): ToolDefinitionForEngine[] {
   const web = wantsWeb(messages);
+  const files = wantsFiles(messages);
   return toolEngine
     .getEnabled()
-    .filter(({ name }) => web || name !== webSearchDefinition.name)
+    .filter(({ name }) => (name === webSearchDefinition.name ? web : files))
     .map(({ name, description, inputSchema }) => ({
       name,
       description,
