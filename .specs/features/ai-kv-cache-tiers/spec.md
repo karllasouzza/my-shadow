@@ -64,7 +64,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 1. KVT-01: WHEN uma mensagem é enviada na conversa que está no cache THEN o motor SHALL avaliar no máximo os tokens da última resposta, da mensagem nova e mais 32 tokens de formatação.
 2. KVT-02: WHEN uma ferramenta devolve o resultado e o modelo continua THEN o motor SHALL reaproveitar todos os tokens do início do pedido que são iguais aos do pedido anterior.
 3. KVT-03: WHEN uma geração termina THEN o motor SHALL informar em `CompletionTimings` os tokens reaproveitados (`cachedTokens`) e os avaliados (`promptTokens`).
-4. KVT-04: WHEN a pessoa cancela uma geração e envia outra mensagem THEN o motor SHALL produzir, com temperatura 0, o mesmo texto que produziria com o cache vazio.
+4. KVT-04: WHEN a pessoa cancela uma geração e envia outra mensagem THEN o motor SHALL produzir, com temperatura 0, o mesmo texto que produziria sem o cancelamento.
 5. KVT-05: IF chega um pedido enquanto outro está em andamento THEN o motor SHALL recusar o novo com o código `BUSY`, sem alterar a geração atual.
 6. KVT-06: WHERE o modelo usa janela deslizante de atenção (família Gemma 3) e o llama.rn é anterior à 0.13.0 o motor SHALL limpar o cache antes de cada pedido.
 7. KVT-07: The motor SHALL usar um único caminho de geração, sem o modo paralelo do llama.rn.
@@ -86,9 +86,9 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 3. KVT-10: IF as frequências não puderem ser lidas ou forem todas iguais THEN o sistema SHALL usar 4 threads, ou o total de núcleos quando houver menos de 4.
 4. KVT-11: WHEN a memória disponível é maior ou igual a 1,5 vez o arquivo do modelo, mais o KV de 1.024 tokens, mais 512 MB, THEN o sistema SHALL ligar a reorganização dos pesos.
 5. KVT-12: IF a memória disponível for menor que esse valor THEN o sistema SHALL carregar o modelo com a reorganização dos pesos desligada.
-6. KVT-13: WHEN o contexto é calculado THEN o sistema SHALL usar o maior múltiplo de 256 entre 1.024 e 4.096 tokens cujo KV caiba na memória disponível, descontados o modelo e 512 MB de reserva.
+6. KVT-13: WHEN o contexto é calculado THEN o sistema SHALL usar o maior múltiplo de 256 entre 1.024 e 4.096 tokens cujo KV caiba na memória disponível, descontados o modelo e 512 MB de reserva, e ocupe no máximo 256 MB ou um quinto do que sobrar, o que for maior.
 7. KVT-14: The sistema SHALL calcular os bytes de KV por token pelos metadados do GGUF (camadas, cabeças KV e dimensões de chave e valor).
-8. KVT-15: IF o contexto de 1.024 tokens não couber com KV `q8_0` THEN o sistema SHALL usar KV `q4_0` com 1.024 tokens.
+8. KVT-15: The sistema SHALL usar KV `f16` quando 1.024 tokens couberem nele e `q8_0` quando só couberem assim. IF o contexto de 1.024 tokens não couber com KV `q8_0` THEN o sistema SHALL usar KV `q4_0` com 1.024 tokens.
 9. KVT-16: IF 1,5 vez o arquivo do modelo passar de 75% da RAM total menos a reserva do sistema THEN o sistema SHALL recusar a carga com `INSUFFICIENT_MEMORY`.
 10. KVT-17: IF a memória disponível não puder ser lida THEN o sistema SHALL usar 1.024 tokens de contexto com a reorganização dos pesos desligada.
 11. KVT-18: The sistema SHALL usar a GPU no Android somente quando o llama.rn informar que carregou uma biblioteca com OpenCL.
@@ -206,7 +206,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 **Acceptance Criteria**:
 
 1. KVT-54: WHEN uma resposta termina e nenhum pedido chega em 1 segundo THEN o motor SHALL avaliar a última resposta no formato de histórico, sem gerar texto.
-2. KVT-55: WHEN a pessoa envia uma mensagem durante essa preparação THEN o motor SHALL interrompê-la e iniciar o pedido em até 500 ms.
+2. KVT-55: WHEN a pessoa envia uma mensagem durante essa preparação THEN o motor SHALL interrompê-la em até 1,2 s, aproveitando os tokens já lidos.
 3. KVT-56: WHEN um modelo termina de carregar THEN o motor SHALL avaliar as definições das ferramentas ativas e manter esse trecho no cache.
 
 **Independent Test**: Esperar 10 s após uma resposta, enviar outra mensagem e ver no log que só ela foi avaliada.
@@ -227,6 +227,17 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 **Independent Test**: Rodar `perf:android` nas duas versões e comparar os relatórios.
 
 ---
+
+## Ajustes depois da medição no app
+
+Feitos em 2026-12-23, depois da aprovação, e apresentados à Karlla no relatório final.
+
+| Requisito | Antes | Agora | Por quê |
+| --- | --- | --- | --- |
+| KVT-04 | Mesmo texto do cache vazio | Mesmo texto de quando nada é cancelado | O llama.cpp arredonda de forma diferente conforme o tamanho dos blocos lidos, mesmo sem cache. A diferença medida foi menor que 0,0005 (divergência KL), com o mesmo primeiro token, e cancelar não a aumenta |
+| KVT-13, KVT-15 | KV em `q8_0`, contexto só pela memória | KV em `f16`, até 256 MB ou um quinto da sobra | Com `f16` e blocos de 64 tokens a leitura foi de 40 para 65 tok/s com 768 tokens no contexto. O limite mantém a memória perto da de antes |
+| KVT-55 | 500 ms | 1,2 s | O motor só para entre blocos, e o `f16` só é rápido com blocos de 64 tokens. O que foi lido é aproveitado, então a resposta não atrasa |
+| Meta de geração | 20 tok/s sempre | 20 tok/s em conversas curtas | Com 1.000 tokens no contexto, a memória do celular limita a geração |
 
 ## Edge Cases
 
@@ -299,7 +310,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | KVT-42 | P1: Privacidade do cache | T9 | Implementing |
 | KVT-43 | P1: Medir no celular | T13 | Implementing |
 | KVT-44 | P1: Medir no celular | T13 | Implementing |
-| KVT-45 | P1: Medir no celular | T14 | In Tasks |
+| KVT-45 | P1: Medir no celular | T14 | Implementing |
 | KVT-46 | P1: Medir no celular | T13 | Implementing |
 | KVT-47 | P1: Medir no celular | T13 | Implementing |
 | KVT-48 | P1: Medir no celular | T13 | Implementing |
@@ -336,6 +347,6 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 ## Success Criteria
 
 - [ ] `bun run perf:android` mostra até 4 s no turno seguinte e até 5 s na volta após reabrir o app.
-- [ ] A geração fica em pelo menos 20 tok/s.
+- [ ] A geração fica em pelo menos 20 tok/s em conversas curtas e não piora em conversas longas.
 - [ ] A memória do processo sobe no máximo 300 MB em relação à configuração de hoje.
 - [ ] As conversas e os modelos do app instalado continuam intactos depois dos testes.

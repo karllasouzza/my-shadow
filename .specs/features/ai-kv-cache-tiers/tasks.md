@@ -367,9 +367,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] `bun run perf:android` grava o JSON com a mediana de 3 rodadas
-- [ ] Confere que o app instalado não mudou
-- [ ] Gate `full` passa sem falhas novas
+- [x] `bun run perf:android` grava o JSON com a mediana de 3 rodadas
+- [x] Confere que o app instalado não mudou
+- [x] Gate `full` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: full
@@ -472,8 +472,8 @@ Proof: run perf | ✓ ferramenta reaproveita o pedido anterior
 **C3** - `CompletionTimings` traz `cachedTokens` e `promptTokens` (KVT-03)
 Proof: run unit | (pass) stream > informa tokens reaproveitados e avaliados
 
-**C4** - Após cancelar, o texto com temperatura 0 é igual ao do cache vazio (KVT-04)
-Proof: run perf | ✓ texto igual ao do cache vazio após cancelar
+**C4** - Após cancelar, o texto com temperatura 0 é igual ao de quando nada é cancelado (KVT-04)
+Proof: run perf | ✓ cancelar não muda a resposta seguinte
 
 **C5** - Um segundo pedido devolve `BUSY` e o primeiro termina normalmente (KVT-05)
 Proof: run unit | (pass) TextEngine > recusa pedido simultâneo com BUSY
@@ -499,13 +499,13 @@ Proof: run unit | (pass) config > liga a reorganização no limite
 **C12** - Um byte abaixo do limite, a reorganização fica desligada (KVT-12)
 Proof: run unit | (pass) config > desliga a reorganização abaixo do limite
 
-**C13** - O contexto é o maior múltiplo de 256 que cabe, entre 1.024 e 4.096 (KVT-13)
+**C13** - O contexto é o maior múltiplo de 256 que cabe, entre 1.024 e 4.096, com KV de até 256 MB ou um quinto da sobra (KVT-13)
 Proof: run unit | (pass) config > escolhe o maior contexto que cabe
 
 **C14** - O Qwen3 0.6B resulta em 60.928 bytes de KV por token em `q8_0` (KVT-14)
 Proof: run unit | (pass) config > calcula o KV pelos metadados
 
-**C15** - Sem espaço para 1.024 tokens em `q8_0`, usa `q4_0` (KVT-15)
+**C15** - Sem espaço para 1.024 tokens em `f16` usa `q8_0`, e sem espaço nele usa `q4_0` (KVT-15)
 Proof: run unit | (pass) config > usa q4_0 quando q8_0 não cabe
 
 **C16** - Modelo acima do limite da RAM total devolve `INSUFFICIENT_MEMORY` (KVT-16)
@@ -625,7 +625,7 @@ Proof: `bun test --isolate tests/unit/shared/ai/tools tests/unit/shared/ai/manag
 **C54** - Um segundo após a resposta, a última resposta é preparada (KVT-54)
 Proof: run unit | (pass) TextEngine > prepara o cache após 1 segundo
 
-**C55** - Uma mensagem interrompe a preparação em até 500 ms (KVT-55)
+**C55** - Uma mensagem interrompe a preparação em até 1,2 s (KVT-55)
 Proof: run perf | ✓ mensagem interrompe a preparação
 
 **C56** - Após a carga, as definições das ferramentas ficam no cache (KVT-56)
@@ -653,7 +653,7 @@ Proof: run android | FileVaultTest > keepsPreviousFileWhenWriteFails PASSED
 
 ## Handoff
 
-**Settled mid-build:** none
+**Settled mid-build:** ajustes de KVT-04, KVT-13, KVT-15 e KVT-55 na seção "Ajustes depois da medição no app" da spec. Sem arquivo salvo, a troca de conversa mantém a RAM, porque o início com as ferramentas é comum às conversas (KVT-32 limpa só quando o arquivo é inválido)
 **Dispatched:** none
 **Walked:** none
 

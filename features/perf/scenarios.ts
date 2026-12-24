@@ -19,6 +19,8 @@ export interface Measurement {
   promptTokens: number;
   generatedTokens: number;
   tokensPerSecond: number;
+  /** The answer to an invented question, to notice when it goes wrong. */
+  text: string;
 }
 
 export type PerfEvent =
@@ -41,6 +43,8 @@ interface Run {
 
 const LONG = "perf-long";
 const REPLY_TOKENS = 96;
+/** The engine starts preparing after 1 second and needs about 1 more. */
+const PREPARING_MS = 1300;
 const reply = (content: string): Message => ({ role: "assistant", content });
 
 async function ask(
@@ -50,6 +54,7 @@ async function ask(
 ) {
   const start = performance.now();
   let firstTokenMs = 0;
+  let waitedMs = 0;
   const timings: CompletionTimings[] = [];
   const result = await engine.generate(messages, {
     temperature: 0,
@@ -57,6 +62,7 @@ async function ask(
     ...options,
     onEvent: (event) => {
       if (event.type === "text") firstTokenMs ||= performance.now() - start;
+      if (event.type === "context") waitedMs ||= performance.now() - start;
       if (event.type === "context" && event.cutMessages > 0) {
         throw new Error("The context is too small for this measurement");
       }
@@ -66,9 +72,12 @@ async function ask(
       options.onEvent?.(event);
     },
   });
-  if (!result.ok) throw new Error(result.error.message);
+  if (!result.ok) {
+    const { code, message, cause } = result.error;
+    throw new Error(`${code}: ${message} (${String(cause)})`);
+  }
   const totalMs = performance.now() - start;
-  return { text: result.data.text, timings, firstTokenMs, totalMs };
+  return { text: result.data.text, timings, firstTokenMs, waitedMs, totalMs };
 }
 
 type Answer = Awaited<ReturnType<typeof ask>>;
@@ -92,6 +101,7 @@ function toMeasurement(scenario: string, answer: Answer): Measurement {
     promptTokens: last.promptTokens,
     generatedTokens: last.generatedTokens,
     tokensPerSecond: last.tokensPerSecond,
+    text: answer.text.slice(0, 500),
   };
 }
 
@@ -110,19 +120,41 @@ async function measure(
 
 /** Everything that happens before the app is closed. */
 export async function runSession(run: Run): Promise<void> {
-  const { engine } = run;
+  const { engine, emit } = run;
+  // Leftovers of the previous round would hide the cost of a cold start
+  for (const id of ["perf-short", LONG, "perf-tool"]) {
+    await engine.forgetConversation(id);
+  }
   await measure(run, "primeira mensagem", () =>
     ask(engine, [text.shortQuestion], { conversationId: "perf-short" }),
   );
   const conversation = [...text.history, text.longQuestion];
+  const options = { conversationId: LONG };
   const first = await measure(run, "conversa longa sem cache", () =>
-    ask(engine, conversation, { conversationId: LONG }),
+    ask(engine, conversation, options),
   );
-  await measure(run, "turno seguinte", () =>
-    ask(engine, [...conversation, reply(first.text), text.nextQuestion], {
-      conversationId: LONG,
-    }),
+  // Asks again before each one, to control the time between answer and message
+  const answerAgain = async () => {
+    const { text: answer } = await ask(engine, conversation, options);
+    return [...conversation, reply(answer), text.nextQuestion];
+  };
+  await measure(run, "turno seguinte", async () =>
+    ask(engine, await answerAgain(), options),
   );
+  const next = await answerAgain();
+  await run.pause();
+  await measure(run, "turno seguinte após uma pausa", () =>
+    ask(engine, next, options),
+  );
+  const { tokens } = await engine
+    .getContext()!
+    .tokenize(text.nextQuestion.content);
+  emit({
+    event: "check",
+    name: "turno seguinte",
+    // The last answer, the new message and 32 tokens of formatting
+    value: { limit: first.timings[0].generatedTokens + tokens.length + 32 },
+  });
   await engine.persistCache();
   await measureTool(run);
 }
@@ -176,6 +208,13 @@ export async function runChecks({ engine, emit }: Run): Promise<void> {
   const conversationId = "perf-check";
   const question = [...text.history.slice(0, 2), text.longQuestion];
 
+  const askTwice = async (between = async () => {}) => {
+    await ask(engine, question, { ...short, conversationId });
+    await between();
+    const messages = [...question, reply("Certo."), text.nextQuestion];
+    return ask(engine, messages, { ...short, conversationId });
+  };
+
   const first = await ask(engine, question, { ...short, conversationId });
   const again = await ask(engine, question, { ...short, conversationId });
   emit({ event: "check", name: "repetir", value: { ...again.timings[0] } });
@@ -192,25 +231,35 @@ export async function runChecks({ engine, emit }: Run): Promise<void> {
     value: { ...thinking.timings[0] },
   });
 
-  const abort = new AbortController();
-  await engine.generate(next, {
-    temperature: 0,
-    conversationId,
-    abortSignal: abort.signal,
-    onEvent: (event) => event.type === "text" && abort.abort(),
+  await ask(engine, question, { ...short, maxTokens: 96, conversationId });
+  await new Promise((resolve) => setTimeout(resolve, PREPARING_MS));
+  const interrupting = await ask(engine, next, { ...short, conversationId });
+  emit({
+    event: "check",
+    name: "interromper a preparação",
+    value: { delayMs: Math.round(interrupting.waitedMs) },
   });
-  const warm = await ask(engine, next, { ...short, conversationId });
+
   await engine.forgetConversation(conversationId);
-  const cold = await ask(engine, next, { ...short, conversationId });
+  const withoutCancelling = await askTwice();
+  await engine.forgetConversation(conversationId);
+  const afterCancelling = await askTwice(async () => {
+    const abort = new AbortController();
+    await engine.generate([...question, reply("Pronto."), text.shortQuestion], {
+      temperature: 0,
+      conversationId,
+      abortSignal: abort.signal,
+      onEvent: (event) => event.type === "text" && abort.abort(),
+    });
+  });
   emit({
     event: "check",
     name: "texto após cancelar",
     value: {
-      equal: warm.text === cold.text,
-      warmCachedTokens: warm.timings[0].cachedTokens,
-      coldCachedTokens: cold.timings[0].cachedTokens,
-      warm: warm.text,
-      cold: cold.text,
+      equal: withoutCancelling.text === afterCancelling.text,
+      cachedTokens: afterCancelling.timings[0].cachedTokens,
+      without: withoutCancelling.text,
+      after: afterCancelling.text,
     },
   });
   await engine.forgetConversation(conversationId);

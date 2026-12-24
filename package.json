@@ -14,6 +14,8 @@
     "test:unit": "bun test --isolate tests/unit",
     "test:integration": "bun test tests/integration",
     "test:e2e": "bun test tests/e2e",
+    "perf:android": "node scripts/perf/android.mjs",
+    "perf:check": "node scripts/perf/check.mjs",
     "test:watch": "bun test --watch"
   },
   "dependencies": {
