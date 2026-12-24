@@ -15,26 +15,19 @@ interface ToolExecutionResult {
   readonly result: ToolResultForEngine;
 }
 
-export function detectToolCalls(
-  tokenToolCalls:
-    | { id?: string; function: { name: string; arguments: string } }[]
-    | undefined,
-  seenIds: Set<string>,
-): ToolCall[] {
-  if (!tokenToolCalls || tokenToolCalls.length === 0) return [];
+/** A call as llama.rn reports it once the answer is complete. */
+export interface RawToolCall {
+  id?: string;
+  function: { name: string; arguments: string };
+}
 
-  const newCalls: ToolCall[] = [];
-  for (const tc of tokenToolCalls) {
-    const id = tc.id ?? `tc_${generateUUID().slice(0, 12)}`;
-    const sig = `${id}:${tc.function.name}`;
-    if (seenIds.has(sig)) continue;
-    seenIds.add(sig);
-    newCalls.push({
-      id,
-      function: { name: tc.function.name, arguments: tc.function.arguments },
-    });
-  }
-  return newCalls;
+export function toToolCalls(
+  rawCalls: readonly RawToolCall[] | undefined,
+): ToolCall[] {
+  return (rawCalls ?? []).map((call) => ({
+    id: call.id || `tc_${generateUUID().slice(0, 12)}`,
+    function: { name: call.function.name, arguments: call.function.arguments },
+  }));
 }
 
 export function shouldContinueLoop(
@@ -124,7 +117,8 @@ export async function runToolPipeline(
   let history: Message[] = [...messages];
   let lastResult: CompletionOutput | null = null;
 
-  for (let iteration = 0; iteration < maxIterations; iteration++) {
+  // One completion more than the tool rounds, to answer with the last results
+  for (let iteration = 0; iteration <= maxIterations; iteration++) {
     if (options.abortSignal?.aborted) {
       return fail("ABORTED", "Generation aborted during tool execution");
     }
