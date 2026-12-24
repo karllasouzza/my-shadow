@@ -12,6 +12,7 @@ export {
   loadModel,
   unloadModel,
 } from "./loading";
+export { ensureModelsDirectory, getModelPath } from "./paths";
 export type * from "./types";
 export {
   downloadVoicePack,

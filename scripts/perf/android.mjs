@@ -1,5 +1,6 @@
 // bun run perf:android [--rounds 3] [--out report.json] [--model file.gguf] [--cat]
 // bun run perf:android --stories
+// bun run perf:android --model file.gguf --as catalog-id [--import]
 // bun run perf:android --voice --reference words.json [--out report.json]
 //
 // Measures the test version of the app on the connected phone. It never opens,
@@ -15,7 +16,6 @@ import { evaluateVoice, voiceReport } from "./voice-report.mjs";
 const PACKAGE = "com.myshadow.app.perf";
 const REAL_PACKAGE = "com.myshadow.app";
 const PHONE_FOLDER = "/data/local/tmp/my-shadow-perf";
-const PHONE_MODEL = "/data/local/tmp/my-shadow-perf/model.gguf";
 const STEP_TIMEOUT_MS = 25 * 60_000;
 const COOL_DOWN_MS = 20_000;
 
@@ -26,11 +26,16 @@ const { values: options } = parseArgs({
     model: { type: "string" },
     voice: { type: "boolean" },
     stories: { type: "boolean" },
+    // Another name on the phone, to keep the model that is already there
+    as: { type: "string", default: "model" },
+    // Puts the model in the test app, ready for the chat
+    import: { type: "boolean" },
     // What was said in each recording; it stays out of the repository
     reference: { type: "string" },
     cat: { type: "boolean" },
   },
 });
+const PHONE_MODEL = `${PHONE_FOLDER}/${options.as}.gguf`;
 const rounds = Number(options.rounds);
 const reference = options.reference
   ? JSON.parse(readFileSync(options.reference, "utf8"))
@@ -146,6 +151,11 @@ const collect = (round) => (event) => {
   );
 };
 
+if (options.import) {
+  await run("import", () => {});
+  console.log(`${options.as} está no app de teste.`);
+  process.exit();
+}
 if (options.stories) {
   await run("stories", (event) => console.log(JSON.stringify(event)));
   process.exit();

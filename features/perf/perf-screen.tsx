@@ -12,6 +12,21 @@ import { runStories, runVoice } from "./voice-scenarios";
 
 const PAUSE_MS = 3000;
 
+/** Puts a model of the catalog where its download would, and selects it. */
+async function importModel(path: string) {
+  // Only here, because it opens the settings of the chat
+  const { ensureModelsDirectory, getModelPath, loadModel } =
+    await import("@/shared/ai/models");
+  const source = new File(`file://${path}`);
+  const id = source.name.replace(/\.gguf$/, "");
+  await ensureModelsDirectory();
+  const target = new File(getModelPath(id, "gguf"));
+  if (target.exists) target.delete();
+  source.copy(target);
+  const loaded = await loadModel(id);
+  if (!loaded.success) throw new Error(loaded.error);
+}
+
 const openedAt = performance.now();
 const reportCat = (isVisible: boolean) => {
   if (!isVisible) return;
@@ -23,7 +38,7 @@ const reportCat = (isVisible: boolean) => {
 /** Opened by scripts/perf/android.mjs, which reads the events in the log. */
 export function PerfScreen() {
   const { step, model, folder, recordings, cat } = useLocalSearchParams<{
-    step: "session" | "reopened" | "checks" | "voice" | "stories";
+    step: "session" | "reopened" | "checks" | "voice" | "stories" | "import";
     model: string;
     folder?: string;
     /** Names of the files, separated by commas. */
@@ -45,6 +60,12 @@ export function PerfScreen() {
     };
 
     const run = async () => {
+      if (step === "import") {
+        await importModel(model);
+        // The choice is saved a moment later, and "done" closes the app
+        await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+        return emit({ event: "done" });
+      }
       const engine = getTextEngine();
       const start = Date.now();
       const size = new File(`file://${model}`).size;
