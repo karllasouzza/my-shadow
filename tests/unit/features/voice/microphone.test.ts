@@ -80,7 +80,7 @@ describe("microphone", () => {
     await talk(10);
     await silence(12);
     // Nothing of the noise is left in the turn
-    expect(turn()!.length / 1_600).toBeLessThan(30);
+    expect(turn()!.length / 1_600).toBeLessThan(35);
   });
 
   it("mostra o que entendeu enquanto a pessoa ainda fala", async () => {
@@ -136,8 +136,8 @@ describe("microphone", () => {
     await silence(1);
     expect(jobs).toHaveLength(1);
     expect(turn()).toBeUndefined();
-    // 300 ms from before the voice, the speech and the pause
-    expect(jobs[0].frames).toBe(16);
+    // 400 ms from before the voice, the speech and the pause
+    expect(jobs[0].frames).toBe(17);
   });
 
   it("descarta a transcrição quando a fala continua", async () => {
@@ -235,7 +235,7 @@ describe("microphone", () => {
     const text = ears.understand(turn()!, signal);
     await settled();
     expect(jobs).toHaveLength(2);
-    expect(jobs[1].frames).toBe(21);
+    expect(jobs[1].frames).toBe(22);
     jobs[1].resolve("O começo e o fim.");
     expect(await text).toBe("O começo e o fim.");
   });
@@ -321,6 +321,54 @@ describe("microphone", () => {
     finishOpening(() => closed++);
     expect(await turn).toBeNull();
     expect(closed).toBe(1);
+  });
+
+  it("não perde o que foi dito antes de estar pronto para ouvir", async () => {
+    let frame = (_: Int16Array) => {};
+    let ready = 0;
+    const run = new AbortController();
+    const ears = createEars(
+      transcribe,
+      () => {},
+      async (onFrame) => {
+        frame = onFrame;
+        return () => {};
+      },
+    );
+    const listen = () =>
+      ears.listen({
+        signal: run.signal,
+        finish: new AbortController().signal,
+        onReady: () => (ready += 1),
+        onSpeechStart() {},
+        onNoise() {},
+        keepOpen: true,
+      });
+    const voice = (frames: number, sound = 9_000) => {
+      // It comes and goes, as a voice does
+      for (let i = 0; i < frames; i++) {
+        frame(new Int16Array(FRAME).fill(i % 3 ? sound : sound / 4));
+      }
+    };
+    const first = listen();
+    await settled();
+    // Opening is not enough: the sound has to be arriving
+    expect(ready).toBe(0);
+    voice(3, 0);
+    expect(ready).toBe(1);
+    voice(8);
+    voice(12, 0);
+    await first;
+    // The next turn starts while the first is still being understood
+    voice(6, 5_000);
+    const second = listen();
+    await settled();
+    voice(4, 5_000);
+    voice(12, 0);
+    const turn = await second;
+    const spoken = turn!.filter((sample) => sample !== 0).length;
+    expect(spoken / FRAME).toBe(10);
+    run.abort();
   });
 
   describe("desligado pela pessoa", () => {

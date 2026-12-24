@@ -42,6 +42,8 @@ mock.module("@/database/chat", () => ({
 mock.module("@/features/chat/model/chat-message", () => ({
   createChatMessage: (role: string, content: string) => ({ role, content }),
 }));
+type ListenOptions =
+  import("@/features/voice/model/live-voice-session").ListenOptions;
 interface Saved {
   role: string;
   content: string;
@@ -78,8 +80,9 @@ mock.module("@/features/voice/service/transcriber", () => ({
 mock.module("@/features/voice/service/microphone", () => ({
   openMicrophone: async () => () => {},
   createEars: () => ({
-    listen: ({ signal, onText }: { signal: AbortSignal; onText?: object }) => {
+    listen: ({ signal, onText, onReady }: ListenOptions) => {
       log.push("listen");
+      onReady?.();
       isLive = !!onText;
       return new Promise((resolve) => {
         heard = resolve;

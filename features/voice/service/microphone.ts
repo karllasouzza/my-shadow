@@ -11,7 +11,7 @@ import AudioStream from "@fugood/react-native-audio-pcm-stream";
 
 const FRAME_BYTES = (SAMPLE_RATE * 2 * FRAME_MS) / 1_000;
 /** Kept from before the voice was noticed, so the first syllable is not lost. */
-const LEAD_IN_FRAMES = 4;
+const LEAD_IN_FRAMES = 1_000 / FRAME_MS;
 const IDLE_FRAMES = 45_000 / FRAME_MS;
 /** Android's MediaRecorder.AudioSource.VOICE_RECOGNITION. */
 const VOICE_RECOGNITION = 6;
@@ -93,6 +93,8 @@ export function createEars(
   let isGuessing = false;
   let closeAudio: (() => void) | null = null;
   let receive: ((frame: Int16Array) => void) | null = null;
+  /** The person may start again before the next turn is ready to listen. */
+  let between: Int16Array[] = [];
 
   let isMuted = false;
   let isOpening = false;
@@ -114,7 +116,11 @@ export function createEars(
     try {
       // Muting and unmuting again can happen while it opens
       while (!closeAudio && isWanted()) {
-        const stop = await openAudio((frame) => receive?.(frame));
+        between = [];
+        const stop = await openAudio((frame) => {
+          if (receive) receive(frame);
+          else between = [...between, frame].slice(-LEAD_IN_FRAMES);
+        });
         if (isWanted()) closeAudio = stop;
         else stop();
       }
@@ -128,6 +134,7 @@ export function createEars(
   async function listen({
     signal,
     finish,
+    onReady,
     onSpeechStart,
     onNoise,
     onText,
@@ -197,7 +204,14 @@ export function createEars(
       settle(audio);
     };
 
+    let isReady = false;
+    const ready = () => {
+      if (!isReady) onReady?.();
+      isReady = true;
+    };
+
     receive = (frame) => {
+      ready();
       const level = frameLevel(frame);
       onLevel(level);
       frames.push(frame);
@@ -244,6 +258,11 @@ export function createEars(
       unmute: () => void open(signal).catch(fail),
     };
     current.unmute();
+    // Turned off by the person, it has nothing to wait for
+    if (isMuted) ready();
+    const missed = between;
+    between = [];
+    for (const frame of missed) receive?.(frame);
     signal.addEventListener("abort", onAbort);
     finish.addEventListener("abort", onFinish);
     if (signal.aborted) onAbort();
