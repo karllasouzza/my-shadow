@@ -8,8 +8,10 @@ import { memorySummary } from "@/features/memory/utils/memory-labels";
 import { useHistory } from "@/features/history/view-model/use-history";
 import { addWidget, canAddWidgets } from "@/features/widgets/widget-task";
 import { QUESTION_WIDGET, VOICE_WIDGET } from "@/features/widgets/widgets";
+import { profileSummary } from "@/features/welcome/model/labels";
 import { listDocuments } from "@/shared/documents";
 import { getMemoryStatus, listMemories } from "@/shared/memory";
+import { getProfile } from "@/shared/profile";
 import { observer } from "@legendapp/state/react";
 import { router } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
@@ -65,6 +67,11 @@ export const ControlScreen = observer(function ControlScreen() {
         onBack={() => router.back()}
       />
       <ScrollView contentContainerClassName="px-5 pb-8">
+        <Row
+          title="Sobre você"
+          description={profileSummary(getProfile())}
+          onPress={() => router.push("/sobre-voce")}
+        />
         <Row
           title="Conversas"
           description={conversationCount(conversations.length)}

@@ -3,6 +3,12 @@ import { isAbilityOn } from "@/shared/abilities";
 import { aiError, aiInfo } from "@/shared/ai/log";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { recall } from "@/shared/memory";
+import {
+  agreeWith,
+  getProfile,
+  startWithProfile,
+  withProfile,
+} from "@/shared/profile";
 import { checkForHelp } from "@/shared/safety";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useMemo } from "react";
@@ -116,11 +122,15 @@ export function useChat() {
   const generateAnswer = useCallback(
     async (conversationId: string, modelId: string) => {
       const messages = conversation.getMessages(conversationId);
-      const { messages: prompt, memoryIds } = recall(
+      const { messages: recalled, memoryIds } = recall(
         messages,
         conversationId,
         stream.cut.conversationId === conversationId ? stream.cut.messages : 0,
       );
+      const prompt = withProfile(recalled);
+      const { treatment } = getProfile();
+      const request =
+        messages.findLast(({ role }) => role === "user")?.content ?? "";
       const withoutModel = checkForHelp(messages)?.risk === "health";
       let action: AppAction | null = null;
 
@@ -130,7 +140,12 @@ export function useChat() {
         { conversationId, modelId },
       );
       await stream.generate(prompt, {
-        history: messages,
+        history: startWithProfile(messages),
+        // A text to keep goes to the document as the model wrote it
+        polish: (text) =>
+          action?.kind === "ask_model" && action.onAnswer
+            ? text
+            : agreeWith(text, treatment, request),
         conversationId,
         modelId,
         enableThinking: reasoningEnabled,

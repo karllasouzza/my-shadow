@@ -7,7 +7,14 @@ import {
   startVoiceConversation,
 } from "@/features/chat/navigation";
 import { greetingForHour } from "@/features/today/greeting";
+import { DownloadStatus } from "@/features/welcome/components/download-status";
+import { firstDownload$ } from "@/features/welcome/service/first-download";
+import {
+  dismissInvitation,
+  getInvitation,
+} from "@/features/welcome/service/invitation";
 import { getAvailableModels } from "@/shared/ai/models";
+import { useValue } from "@legendapp/state/react";
 import { Link, router, useFocusEffect } from "expo-router";
 import {
   AudioLines,
@@ -26,6 +33,8 @@ export function TodayScreen() {
   );
   const [startsInGrass] = useState(() => Math.random() < GRASS_CHANCE);
   const [needsModel, setNeedsModel] = useState(false);
+  const invitation = useValue(getInvitation);
+  const downloadStatus = useValue(firstDownload$.status);
 
   useFocusEffect(
     useCallback(() => {
@@ -37,7 +46,8 @@ export function TodayScreen() {
       return () => {
         active = false;
       };
-    }, []),
+      // Asks again when the first download ends
+    }, [downloadStatus]),
   );
 
   return (
@@ -64,7 +74,27 @@ export function TodayScreen() {
       />
 
       <View className="-mt-6 gap-6 rounded-t-3xl bg-background px-5 pb-6 pt-6">
-        {needsModel ? (
+        {invitation !== "none" && (
+          <View className="gap-3 rounded-3xl bg-accent p-5">
+            <Text variant="h4">Ainda não sei o seu nome</Text>
+            <Text className="leading-6">
+              Me conta como te chamar e como falar com você. Leva um minuto e
+              nada do que já está aqui muda.
+            </Text>
+            <Button onPress={() => router.push("/inicio")}>
+              <Text>Contar</Text>
+            </Button>
+            <Button variant="ghost" onPress={dismissInvitation}>
+              <Text>Agora não</Text>
+            </Button>
+          </View>
+        )}
+        {needsModel && downloadStatus === "downloading" ? (
+          <View className="gap-3 rounded-3xl bg-accent p-5">
+            <Text variant="h4">Já vou acordar</Text>
+            <DownloadStatus />
+          </View>
+        ) : needsModel ? (
           <View className="gap-3 rounded-3xl bg-accent p-5">
             <Text variant="h4">Preciso de um modelo de IA</Text>
             <Text className="leading-6">

@@ -1,26 +1,16 @@
 import { Text } from "@/components/ui/text";
-import { useUserPreferences } from "@/context/user-preferences/context";
-import { rawColors } from "@/lib/themes";
 import { useCallback, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Polygon } from "react-native-svg";
 import { CatCanvas } from "./cat-canvas";
 import { CatFigure, type CatPose } from "./cat-figure";
 import { HAS_TALL_GRASS, TALL_GRASS } from "./cat-framing";
+import { WindowLight } from "./window-light";
 
 const SCENE_HEIGHT = 300;
 const CAT_HEIGHT = 205;
 /** Wider than most phones: the left side, which is only ground, gets cut. */
 const GRASS_WIDTH = 480;
-
-// Four window panes, slanted like light falling on the wall.
-const PANES = [
-  "72,0 158,0 128,88 42,88",
-  "168,0 254,0 224,88 138,88",
-  "39,98 125,98 95,186 9,186",
-  "135,98 221,98 191,186 105,186",
-];
 
 interface CatSceneProps {
   pose: CatPose;
@@ -53,9 +43,6 @@ export function CatScene({
   }, []);
 
   const insets = useSafeAreaInsets();
-  const { theme, colorScheme } = useUserPreferences();
-  const scheme = colorScheme === "dark" ? "dark" : "light";
-  const beam = `hsl(${rawColors[theme][scheme]["--color-beam"].replaceAll(" ", ", ")})`;
 
   return (
     <View
@@ -67,11 +54,7 @@ export function CatScene({
         className="absolute right-2"
         style={{ top: insets.top + 24, opacity: isGrassVisible ? 0 : 1 }}
       >
-        <Svg width={254} height={186}>
-          {PANES.map((points) => (
-            <Polygon key={points} points={points} fill={beam} />
-          ))}
-        </Svg>
+        <WindowLight />
       </View>
 
       {wantsGrass && (
