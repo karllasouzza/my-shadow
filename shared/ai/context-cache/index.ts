@@ -5,4 +5,4 @@ export {
   restore,
   save,
 } from "./store";
-export type { CacheModel, SavedCache } from "./store";
+export type { CacheModel } from "./store";

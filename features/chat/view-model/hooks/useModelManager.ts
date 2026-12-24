@@ -7,7 +7,7 @@ import {
   unloadModel,
   type AvailableModel,
 } from "@/shared/ai/models";
-import { getWhisperRuntime } from "@/shared/ai/stt/runtime";
+import { getWhisperRuntime } from "@/shared/ai/stt";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 

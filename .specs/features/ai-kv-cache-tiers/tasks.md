@@ -450,9 +450,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Regra de lint recusa importação interna
-- [ ] Funções sem uso removidas de `shared/device.ts` e `shared/ai`
-- [ ] Gate `build` passa sem falhas novas
+- [x] Regra de lint recusa importação interna
+- [x] Funções sem uso removidas de `shared/device.ts` e `shared/ai`
+- [x] Gate `build` passa sem falhas novas
 
 **Tests**: none
 **Gate**: build

@@ -46,7 +46,7 @@ mock.module("@/shared/ai/text-generation", () => ({
   }),
 }));
 
-mock.module("@/shared/ai/stt/runtime", () => ({
+mock.module("@/shared/ai/stt", () => ({
   getWhisperRuntime: () => ({
     getCurrentModel: () => null,
     loadModel: async (modelId: string) => {

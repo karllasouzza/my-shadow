@@ -1,15 +1,9 @@
 import { aiDebug, aiWarn } from "../../log";
 import { fail, ok, type Result } from "@/shared/utils/app-error";
-import type {
-  ExecutionContext,
-  FetchedPage,
-  FetchUrlOptions,
-  ToolRegistration,
-  ToolResult,
-} from "../types";
+import type { FetchedPage, FetchUrlOptions } from "../types";
 import { isValidFetchUrl } from "../utils/url-validator";
 
-export const BROWSER_HEADERS: Record<string, string> = {
+const BROWSER_HEADERS: Record<string, string> = {
   "User-Agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   Accept:
@@ -25,40 +19,12 @@ export const BROWSER_HEADERS: Record<string, string> = {
   DNT: "1",
 };
 
-export const USER_AGENT_POOL: readonly string[] = [
+const USER_AGENT_POOL: readonly string[] = [
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
 ];
-
-export const fetchUrlDefinition: ToolRegistration = {
-  name: "fetch_url",
-  description: "Fetch the content of a URL and return its HTML body.",
-  inputSchema: {
-    type: "object",
-    properties: {
-      url: { type: "string", description: "The URL to fetch" },
-      timeoutMs: {
-        type: "number",
-        description: "Timeout in milliseconds",
-        default: 15000,
-      },
-    },
-    required: ["url"],
-  },
-  handler: async (
-    params: Record<string, unknown>,
-    context?: ExecutionContext,
-  ): Promise<ToolResult> => {
-    const url = params["url"] as string;
-    const result = await fetchUrl(url, { signal: context?.signal });
-    if (!result.success) return result;
-    const { html, url: finalUrl, statusCode } = result.data;
-    return ok({ html, url: finalUrl, statusCode });
-  },
-  enabled: true,
-};
 
 export async function fetchUrl(
   url: string,

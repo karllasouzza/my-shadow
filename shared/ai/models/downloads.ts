@@ -203,33 +203,6 @@ async function _deletePartialFile(uri: string): Promise<void> {
 }
 
 /**
- * Cancels an in-flight download, deletes any partial file, and removes the task.
- */
-export async function cancelDownload(modelId: string): Promise<void> {
-  const task = activeDownloads.get(modelId);
-  if (!task) return;
-
-  task.abortController.abort();
-
-  // Pause the resumable to stop network activity
-  try {
-    await task.resumable?.pauseAsync();
-  } catch {
-    // ignore
-  }
-
-  // Determine the partial file URI — we need to find it from the cache or scan
-  // Since we don't know modelType here, try both extensions
-  for (const type of MODEL_TYPES) {
-    const uri = getModelPath(modelId, type);
-    await _deletePartialFile(uri);
-  }
-
-  activeDownloads.delete(modelId);
-  aiInfo("DOWNLOAD:cancel", `modelId=${modelId} cancelled`);
-}
-
-/**
  * Returns the current download progress (0–100) for an active download, or null.
  */
 export function getDownloadProgress(modelId: string): number | null {

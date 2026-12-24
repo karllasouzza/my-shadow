@@ -14,7 +14,7 @@ import {
   StreamEvent,
 } from "./types";
 
-export function createAccumulator(): StreamAccumulator {
+function createAccumulator(): StreamAccumulator {
   return {
     text: "",
     reasoning: "",
@@ -82,7 +82,7 @@ export async function countPromptTokens(
   return (await context.tokenize(prompt)).tokens.length;
 }
 
-export function processTokenChunk(
+function processTokenChunk(
   tokenData: TokenData,
   accumulator: StreamAccumulator,
   thinkParser: ThinkTagParser,
@@ -130,7 +130,7 @@ function appendParsed(
   return events;
 }
 
-export function collectOutput(
+function collectOutput(
   accumulator: StreamAccumulator,
   result: Partial<NativeCompletionResult>,
 ): CompletionOutput {

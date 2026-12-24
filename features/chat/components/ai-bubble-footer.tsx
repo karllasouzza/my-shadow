@@ -5,7 +5,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Text } from "@/components/ui/text";
-import { CompletionOutput } from "@/shared/ai/text-generation/types";
+import { CompletionOutput } from "@/shared/ai/text-generation";
 import React from "react";
 import { View } from "react-native";
 import { AIBubbleAction } from "./ai-bubble-action";

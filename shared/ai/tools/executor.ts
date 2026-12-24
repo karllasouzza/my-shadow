@@ -41,10 +41,7 @@ export async function executeWithRetry(
   return buildFailureResult(lastError);
 }
 
-export function withTimeout<T>(
-  fn: () => Promise<T>,
-  timeoutMs: number,
-): Promise<T> {
+function withTimeout<T>(fn: () => Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       const err = new Error(`Execution timed out after ${timeoutMs}ms`);
@@ -65,7 +62,7 @@ export function withTimeout<T>(
   });
 }
 
-export function isRetryableError(error: unknown): boolean {
+function isRetryableError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   const msg = error.message.toLowerCase();
   if (msg.includes("timeout") || msg.includes("network")) return true;
@@ -74,7 +71,7 @@ export function isRetryableError(error: unknown): boolean {
   return false;
 }
 
-export function calculateBackoff(
+function calculateBackoff(
   attempt: number,
   baseMs: number,
   maxMs: number,

@@ -7,7 +7,7 @@ import type {
 import { getTextEngine } from "@/shared/ai/text-generation";
 import type { ToolDefinition } from "@/shared/ai/tools";
 import { getToolEngine, webSearchDefinition } from "@/shared/ai/tools";
-import { denyPendingConsents, requestConsent } from "@/shared/ai/tools/consent";
+import { denyPendingConsents, requestConsent } from "@/shared/ai/tools";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useEffect, useMemo } from "react";
 import { toast } from "sonner-native";
@@ -160,7 +160,7 @@ export function useChat() {
         { conversationId, modelId: currentModelId },
       );
       await stream.generate(messages, {
-      conversationId,
+        conversationId,
         modelId: currentModelId,
         enableThinking: reasoningEnabled,
         tools: toEngineToolDefs(toolEngine.getEnabled()),

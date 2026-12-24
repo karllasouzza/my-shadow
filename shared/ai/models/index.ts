@@ -1,11 +1,7 @@
 export { findModelById, getAllModels } from "./catalog";
 export {
-  cancelDownload,
   downloadModelById,
   getDownloadedModels,
-  getDownloadProgress,
-  getModelLocalPath,
-  invalidateDownloadedModelsCache,
   isModelDownloaded,
   removeDownloadedModel,
 } from "./downloads";

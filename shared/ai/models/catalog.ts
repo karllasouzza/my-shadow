@@ -1,6 +1,6 @@
 import type { Model } from "./types";
 
-export const MODEL_CATALOG: Model[] = [
+const MODEL_CATALOG: Model[] = [
   // Periquito e Sabiá
   {
     id: "periquito-3b",
@@ -320,10 +320,4 @@ export function getAllModels(): Model[] {
 
 export function findModelById(id: string): Model | undefined {
   return MODEL_CATALOG.find((model) => model.id === id);
-}
-
-export function getModelsByRam(maxRamBytes: number): Model[] {
-  return MODEL_CATALOG.filter(
-    (model) => model.estimatedRamBytes <= maxRamBytes,
-  );
 }

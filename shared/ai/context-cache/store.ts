@@ -15,7 +15,7 @@ export interface CacheModel {
   cacheTypeV: string;
 }
 
-export interface SavedCache {
+interface SavedCache {
   tokenCount: number;
   /** Where the conversation was cut to fit the context. */
   cut: number;

@@ -2,11 +2,11 @@ import { generateUUID } from "@/shared/random-id";
 import { fail, ok, type Result } from "@/shared/utils/app-error";
 import { aiInfo } from "../log";
 import type {
-    CompletionOutput,
-    GenerateOptions,
-    Message,
-    ToolCall,
-    ToolResultForEngine,
+  CompletionOutput,
+  GenerateOptions,
+  Message,
+  ToolCall,
+  ToolResultForEngine,
 } from "./types";
 
 interface ToolExecutionResult {
@@ -36,7 +36,7 @@ export function detectToolCalls(
   return newCalls;
 }
 
-export function shouldContinueLoop(
+function shouldContinueLoop(
   toolCalls: readonly ToolCall[],
   iteration: number,
   maxIterations: number,
@@ -44,7 +44,7 @@ export function shouldContinueLoop(
   return toolCalls.length > 0 && iteration < maxIterations;
 }
 
-export function buildToolMessages(
+function buildToolMessages(
   assistantText: string,
   toolCalls: readonly ToolCall[],
   results: readonly ToolExecutionResult[],
@@ -74,7 +74,7 @@ export function buildToolMessages(
   return messages;
 }
 
-export async function executeAllToolCalls(
+async function executeAllToolCalls(
   toolCalls: readonly ToolCall[],
   onToolCall: (
     name: string,
