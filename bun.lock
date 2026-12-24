@@ -5,6 +5,8 @@
     "": {
       "name": "my-shadow",
       "dependencies": {
+        "@expo-google-fonts/gabarito": "^0.4.2",
+        "@expo-google-fonts/instrument-sans": "^0.4.2",
         "@expo/vector-icons": "^15.1.1",
         "@fugood/react-native-audio-pcm-stream": "^1.1.4",
         "@legendapp/list": "^2.0.19",
@@ -394,6 +396,10 @@
     "@eslint/object-schema": ["@eslint/object-schema@2.1.7", "", {}, "sha512-VtAOaymWVfZcmZbp6E2mympDIHvyjXs/12LqWYjVw6qjrfF+VK+fyG33kChz3nnK+SU5/NeHOqrTEHS8sXO3OA=="],
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.4.1", "", { "dependencies": { "@eslint/core": "^0.17.0", "levn": "^0.4.1" } }, "sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA=="],
+
+    "@expo-google-fonts/gabarito": ["@expo-google-fonts/gabarito@0.4.2", "", {}, "sha512-elUHkbpZ7SO/odEdWnNlDpXNNei0mNPLqBvfVfgqopPD2oER55mphO9aIh22GNc1WSFRVhPj2ny6hu4iPfHAiA=="],
+
+    "@expo-google-fonts/instrument-sans": ["@expo-google-fonts/instrument-sans@0.4.2", "", {}, "sha512-YR0jemCJ/eUlknOfxxxiLnJWpFDaT0KgLiB1q333jIDPlRAERfuMpOislkWA1A7HGX85N9LCsjWLlB3QOZo1wg=="],
 
     "@expo-google-fonts/material-symbols": ["@expo-google-fonts/material-symbols@0.4.30", "", {}, "sha512-ZCfA0jcVG/dHJGbweOmIRz6vQ53fR8reuvGSd+GcWzOwMm2Y4tkMIAXhrekltiG8sx4KM9bm4LE18RN8wTxmHg=="],
 

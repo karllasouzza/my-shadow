@@ -1,3 +1,4 @@
+import { Text } from "@/components/ui/text";
 import { useUserPreferences } from "@/context/user-preferences/context";
 import { ChatMessage } from "@/database/chat/types";
 import { StreamingIndicator } from "@/features/chat/components/streaming-indicator";
@@ -6,7 +7,7 @@ import { getAllModels } from "@/shared/ai/text-generation/catalog";
 import { CompletionOutput } from "@/shared/ai/text-generation/types";
 import * as Clipboard from "expo-clipboard";
 import { useMemo } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { MarkdownStream } from "react-native-markdown-stream";
 import { AIBubbleFooter } from "./ai-bubble-footer";
 
@@ -45,8 +46,8 @@ export function AIBubble({
 
   const timings = message.timings as CompletionOutput["timings"] | undefined;
 
-  const textColor = colorScheme === "dark" ? "#e4e4e7" : "#18181b";
-  const mutedColor = colorScheme === "dark" ? "#71717a" : "#52525b";
+  const textColor = colorScheme === "dark" ? "#F2F0FB" : "#15131C";
+  const mutedColor = colorScheme === "dark" ? "#ABA6C2" : "#5C5870";
 
   const theme = {
     base: colorScheme as "light" | "dark",

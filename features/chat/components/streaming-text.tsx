@@ -7,9 +7,10 @@
  * (new lines push the content upward) by constraining the height and
  * aligning content to the bottom — no ScrollView required.
  */
+import { Text } from "@/components/ui/text";
 
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 interface StreamingTextProps {
   text: string;

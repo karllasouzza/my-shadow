@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import type { VoiceInputStatus } from "@/features/chat/view-model/hooks/useVoiceInput";
+import { cn } from "@/lib/utils";
 import { Mic } from "lucide-react-native";
 
 const ACCESSIBILITY_LABELS: Record<VoiceInputStatus, string> = {
@@ -32,14 +33,17 @@ export function VoiceInputButton({
       onPress={onTap}
       disabled={isDisabled}
       accessibilityLabel={ACCESSIBILITY_LABELS[status]}
-      variant={isRecording ? "default" : "ghost"}
+      variant={isRecording ? "destructive" : "default"}
       size="icon"
-      className={`${isCancelPreview ? "opacity-50" : ""}`}
+      className={cn(
+        !isRecording && "bg-eye active:bg-eye/80",
+        isCancelPreview && "opacity-50",
+      )}
     >
       <Icon
         as={Mic}
         size={22}
-        className={isRecording ? "text-primary-foreground" : "text-foreground"}
+        className={isRecording ? "text-destructive-foreground" : "text-eye-foreground"}
       />
     </Button>
   );

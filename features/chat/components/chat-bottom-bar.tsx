@@ -106,10 +106,10 @@ function ChatBottomBar({
 
   return (
     <View className={cn("flex gap-3 bg-transparent p-3 w-full", className)}>
-      {!hasContent && <QuickActions />}
+      {!hasContent && isModelReady && <QuickActions onSelect={onChangeText} />}
 
       <View className="flex bg-transparent p-0 w-full">
-        <View className="bg-card p-3 border shadow-lg border-border rounded-2xl">
+        <View className="bg-card p-3 border border-border rounded-3xl">
           {/* Text Input — shows partial transcript (italic/dimmed) while recording */}
           <AutoResizingInput
             value={isRecording ? partialTranscript : value}
@@ -120,9 +120,9 @@ function ChatBottomBar({
                 ? "Aguardando resposta..."
                 : !isModelReady
                   ? "Modelo não carregado"
-                  : "Pensando em algo?"
+                  : "Escreva para a Sombra"
             }
-            placeholderTextColor={Platform.OS === "ios" ? "#9CA3AF" : undefined}
+            placeholderTextColor={Platform.OS === "ios" ? "#5C5870" : undefined}
             editable={isModelReady && !isGenerating && !isRecording}
             onSubmitEditing={handleSend}
             returnKeyType="send"

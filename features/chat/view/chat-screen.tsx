@@ -6,11 +6,16 @@ import ChatBottomBar from "@/features/chat/components/chat-bottom-bar";
 import { useChat } from "@/features/chat/view-model/use-chat";
 import { observer } from "@legendapp/state/react";
 import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
-import React, { memo, useCallback, useState } from "react";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MessagesList } from "../components/messages-list";
 import { WebSearchConsent } from "../components/web-search-consent";
+
+function conversationExists(id: string): boolean {
+  return !!chatState$.conversations.peek()?.[id];
+}
 
 const ChatScreenInner = observer(function ChatScreenInner() {
   const ScreenContainer = KeyboardAvoidingView;
@@ -18,39 +23,48 @@ const ChatScreenInner = observer(function ChatScreenInner() {
   const chat = useChat();
   const [inputText, setInputText] = useState("");
 
-  const { conversationId } = useLocalSearchParams<{
+  const insets = useSafeAreaInsets();
+
+  const { conversationId, openedAt } = useLocalSearchParams<{
     conversationId?: string;
+    openedAt?: string;
   }>();
+  const request = `${conversationId ?? ""}:${openedAt ?? ""}`;
+
+  const chatRef = useRef(chat);
+  useEffect(() => {
+    chatRef.current = chat;
+  });
+  const handledRequest = useRef<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      const init = async () => {
-        const isNew = conversationId === undefined || conversationId === null;
+      const open = async () => {
+        const current = chatRef.current;
+        let targetId = conversationId || null;
 
-        if (isNew) {
-          chat.resetChatState();
-          await chat.handleLoadModelForConversation(null);
-          await chat.syncModelStatus();
-          chat.refreshModelsOnFocus();
-          return;
-        }
-
-        if (!isNew) {
-          const existing = chatState$.conversations[conversationId].get().id;
-
-          if (!existing) {
-            chat.resetChatState();
-            return;
+        if (handledRequest.current === request) {
+          // Coming back to the tab keeps the conversation and any answer still
+          // being written, unless the conversation was deleted meanwhile.
+          targetId = current.conversationId;
+          if (targetId && !conversationExists(targetId)) {
+            current.resetChatState();
+            targetId = null;
           }
-
-          await chat.initChat(conversationId);
-          await chat.handleLoadModelForConversation(conversationId ?? null);
-          await chat.syncModelStatus();
-          chat.refreshModelsOnFocus();
+          if (current.isGenerating) return;
+        } else {
+          handledRequest.current = request;
+          current.resetChatState();
+          if (targetId && !conversationExists(targetId)) targetId = null;
+          if (targetId) await current.initChat(targetId);
         }
+
+        await current.handleLoadModelForConversation(targetId);
+        await current.syncModelStatus();
+        current.refreshModelsOnFocus();
       };
-      init();
-    }, [conversationId]),
+      open();
+    }, [conversationId, request]),
   );
 
   const handleNewConversation = useCallback(() => {
@@ -61,14 +75,14 @@ const ChatScreenInner = observer(function ChatScreenInner() {
     <View style={{ flex: 1 }} className="bg-background">
       <ScreenContainer
         behavior="padding"
-        keyboardVerticalOffset={40}
+        keyboardVerticalOffset={40 - insets.top}
         style={{
           flex: 1,
           gap: 0,
         }}
       >
         <TopBar
-          title={chat.conversationTitle}
+          title={chat.hasContent ? chat.conversationTitle : "Conversar"}
           rightAction={
             <>
               <Link href="/models" asChild>
@@ -81,15 +95,14 @@ const ChatScreenInner = observer(function ChatScreenInner() {
               </Link>
               {chat.hasContent && (
                 <Button
-                  variant="outline"
-                  className="!border-primary"
+                  variant="ghost"
                   size="icon"
                   onPress={handleNewConversation}
                   accessibilityLabel="Iniciar nova conversa"
                 >
                   <Icon
                     as={require("lucide-react-native").Plus}
-                    className="stroke-2 p-0 size-5 text-primary"
+                    className="stroke-2 p-0 size-6 text-foreground"
                   />
                 </Button>
               )}
