@@ -1,3 +1,4 @@
+import chatState$ from "@/database/chat";
 import { downloadModelById, findModelById } from "@/shared/ai/models";
 import { observable } from "@legendapp/state";
 
@@ -32,5 +33,9 @@ export async function startFirstDownload(): Promise<void> {
     modelType,
     ({ progress }) => firstDownload$.progress.set(Math.round(progress)),
   );
+  // The chat loads the last model used, and there is none yet
+  if (result.success && !chatState$.lastModelId.peek()) {
+    chatState$.lastModelId.set(id);
+  }
   firstDownload$.status.set(result.success ? "done" : "failed");
 }

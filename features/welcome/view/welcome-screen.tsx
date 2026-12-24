@@ -42,7 +42,7 @@ const SCENES = {
   cat: { pose: "collar", catHeight: 170 },
   abilities: { pose: "searching", catHeight: 150 },
   model: { pose: "sleeping", catHeight: 170 },
-  ready: { pose: "celebrating", catHeight: 300, isBig: true },
+  ready: { pose: "celebrating", catHeight: 300, isBig: true, headroom: 56 },
 } as const satisfies Record<Step, Scene>;
 
 /** In the last screen the cat sleeps until its model arrives. */
