@@ -1,4 +1,5 @@
 // bun run perf:android [--rounds 3] [--out report.json] [--model file.gguf] [--cat]
+// bun run perf:android --stories
 // bun run perf:android --voice --reference words.json [--out report.json]
 //
 // Measures the test version of the app on the connected phone. It never opens,
@@ -24,6 +25,7 @@ const { values: options } = parseArgs({
     out: { type: "string", default: "perf-android.json" },
     model: { type: "string" },
     voice: { type: "boolean" },
+    stories: { type: "boolean" },
     // What was said in each recording; it stays out of the repository
     reference: { type: "string" },
     cat: { type: "boolean" },
@@ -144,6 +146,10 @@ const collect = (round) => (event) => {
   );
 };
 
+if (options.stories) {
+  await run("stories", (event) => console.log(JSON.stringify(event)));
+  process.exit();
+}
 if (options.voice) {
   const results = [];
   await run("voice", (event) => {

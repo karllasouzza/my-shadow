@@ -141,6 +141,30 @@ function createRecording({ audio }: Speech) {
   return Object.assign(recording, { open });
 }
 
+const STORIES = [
+  "Me conta uma história de um gato.",
+  "Conta uma história de um gato que tinha medo do escuro.",
+  "Inventa uma história sobre a lua para eu dormir.",
+];
+
+/** The whole story is written before the reading starts. */
+export async function runStories({ engine, emit }: VoiceRun): Promise<void> {
+  for (const content of STORIES) {
+    const start = Date.now();
+    const result = await engine.generate(
+      toVoiceMessages([{ role: "user", content }]),
+      { enableThinking: false, maxTokens: -1, isLongReply: true },
+    );
+    if (!result.success) throw new Error(result.error.message);
+    const { text: story, timings } = result.data;
+    emit({
+      event: "check",
+      name: `história: ${content}`,
+      value: { ms: since(start), story, ...timings },
+    });
+  }
+}
+
 interface Conversation {
   id: string;
   history: Message[];

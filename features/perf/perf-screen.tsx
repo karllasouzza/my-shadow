@@ -8,7 +8,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { runChecks, runReopened, runSession, type Emit } from "./scenarios";
-import { runVoice } from "./voice-scenarios";
+import { runStories, runVoice } from "./voice-scenarios";
 
 const PAUSE_MS = 3000;
 
@@ -23,7 +23,7 @@ const reportCat = (isVisible: boolean) => {
 /** Opened by scripts/perf/android.mjs, which reads the events in the log. */
 export function PerfScreen() {
   const { step, model, folder, recordings, cat } = useLocalSearchParams<{
-    step: "session" | "reopened" | "checks" | "voice";
+    step: "session" | "reopened" | "checks" | "voice" | "stories";
     model: string;
     folder?: string;
     /** Names of the files, separated by commas. */
@@ -55,12 +55,12 @@ export function PerfScreen() {
 
       const pause = () =>
         new Promise<void>((resolve) => setTimeout(resolve, PAUSE_MS));
-      if (step === "voice") {
-        await runVoice({
+      if (step === "voice" || step === "stories") {
+        await (step === "voice" ? runVoice : runStories)({
           engine,
           emit,
           folder: folder!,
-          recordings: recordings!.split(","),
+          recordings: recordings?.split(",") ?? [],
           pause,
         });
       } else {
