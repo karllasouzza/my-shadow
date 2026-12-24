@@ -36,7 +36,7 @@ mock.module("@/shared/ai/text-generation", () => ({
     prepareTools: async () => {},
   }),
 }));
-mock.module("@/shared/documents", () => ({ listDocuments: () => [] }));
+mock.module("@/shared/documents", () => ({ documentsChangedSince: () => [] }));
 mock.module("@/features/chat/model/chat-tools", () => ({
   chatTools: () => [],
   runChatTool: async () => ({ success: true }),

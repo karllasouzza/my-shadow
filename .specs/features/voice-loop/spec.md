@@ -201,6 +201,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-54: WHEN a pessoa toca no microfone do chat e depois toca para terminar THEN o app SHALL transcrever tudo com a escuta local e pôr o texto no campo, sem enviar. (Karlla, 24/12/2026: "o gravador [...] ali no microfone tem que funcionar")
 - VOZ-55: WHEN o ditado termina sem texto, sem modelo ou com falha THEN o app SHALL explicar o motivo e voltar o botão ao início.
 - VOZ-56: WHILE uma frase vira som THEN o modelo de texto SHALL esperar, porque os dois usam os mesmos núcleos rápidos.
+- VOZ-57: WHEN uma história pedida por voz termina de ser escrita THEN o app SHALL guardá-la nos documentos da Sombra, e a continuação SHALL ir para o mesmo documento. (Karlla, 24/12/2026: "contrua ferramentas sabe, permtir ela criar docuemntos, ler eles, editar")
+- VOZ-58: WHEN a conversa por voz fala de documentos, resumos, listas ou textos THEN o app SHALL oferecer ao modelo só as ferramentas de criar, ler e editar documentos.
 
 ### Dimensões implícitas
 
@@ -278,5 +280,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-54 | Edge Cases | Tasks | In Tasks |
 | VOZ-55 | Edge Cases | Tasks | In Tasks |
 | VOZ-56 | Edge Cases | Tasks | In Tasks |
+| VOZ-57 | Edge Cases | Tasks | In Tasks |
+| VOZ-58 | Edge Cases | Tasks | In Tasks |
 
-**Coverage:** 56 no total, 56 em tarefas, 0 sem tarefa.
+**Coverage:** 58 no total, 58 em tarefas, 0 sem tarefa.

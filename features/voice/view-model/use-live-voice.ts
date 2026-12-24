@@ -7,6 +7,7 @@ import {
 } from "@/features/voice/model/story-request";
 import chatState$ from "@/database/chat";
 import { createChatMessage } from "@/features/chat/model/chat-message";
+import { chatTools, runChatTool } from "@/features/chat/model/chat-tools";
 import { useConversation } from "@/features/chat/view-model/hooks/useConversation";
 import {
   LiveVoiceSession,
@@ -15,6 +16,7 @@ import {
   type VoiceState,
 } from "@/features/voice/model/live-voice-session";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
+import { keepStory } from "@/features/voice/service/keep-story";
 import { createEars } from "@/features/voice/service/microphone";
 import {
   askForMicrophone,
@@ -29,6 +31,8 @@ import {
 } from "@/features/voice/service/voice-models";
 import { releaseSpeech } from "@/shared/ai/speech";
 import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
+import { DOCUMENT_TOOLS } from "@/shared/ai/tools";
+import { documentsChangedSince } from "@/shared/documents";
 import { recall } from "@/shared/memory";
 import { checkForHelp, type Risk } from "@/shared/safety";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -115,6 +119,14 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       signal.addEventListener("abort", stop);
       if (signal.aborted) stop();
 
+      // The others ask for permission on a screen this conversation does not have
+      const tools = isStory
+        ? []
+        : chatTools(id, history).filter(({ name }) =>
+            DOCUMENT_TOOLS.includes(name),
+          );
+
+      const startedAt = new Date().toISOString();
       let written = "";
       const result = await engine.generate(
         isStory
@@ -126,6 +138,11 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
             : {
                 conversationId: voiceCacheId(id),
                 history: toVoiceMessages(history, question),
+                ...(tools.length > 0 && {
+                  tools,
+                  onToolCall: (name: string, params: Record<string, unknown>) =>
+                    runChatTool(id, name, params),
+                }),
               }),
           enableThinking: false,
           maxTokens: -1,
@@ -152,9 +169,14 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         onText(written);
       }
       if (written.trim()) {
+        if (isStory && !signal.aborted) {
+          keepStory(text, written.trim(), id, lastAnswer(history));
+        }
+        const documentIds = documentsChangedSince(startedAt);
         addMessage(id, {
           ...createChatMessage("assistant", written.trim(), undefined, modelId),
           ...(memoryIds.length > 0 && !isStory && { memoryIds }),
+          ...(documentIds.length > 0 && { documentIds }),
         });
       }
       return result.success || written.trim()

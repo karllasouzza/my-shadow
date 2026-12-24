@@ -4,7 +4,11 @@ import documents$, {
   saveDocument,
 } from "@/database/documents";
 import type { SombraDocument } from "@/database/documents/types";
-import { coverage, readPart, type TextPart } from "@/shared/device-files/passages";
+import {
+  coverage,
+  readPart,
+  type TextPart,
+} from "@/shared/device-files/passages";
 import { keywords, normalize } from "@/shared/memory/text";
 import { generateUUID } from "@/shared/random-id";
 import { batch } from "@legendapp/state";
@@ -38,6 +42,12 @@ export function listDocuments(): SombraDocument[] {
     b.updatedAt.localeCompare(a.updatedAt),
   );
 }
+
+/** The documents that the Sombra wrote or changed since a moment. */
+export const documentsChangedSince = (moment: string): string[] =>
+  listDocuments()
+    .filter(({ updatedAt }) => updatedAt >= moment)
+    .map(({ id }) => id);
 
 export const getDocument = (id: string): SombraDocument | undefined =>
   documents$[id].get();
