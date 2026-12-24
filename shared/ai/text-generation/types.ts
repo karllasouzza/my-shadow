@@ -59,7 +59,10 @@ export interface GenerateOptions {
   readonly history?: readonly Message[];
   /** Requests with the same id share the cache and the point of the cut. */
   readonly conversationId?: string;
+  /** -1 lets the model write until the context is full. */
   readonly maxTokens?: number;
+  /** Keeps half of the context free for the answer. */
+  readonly isLongReply?: boolean;
   readonly temperature?: number;
   readonly enableThinking?: boolean;
   readonly abortSignal?: AbortSignal;

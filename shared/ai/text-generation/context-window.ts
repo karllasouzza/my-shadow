@@ -19,9 +19,10 @@ export async function fitMessages(
   countTokens: (messages: readonly Message[]) => Promise<number>,
   nCtx: number,
   previousCut: number,
+  replyTokens = REPLY_TOKENS,
 ): Promise<Fit | null> {
   // After running out of memory the context may be as small as 512 tokens
-  const limit = nCtx - Math.min(REPLY_TOKENS, nCtx / 2);
+  const limit = nCtx - Math.min(replyTokens, nCtx / 2);
   const system = messages.filter((m) => m.role === "system");
   const conversation = messages.filter((m) => m.role !== "system");
   // A turn starts at a user message, so replies and tool results go with it

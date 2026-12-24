@@ -26,11 +26,15 @@ export interface VoiceSessionDeps {
   /** Resolves with one spoken turn, or null when nobody talked for a while. */
   listen: (options: ListenOptions) => Promise<Int16Array | null>;
   transcribe: (audio: Int16Array, signal: AbortSignal) => Promise<string>;
-  /** Calls `onText` with the whole answer so far as it is written. */
+  /**
+   * Calls `onText` with the whole answer so far as it is written. After
+   * `onCompose` the opening is said, and the answer waits until it is complete.
+   */
   reply: (
     text: string,
     signal: AbortSignal,
     onText: (text: string) => void,
+    onCompose: (opening: string) => void,
   ) => Promise<ReplyResult>;
   /** Called as soon as a sentence is written, before its turn to be said. */
   prepareSpeech?: (sentence: string) => void;
@@ -184,7 +188,10 @@ export class LiveVoiceSession {
     }
   }
 
-  /** Speaks each sentence as soon as it is written. Returns what went wrong. */
+  /**
+   * Speaks each sentence as soon as it is written, or everything at the end
+   * after an opening. Returns what went wrong.
+   */
   private async answer(text: string): Promise<string | null> {
     const turn = new AbortController();
     this.turn = turn;
@@ -194,6 +201,7 @@ export class LiveVoiceSession {
     let written = "";
     let speech = Promise.resolve();
     let isMute = false;
+    let isComposing = false;
     const say = (sentences: string[]) => {
       for (const sentence of sentences) {
         this.deps.prepareSpeech?.(sentence);
@@ -202,7 +210,7 @@ export class LiveVoiceSession {
           this.update({ phase: "speaking" });
           isMute = !(await this.speak(sentence));
           // The rest of the answer is still being written.
-          if (isMute && !turn.signal.aborted)
+          if ((isMute || isComposing) && !turn.signal.aborted)
             this.update({ phase: "thinking" });
         });
       }
@@ -210,17 +218,33 @@ export class LiveVoiceSession {
 
     let result: ReplyResult;
     try {
-      result = await this.deps.reply(text, turn.signal, (reply) => {
-        if (turn.signal.aborted) return;
-        written = reply;
-        this.update({ reply });
-        say(reader.read(reply));
-      });
+      result = await this.deps.reply(
+        text,
+        turn.signal,
+        (reply) => {
+          if (turn.signal.aborted) return;
+          written = reply;
+          if (isComposing) return;
+          this.update({ reply });
+          say(reader.read(reply));
+        },
+        (opening) => {
+          if (turn.signal.aborted) return;
+          isComposing = true;
+          this.update({ reply: opening });
+          say([opening]);
+        },
+      );
     } catch {
       result = { success: false, message: NOTICES.reply };
     }
 
-    if (!turn.signal.aborted) say(reader.finish(written));
+    const wasComposing = isComposing;
+    isComposing = false;
+    if (!turn.signal.aborted) {
+      if (wasComposing && written) this.update({ reply: written });
+      say(reader.finish(written));
+    }
     await speech;
 
     if (this.turn === turn) this.turn = null;
