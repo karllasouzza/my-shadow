@@ -127,7 +127,7 @@ describe("TextEngine", () => {
 
     const start = performance.now();
     const result = await engine.generate([question], { conversationId: "a" });
-    expect(result.ok).toBe(true);
+    expect(result.success).toBe(true);
     expect(stops).toBeGreaterThan(0);
     expect(performance.now() - start).toBeLessThan(100);
     await engine.unloadModel();

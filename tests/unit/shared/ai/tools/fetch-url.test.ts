@@ -107,7 +107,7 @@ describe("fetchUrl (unit tests with mocked fetch)", () => {
 
   it("blocks invalid URLs via SSRF protection", async () => {
     const result = await fetchUrl("http://localhost:8080");
-    expect(result.ok).toBe(false);
+    expect(result.success).toBe(false);
     expect(result.error.code).toBe("BLOCKED");
   });
 
@@ -122,8 +122,8 @@ describe("fetchUrl (unit tests with mocked fetch)", () => {
 
   it("returns success with html content", async () => {
     const result = await fetchUrl("https://example.com");
-    expect(result.ok).toBe(true);
-    expect(result.html).toBeDefined();
-    expect(result.url).toBe("https://example.com");
+    expect(result.success).toBe(true);
+    expect(result.data.html).toBeDefined();
+    expect(result.data.url).toBe("https://example.com");
   });
 });

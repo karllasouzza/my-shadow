@@ -1,43 +1,25 @@
+import {
+  fail,
+  ok,
+  type AppErrorCode,
+  type Result,
+} from "@/shared/utils/app-error";
+
 // ─── Branded Types ───
 export type ToolName = string & { readonly __brand: "ToolName" };
 
-// ─── Error Types ───
-export type ToolErrorCode =
-  | "TIMEOUT"
-  | "NETWORK_ERROR"
-  | "CAPTCHA"
-  | "BLOCKED"
-  | "SIZE_LIMIT"
-  | "PARSE_ERROR"
-  | "INVALID_URL"
-  | "NOT_FOUND"
-  | "DISABLED"
-  | "EXECUTION_FAILED"
-  | "USER_DECLINED"
-  | "UNKNOWN";
-
-export interface ToolError {
-  readonly code: ToolErrorCode;
-  readonly message: string;
-  readonly cause?: unknown;
-}
-
 // ─── Result Type ───
-export type ToolResult<T = unknown> =
-  | { readonly ok: true; readonly data: T; readonly source?: string }
-  | { readonly ok: false; readonly error: ToolError };
+export type ToolResult<T = unknown> = Result<T> & { readonly source?: string };
 
 export function toolOk<T>(data: T, source?: string): ToolResult<T> {
-  return source ? { ok: true, data, source } : { ok: true, data };
+  return source ? { ...ok(data), source } : ok(data);
 }
 
-export function toolFail(
-  code: ToolErrorCode,
+export const toolFail: (
+  code: AppErrorCode,
   message: string,
   cause?: unknown,
-): ToolResult<never> {
-  return { ok: false, error: { code, message, cause } };
-}
+) => ToolResult<never> = fail;
 
 // ─── JSON Schema ───
 export interface JSONSchemaObject {
@@ -136,20 +118,12 @@ export interface FetchUrlOptions {
   readonly signal?: AbortSignal;
 }
 
-export interface FetchUrlSuccess {
-  readonly ok: true;
+export interface FetchedPage {
   readonly html: string;
   readonly url: string;
   readonly statusCode: number;
   readonly contentType: string;
 }
-
-export interface FetchUrlFailure {
-  readonly ok: false;
-  readonly error: ToolError;
-}
-
-export type FetchUrlResult = FetchUrlSuccess | FetchUrlFailure;
 
 // ─── HTML Parser Types ───
 export interface ParseHtmlOptions {

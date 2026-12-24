@@ -72,7 +72,7 @@ async function ask(
       options.onEvent?.(event);
     },
   });
-  if (!result.ok) {
+  if (!result.success) {
     const { code, message, cause } = result.error;
     throw new Error(`${code}: ${message} (${String(cause)})`);
   }

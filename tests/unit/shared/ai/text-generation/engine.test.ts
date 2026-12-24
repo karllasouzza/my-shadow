@@ -118,8 +118,8 @@ describe("TextEngine", () => {
       engine.loadModel("b", "/b.gguf", GB),
     ]);
 
-    expect(a.ok && a.data.id).toBe("a" as never);
-    expect(b.ok && b.data.id).toBe("b" as never);
+    expect(a.success && a.data.id).toBe("a" as never);
+    expect(b.success && b.data.id).toBe("b" as never);
     expect(maxActiveLoads).toBe(1);
     expect(engine.getState().modelId).toBe("b" as never);
   });
@@ -137,8 +137,8 @@ describe("TextEngine", () => {
     totalRAM = 2 * GB;
     const result = await new TextEngine().loadModel("a", "/a.gguf", 4 * GB);
 
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
+    expect(result.success).toBe(false);
+    if (result.success) return;
     expect(result.error.code).toBe("INSUFFICIENT_MEMORY");
     expect(result.error.message).toContain("Modelo precisa de ~6.0GB");
     expect(loads).toHaveLength(0);
@@ -158,7 +158,7 @@ describe("TextEngine", () => {
 
     const result = await engine.generate(messages, {});
 
-    expect(result.ok).toBe(true);
+    expect(result.success).toBe(true);
     expect(loads.map((l) => l.n_ctx)).toEqual([4096, 2048]);
   });
 
@@ -167,9 +167,9 @@ describe("TextEngine", () => {
     await engine.loadModel("a", "/a.gguf", GB);
     completions = [async () => ({ text: "Olá" })];
 
-    expect((await engine.generate(messages, {})).ok).toBe(true);
+    expect((await engine.generate(messages, {})).success).toBe(true);
     expect(completions).toHaveLength(0);
-    expect((await engine.unloadModel()).ok).toBe(true);
+    expect((await engine.unloadModel()).success).toBe(true);
   });
 
   it("recarrega com metade do contexto", async () => {
@@ -178,7 +178,7 @@ describe("TextEngine", () => {
 
     for (const expected of [2048, 1024, 512, 512]) {
       completions = [outOfMemory];
-      expect((await engine.generate(messages, {})).ok).toBe(true);
+      expect((await engine.generate(messages, {})).success).toBe(true);
       expect(loads.at(-1)?.n_ctx).toBe(expected);
     }
   });
@@ -193,15 +193,15 @@ describe("TextEngine", () => {
 
     const first = engine.generate(messages, {});
     const second = await engine.generate(messages, {});
-    expect(!second.ok && second.error.code).toBe("BUSY");
+    expect(!second.success && second.error.code).toBe("BUSY");
     expect(engine.getState().isGenerating).toBe(true);
     await engineStarted();
     expect(stops).toBe(0);
 
     finish();
-    expect((await first).ok).toBe(true);
+    expect((await first).success).toBe(true);
     expect(engine.getState().isGenerating).toBe(false);
-    expect((await engine.generate(messages, {})).ok).toBe(true);
+    expect((await engine.generate(messages, {})).success).toBe(true);
   });
 
   it("espera um pedido cancelado terminar em vez de recusar", async () => {
@@ -221,8 +221,8 @@ describe("TextEngine", () => {
     finish();
 
     const cancelled = await first;
-    expect(!cancelled.ok && cancelled.error.code).toBe("ABORTED");
-    expect((await second).ok).toBe(true);
+    expect(!cancelled.success && cancelled.error.code).toBe("ABORTED");
+    expect((await second).success).toBe(true);
   });
 
   it("corta por conversa e avisa quantas mensagens saíram", async () => {
@@ -258,7 +258,7 @@ describe("TextEngine", () => {
       [{ role: "user", content: "a".repeat(3585) }],
       {},
     );
-    expect(!result.ok && result.error.code).toBe("MESSAGE_TOO_LONG");
+    expect(!result.success && result.error.code).toBe("MESSAGE_TOO_LONG");
     expect(prompts).toHaveLength(0);
   });
 
@@ -269,7 +269,7 @@ describe("TextEngine", () => {
     await engine.cancel();
 
     const result = await first;
-    expect(!result.ok && result.error.code).toBe("ABORTED");
+    expect(!result.success && result.error.code).toBe("ABORTED");
     expect(prompts).toHaveLength(0);
   });
 
@@ -360,7 +360,7 @@ describe("TextEngine", () => {
     cacheTokens = 1000;
     await ask(engine, "a");
     completions = [() => Promise.reject(new Error("decode failed"))];
-    expect((await ask(engine, "a")).ok).toBe(false);
+    expect((await ask(engine, "a")).success).toBe(false);
     await engine.unloadModel();
     expect(savedWith).toEqual([]);
   });
@@ -380,13 +380,13 @@ describe("TextEngine", () => {
     const engine = new TextEngine();
     await engine.loadModel("a", "/a.gguf", GB);
     completions = [outOfMemory, outOfMemory];
-    expect((await engine.generate(messages, {})).ok).toBe(false);
+    expect((await engine.generate(messages, {})).success).toBe(false);
     expect(completions).toHaveLength(0);
 
     streamedBeforeFailure = "Olá";
     completions = [outOfMemory, async () => ({})];
     const result = await engine.generate(messages, {});
-    expect(!result.ok && result.error.code).toBe("OOM");
+    expect(!result.success && result.error.code).toBe("OUT_OF_MEMORY");
     expect(completions).toHaveLength(1);
   });
 });

@@ -2,11 +2,11 @@ import { aiDebug, aiError, aiInfo } from "../log";
 import { executeWithRetry } from "./executor";
 import { createDefinition, validateRegistration } from "./registry";
 import type {
-    ExecutionContext,
-    LlamaToolFormat,
-    ToolDefinition,
-    ToolRegistration,
-    ToolResult,
+  ExecutionContext,
+  LlamaToolFormat,
+  ToolDefinition,
+  ToolRegistration,
+  ToolResult,
 } from "./types";
 import { toLlamaToolFormat, toolFail, toolOk } from "./types";
 
@@ -120,13 +120,12 @@ export class ToolEngine {
     const result = await executeWithRetry(tool.handler, params, context);
     const duration = Date.now() - start;
 
-    if (result.ok) {
+    if (result.success) {
       aiInfo("TOOL:execute:done", `name=${name} duration_ms=${duration}`);
     } else {
-      const { error } = result as { ok: false; error: { message: string } };
       aiError(
         "TOOL:execute:error",
-        `name=${name} duration_ms=${duration} error=${error.message}`,
+        `name=${name} duration_ms=${duration} error=${result.error.message}`,
       );
     }
 

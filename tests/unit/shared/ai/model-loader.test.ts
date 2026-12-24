@@ -40,9 +40,9 @@ mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({
     getState: () => ({ modelId: null }),
     loadModel: async (modelId: string) => {
-      return { ok: true, data: { id: modelId } };
+      return { success: true, data: { id: modelId } };
     },
-    unloadModel: async () => ({ ok: true }),
+    unloadModel: async () => ({ success: true }),
   }),
 }));
 

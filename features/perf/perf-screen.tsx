@@ -33,7 +33,7 @@ export function PerfScreen() {
       const start = Date.now();
       const size = new File(`file://${model}`).size;
       const loaded = await engine.loadModel("perf-model", model, size);
-      if (!loaded.ok) throw new Error(loaded.error.message);
+      if (!loaded.success) throw new Error(loaded.error.message);
       const ms = Date.now() - start;
       emit({ event: "loaded", ms, config: loaded.data.config });
 

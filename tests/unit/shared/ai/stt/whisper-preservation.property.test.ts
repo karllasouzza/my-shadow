@@ -70,9 +70,9 @@ mock.module("@/shared/ai/text-generation", () => ({
     getState: () => ({ modelId: null }),
     loadModel: async (modelId: string, path: string, fileSizeBytes: number) => {
       aiRuntimeLoadModelCalls.push({ modelId, path, fileSizeBytes });
-      return { ok: true, data: { id: modelId } };
+      return { success: true, data: { id: modelId } };
     },
-    unloadModel: async () => ({ ok: true }),
+    unloadModel: async () => ({ success: true }),
   }),
 }));
 
@@ -277,14 +277,14 @@ describe("Property 2.3: LLM loading independence", () => {
 
           // EXPECTED BEHAVIOR (baseline to preserve):
           // 1. LLM loading should succeed
-          expect(result.ok).toBe(true);
+          expect(result.success).toBe(true);
 
           // 2. TextEngine.loadModel should be called
           expect(aiRuntimeLoadModelCalls.length).toBeGreaterThan(0);
           expect(aiRuntimeLoadModelCalls[0].modelId).toBe(modelId);
 
           // 3. This should work regardless of Whisper module state
-          expect(result.ok).toBe(true);
+          expect(result.success).toBe(true);
         },
       ),
       { numRuns: 15 },
@@ -433,7 +433,7 @@ describe("Property 2.6: Non-Whisper operations preservation", () => {
               "file:///documents/models/test-model.gguf",
               1000000,
             );
-            operationSucceeded = result.ok;
+            operationSucceeded = result.success;
           } else if (operation === "model-download") {
             const result = await manager.downloadModelById(
               "test-model",

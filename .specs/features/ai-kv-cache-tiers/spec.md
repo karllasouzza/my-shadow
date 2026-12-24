@@ -316,7 +316,7 @@ Feitos em 2026-12-23, depois da aprovação, e apresentados à Karlla no relató
 | KVT-48 | P1: Medir no celular | T13 | Implementing |
 | KVT-49 | P2: Módulos de IA | T17 | In Tasks |
 | KVT-50 | P2: Módulos de IA | T18 | In Tasks |
-| KVT-51 | P2: Módulos de IA | T16 | In Tasks |
+| KVT-51 | P2: Módulos de IA | T16 | Implementing |
 | KVT-52 | P2: Módulos de IA | T18 | In Tasks |
 | KVT-53 | P2: Módulos de IA | T17 | In Tasks |
 | KVT-54 | P2: Preparar o cache | T15 | Implementing |

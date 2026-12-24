@@ -1,9 +1,9 @@
 import { aiWarn } from "../log";
 import type {
-    ExecutionContext,
-    ExecutorConfig,
-    ToolHandler,
-    ToolResult,
+  ExecutionContext,
+  ExecutorConfig,
+  ToolHandler,
+  ToolResult,
 } from "./types";
 import { DEFAULT_EXECUTOR_CONFIG, toolFail } from "./types";
 

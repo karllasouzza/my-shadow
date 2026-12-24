@@ -97,7 +97,7 @@ mock.module("expo-file-system", () => ({
 mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({
     getState: () => ({ modelId: null }),
-    unloadModel: async () => ({ ok: true }),
+    unloadModel: async () => ({ success: true }),
   }),
 }));
 

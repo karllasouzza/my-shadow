@@ -6,6 +6,24 @@
  */
 
 export type AppErrorCode =
+  // Text generation
+  | "MODEL_NOT_LOADED"
+  | "LOAD_FAILED"
+  | "INVALID_CONFIG"
+  | "MESSAGE_TOO_LONG"
+  | "EMPTY_RESPONSE"
+  // Tools
+  | "TIMEOUT"
+  | "NETWORK_ERROR"
+  | "CAPTCHA"
+  | "BLOCKED"
+  | "SIZE_LIMIT"
+  | "PARSE_ERROR"
+  | "INVALID_URL"
+  | "DISABLED"
+  | "EXECUTION_FAILED"
+  | "USER_DECLINED"
+  // Shared
   | "NOT_READY"
   | "EMPTY"
   | "INSUFFICIENT_MEMORY"
@@ -28,12 +46,11 @@ export interface AppError {
   code: AppErrorCode;
   message: string;
   details?: Record<string, unknown>;
-  cause?: Error;
+  cause?: unknown;
 }
 
 export type Result<T> =
-  | { success: true; data: T }
-  | { success: false; error: AppError };
+  { success: true; data: T } | { success: false; error: AppError };
 
 /**
  * Utility to create a successful result
@@ -51,6 +68,13 @@ export const err = <T>(error: AppError): Result<T> => ({
   error,
 });
 
+/** Short form of `err(createError(...))` for errors without details. */
+export const fail = (
+  code: AppErrorCode,
+  message: string,
+  cause?: unknown,
+): Result<never> => err({ code, message, cause });
+
 /**
  * Utility to create an AppError
  */
@@ -58,7 +82,7 @@ export const createError = (
   code: AppErrorCode,
   message: string,
   details?: Record<string, unknown>,
-  cause?: Error,
+  cause?: unknown,
 ): AppError => ({
   code,
   message,

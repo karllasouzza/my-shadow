@@ -409,8 +409,8 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Nenhum outro tipo `Result` em `shared/ai`
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Nenhum outro tipo `Result` em `shared/ai`
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

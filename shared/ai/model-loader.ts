@@ -1,26 +1,13 @@
 import chatState$ from "@/database/chat";
 import { aiError, aiInfo } from "@/shared/ai/log";
-import { err, ok, type AppErrorCode, type Result } from "@/shared/utils/app-error";
+import { err, ok, type Result } from "@/shared/utils/app-error";
 import { getDownloadedModels, getModelLocalPath } from "./manager";
 import { WHISPER_CATALOG, findWhisperModelById } from "./stt/catalog";
 import { getWhisperRuntime } from "./stt/runtime";
-import { getTextEngine, type EngineErrorCode } from "./text-generation";
+import { getTextEngine } from "./text-generation";
 import { findModelById, getAllModels } from "./text-generation/catalog";
 import { ModelType } from "./types/manager";
 import { AvailableModel, ModelLoadResult } from "./types/model-loader";
-
-function toAppErrorCode(code: EngineErrorCode): AppErrorCode {
-  switch (code) {
-    case "INSUFFICIENT_MEMORY":
-      return "INSUFFICIENT_MEMORY";
-    case "OOM":
-      return "OUT_OF_MEMORY";
-    case "INVALID_CONFIG":
-      return "VALIDATION_ERROR";
-    default:
-      return "UNKNOWN_ERROR";
-  }
-}
 
 export async function loadModel(modelId: string): Promise<ModelLoadResult> {
   const llmModel = findModelById(modelId);
@@ -46,7 +33,7 @@ export async function loadModel(modelId: string): Promise<ModelLoadResult> {
       path,
       model.fileSizeBytes,
     );
-    if (!result.ok) {
+    if (!result.success) {
       aiError(
         "MODEL:load:error",
         `modelId=${modelId} msg=${result.error.message}`,
@@ -55,7 +42,7 @@ export async function loadModel(modelId: string): Promise<ModelLoadResult> {
       return {
         success: false,
         error: result.error.message,
-        code: toAppErrorCode(result.error.code),
+        code: result.error.code,
       };
     }
   } else if (model.modelType === "bin") {
@@ -113,8 +100,8 @@ export async function unloadModel(modelId: string): Promise<ModelLoadResult> {
 
   if (model.modelType === "gguf") {
     const result = await getTextEngine().unloadModel();
-    succeeded = result.ok;
-    if (!result.ok) errorMsg = result.error.message;
+    succeeded = result.success;
+    if (!result.success) errorMsg = result.error.message;
   } else if (model.modelType === "bin") {
     const result = await getWhisperRuntime().unloadModel();
     succeeded = result.success;
