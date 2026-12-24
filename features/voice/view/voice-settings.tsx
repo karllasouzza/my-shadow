@@ -1,10 +1,8 @@
 import { CatPortrait } from "@/components/cat/cat-portrait";
 import {
-  AppModal,
-  AppModalContent,
-  AppModalHandle,
-  AppModalHeader,
-} from "@/components/molecules/app-modal";
+  LicenseModal,
+  type License,
+} from "@/components/molecules/license-modal";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
@@ -118,43 +116,15 @@ function VoiceRow({
   );
 }
 
-function LicenseModal({
-  credit,
-  onClose,
-}: {
-  credit: VoiceCredit | null;
-  onClose: () => void;
-}) {
-  const { height } = useWindowDimensions();
-  return (
-    <AppModal open={credit !== null} onOpenChange={onClose}>
-      <AppModalContent>
-        <AppModalHandle className="mb-0" />
-        <AppModalHeader title={credit?.license ?? ""} />
-        <ScrollView
-          style={{ maxHeight: height * 0.65 }}
-          contentContainerStyle={{ paddingHorizontal: 24, gap: 12 }}
-        >
-          {credit?.licenseText?.split("\n\n").map((paragraph, index) => (
-            <Text key={index} className="text-sm" selectable>
-              {paragraph}
-            </Text>
-          ))}
-        </ScrollView>
-        <Button className="mx-5 mt-4" onPress={onClose}>
-          <Text>Fechar</Text>
-        </Button>
-      </AppModalContent>
-    </AppModal>
-  );
-}
-
 function Credits() {
-  const [opened, setOpened] = useState<VoiceCredit | null>(null);
+  const [opened, setOpened] = useState<License | null>(null);
 
   const openLicense = (credit: VoiceCredit) => {
-    if (credit.licenseText) setOpened(credit);
-    else void Linking.openURL(credit.licenseUrl);
+    if (credit.licenseText) {
+      setOpened({ title: credit.license, text: credit.licenseText });
+    } else {
+      void Linking.openURL(credit.licenseUrl);
+    }
   };
 
   return (
@@ -194,7 +164,7 @@ function Credits() {
           </View>
         ))}
       </View>
-      <LicenseModal credit={opened} onClose={() => setOpened(null)} />
+      <LicenseModal license={opened} onClose={() => setOpened(null)} />
     </View>
   );
 }

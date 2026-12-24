@@ -92,6 +92,14 @@ export const ControlScreen = observer(function ControlScreen() {
             />
           </>
         )}
+        <Text variant="h4" className="mt-8">
+          Sobre o app
+        </Text>
+        <Row
+          title="Licenças"
+          description="Fontes e bibliotecas que o app usa"
+          onPress={() => router.push("/licencas")}
+        />
       </ScrollView>
     </View>
   );
