@@ -1,56 +1,56 @@
+const THINK_OPEN = "<think>";
+const THINK_CLOSE = "</think>";
+
+/** Length of the longest suffix of `text` that could be the start of `tag`. */
+function partialTagLength(text: string, tag: string): number {
+  for (let n = Math.min(text.length, tag.length - 1); n > 0; n--) {
+    if (text.endsWith(tag.slice(0, n))) return n;
+  }
+  return 0;
+}
+
+/**
+ * Splits a token stream into answer text and `<think>` reasoning, including
+ * when a tag arrives broken across tokens. Call `flush()` when the stream ends.
+ */
 export class ThinkTagParser {
   private inThinkTag = false;
   private buffer = "";
 
-  reset(): void {
-    this.inThinkTag = false;
-    this.buffer = "";
-  }
+  constructor(
+    private readonly open: string = THINK_OPEN,
+    private readonly close: string = THINK_CLOSE,
+  ) {}
 
   parse(token: string): { token: string; reasoning: string } {
-    let resultToken = "";
-    let reasoning = "";
-
+    const result = { token: "", reasoning: "" };
     this.buffer += token;
 
     while (this.buffer.length > 0) {
-      if (!this.inThinkTag) {
-        const thinkIndex = this.buffer.indexOf("<think>");
+      const tag = this.inThinkTag ? this.close : this.open;
+      const target = this.inThinkTag ? "reasoning" : "token";
+      const tagIndex = this.buffer.indexOf(tag);
 
-        if (thinkIndex === -1) {
-          if (this.buffer.length < 7) {
-            break;
-          }
-          resultToken += this.buffer;
-          this.buffer = "";
-        } else {
-          resultToken += this.buffer.slice(0, thinkIndex);
-          this.buffer = this.buffer.slice(thinkIndex + 7);
-          this.inThinkTag = true;
-        }
-      } else {
-        const thinkEndIndex = this.buffer.indexOf("</think>");
-
-        if (thinkEndIndex === -1) {
-          reasoning += this.buffer;
-          this.buffer = "";
-        } else {
-          reasoning += this.buffer.slice(0, thinkEndIndex);
-          this.buffer = this.buffer.slice(thinkEndIndex + 8);
-          this.inThinkTag = false;
-        }
+      if (tagIndex === -1) {
+        const end = this.buffer.length - partialTagLength(this.buffer, tag);
+        result[target] += this.buffer.slice(0, end);
+        this.buffer = this.buffer.slice(end);
+        break;
       }
+
+      result[target] += this.buffer.slice(0, tagIndex);
+      this.buffer = this.buffer.slice(tagIndex + tag.length);
+      this.inThinkTag = !this.inThinkTag;
     }
 
-    return { token: resultToken, reasoning };
+    return result;
   }
 
   flush(): { token: string; reasoning: string } {
-    const result = {
-      token: this.inThinkTag ? "" : this.buffer,
-      reasoning: this.inThinkTag ? this.buffer : "",
-    };
+    const rest = this.buffer;
     this.buffer = "";
-    return result;
+    return this.inThinkTag
+      ? { token: "", reasoning: rest }
+      : { token: rest, reasoning: "" };
   }
 }
