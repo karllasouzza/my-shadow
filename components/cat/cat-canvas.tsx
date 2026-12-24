@@ -115,6 +115,7 @@ function Canvas({
   return (
     <GLView
       onContextCreate={start}
+      pointerEvents="none"
       style={{
         position: "absolute",
         left: (width - width * OVERSIZE) / 2,

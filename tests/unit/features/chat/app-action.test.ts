@@ -22,6 +22,11 @@ mock.module("@/features/chat/model/chat-tools", () => ({
   runChatTool,
 }));
 
+const on = { web: true, files: true };
+mock.module("@/shared/abilities", () => ({
+  isAbilityOn: (ability: keyof typeof on) => on[ability],
+}));
+
 const { needsNoModel, runAppAction } =
   await import("@/features/chat/model/app-action");
 const docs = await import("@/shared/documents");
@@ -43,6 +48,9 @@ beforeEach(() => {
 test("uma conversa comum segue para o modelo", async () => {
   expect(await ask("oi, tudo bem?")).toBeNull();
 });
+
+const endingOf = (action: unknown, written: string) =>
+  (action as { ending: (answer: string) => string }).ending(written);
 
 describe("arquivos", () => {
   test("o modelo recebe o trecho achado e o pedido", async () => {
@@ -66,9 +74,11 @@ describe("arquivos", () => {
     expect(prompt).toContain("Multa: 7%");
     expect(prompt).toEndWith("Pedido: a multa do contrato");
     // The person can check the answer, even when the model changes a number.
-    expect((action as { ending: string }).ending).toBe(
+    expect(endingOf(action, "Achei.")).toBe(
       "\n\n> Multa: 7%\n\n_Arquivo: contrato.docx_",
     );
+    // The model only copied the excerpt.
+    expect(endingOf(action, "Multa: 7%.")).toBe("\n\n_Arquivo: contrato.docx_");
   });
 
   test("em uma planilha, o trecho é a linha certa, com o cabeçalho", async () => {
@@ -83,7 +93,7 @@ describe("arquivos", () => {
     const action = await ask(
       "leia gastos.xlsx e diga quanto gastei no mercado em fevereiro",
     );
-    expect((action as { ending: string }).ending).toBe(
+    expect(endingOf(action, "Achei.")).toBe(
       "\n\n> Mês | Mercado  \n> fevereiro | 933\n\n_Arquivo: gastos.xlsx_",
     );
   });
@@ -97,7 +107,9 @@ describe("arquivos", () => {
       { role: "user", content: "qual o remédio? procure nos meus arquivos" },
     ];
     expect(needsNoModel(messages, "c1")).toBe(true);
-    const action = await runAppAction(messages, "c1", true);
+    const action = await runAppAction(messages, "c1", {
+      withoutModel: true,
+    });
     expect(action).toMatchObject({ kind: "answer" });
     expect((action as { text: string }).text).toContain(
       "> Zuripex  \n> 1 por dia\n\n_Arquivo: receita.pdf_",
@@ -121,12 +133,15 @@ describe("arquivos", () => {
     });
   });
 
-  test("o app responde quando não acha ou quando a pessoa recusa", async () => {
+  test("o app responde quando não acha ou quando a busca está desligada", async () => {
     toolResult = { success: true, data: { files: [] } };
     expect(await ask("ache o pdf do boleto")).toMatchObject({ kind: "answer" });
-    toolResult = { success: false, errorCode: "USER_DECLINED" };
+    runChatTool.mockClear();
+    on.files = false;
     const action = await ask("ache o pdf do boleto");
-    expect((action as { text: string }).text).toContain("não abri nenhum");
+    on.files = true;
+    expect((action as { text: string }).text).toContain("está desligada");
+    expect(runChatTool).not.toHaveBeenCalled();
   });
 });
 
@@ -204,5 +219,52 @@ describe("documentos", () => {
       title: "Beba água.",
       text: "Beba água.\nDurma cedo.",
     });
+  });
+});
+
+describe("internet", () => {
+  const RESULT = {
+    title: "Dólar [hoje]",
+    url: "https://exemplo.com/a(1)",
+    snippet: "Fechou a R$ 5,42.",
+  };
+  const answerTo = async (text: string) =>
+    ((await ask(text)) as { text: string }).text;
+
+  test("pesquisa só o que foi pedido e mostra os trechos, sem o modelo", async () => {
+    toolResult = { success: true, data: { results: [RESULT] } };
+    expect(await ask("Briguei com a Ana. Pesquisa o preço do dólar.")).toEqual({
+      kind: "answer",
+      text: "O que achei no DuckDuckGo sobre “o preço do dólar”:\n\n- [Dólar hoje](https://exemplo.com/a%281%29): Fechou a R$ 5,42.",
+    });
+    expect(runChatTool).toHaveBeenCalledTimes(1);
+    expect(runChatTool.mock.calls[0].slice(0, 2)).toEqual([
+      "web_search",
+      { query: "o preço do dólar" },
+    ]);
+  });
+
+  test("desligada, nada sai do celular", async () => {
+    on.web = false;
+    expect(await answerTo("Quais as notícias de hoje?")).toContain("desligada");
+    on.web = true;
+    expect(runChatTool).not.toHaveBeenCalled();
+  });
+
+  test("diz quando não conseguiu, em vez de inventar", async () => {
+    expect(await answerTo("pesquisa isso na internet")).toContain("O que você");
+    toolResult = { success: false, errorCode: "UNAVAILABLE" };
+    expect(await answerTo("pesquisa gatos")).toContain("sem internet");
+    toolResult = { success: false, errorCode: "BLOCKED" };
+    expect(await answerTo("pesquisa gatos")).toContain("bloqueou");
+    toolResult = { success: false, errorCode: "TIMEOUT" };
+    expect(await answerTo("pesquisa gatos")).toContain("Não consegui");
+    toolResult = { success: true, data: { results: [] } };
+    expect(await answerTo("pesquisa gatos")).toContain("não achei nada");
+  });
+
+  test("pergunta de saúde não passa por cima da ajuda", () => {
+    const content = "pesquisa na internet quanto ibuprofeno posso tomar";
+    expect(needsNoModel([{ role: "user", content }], "c1")).toBe(false);
   });
 });

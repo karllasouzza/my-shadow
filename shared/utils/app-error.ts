@@ -23,7 +23,6 @@ export type AppErrorCode =
   | "DISABLED"
   | "UNAVAILABLE"
   | "EXECUTION_FAILED"
-  | "USER_DECLINED"
   // Shared
   | "NOT_READY"
   | "EMPTY"

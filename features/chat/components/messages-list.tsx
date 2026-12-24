@@ -3,6 +3,7 @@ import { CatFigure } from "@/components/cat/cat-figure";
 import { Button } from "@/components/ui/button";
 import { ChatMessage } from "@/database/chat/types";
 import { AIBubble } from "@/features/chat/components/ai-bubble";
+import { CHAT_CAT_CLEARANCE } from "@/features/chat/components/chat-cat";
 import { ConversationErrorState } from "@/features/chat/components/conversation-error-state";
 import { EmptyState } from "@/features/chat/components/empty-state";
 import { ScrollToBottomButton } from "@/features/chat/components/scroll-to-bottom-button";
@@ -37,6 +38,7 @@ export const MessagesList = observer(function MessagesList({
   onChooseModel,
 }: MessagesListProps) {
   const flatListRef = useRef<any>(null);
+  const hasNewMessage = useRef(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
 
   useEffect(() => {
@@ -45,13 +47,8 @@ export const MessagesList = observer(function MessagesList({
       !showScrollButton &&
       chat.isGenerating
     ) {
-      requestAnimationFrame(() => {
-        flatListRef.current?.scrollToIndex?.({
-          index: chat.displayMessages.length - 1,
-          animated: true,
-          viewPosition: 1,
-        });
-      });
+      // The end is only known once the new message has its height.
+      hasNewMessage.current = true;
     }
   }, [
     chat.displayMessages.length,
@@ -71,12 +68,14 @@ export const MessagesList = observer(function MessagesList({
   }, []);
 
   const scrollToBottom = useCallback(() => {
-    flatListRef.current?.scrollToIndex?.({
-      index: chat.displayMessages.length - 1,
-      animated: true,
-      viewPosition: 1,
-    });
-  }, [chat.displayMessages.length]);
+    flatListRef.current?.scrollToEnd?.({ animated: true });
+  }, []);
+
+  const handleContentSizeChange = useCallback(() => {
+    if (!hasNewMessage.current) return;
+    hasNewMessage.current = false;
+    scrollToBottom();
+  }, [scrollToBottom]);
 
   if (chat.conversationError) {
     return (
@@ -166,10 +165,14 @@ export const MessagesList = observer(function MessagesList({
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 24,
-          paddingBottom: 8,
         }}
+        // Not padding: the list leaves that out when it scrolls to the end.
+        ListFooterComponent={<View style={{ height: CHAT_CAT_CLEARANCE }} />}
         // Follows the answer as it grows, unless the person scrolled up.
         maintainScrollAtEnd
+        // The default 0.1 plus the free space at the end.
+        maintainScrollAtEndThreshold={0.25}
+        onContentSizeChange={handleContentSizeChange}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         style={{ flex: 1 }}

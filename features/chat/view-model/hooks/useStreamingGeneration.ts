@@ -6,8 +6,6 @@ import type {
   GenerateOptions as EngineGenerateOptions,
   Message,
   StreamEvent,
-  ToolDefinitionForEngine,
-  ToolResultForEngine,
 } from "@/shared/ai/text-generation";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { generateUUID } from "@/shared/random-id";
@@ -30,7 +28,6 @@ export type Prepared =
   | { answer: string }
   | {
       messages: PromptMessage[];
-      tools?: ToolDefinitionForEngine[];
       enableThinking?: boolean;
     };
 
@@ -40,9 +37,8 @@ interface GenerateOptions {
   conversationId: string;
   modelId: string;
   /** Runs with the message already on the screen, and can be cancelled. */
-  prepare?: () => Promise<Prepared>;
+  prepare?: (signal: AbortSignal, onSearch: () => void) => Promise<Prepared>;
   enableThinking: boolean;
-  tools?: ToolDefinitionForEngine[];
   onUpdate?: (content: string, reasoning: string) => void;
   onComplete?: (
     content: string,
@@ -56,10 +52,6 @@ interface GenerateOptions {
     partialReasoning?: string,
     messageId?: string,
   ) => void;
-  onToolCall?: (
-    name: string,
-    params: Record<string, unknown>,
-  ) => Promise<ToolResultForEngine | null>;
 }
 
 export function useStreamingGeneration() {
@@ -88,7 +80,12 @@ export function useStreamingGeneration() {
       setIsGenerating(true);
       setStreaming(base);
 
-      const prepared = await prepare(messages, options);
+      const prepared = await prepare(
+        messages,
+        options,
+        abortController.signal,
+        () => setStreaming({ ...base, _isUsingTool: true }),
+      );
       if (abortController.signal.aborted) {
         onAborted(messageId, contentRef, reasoningRef, options);
         return;
@@ -105,7 +102,6 @@ export function useStreamingGeneration() {
         buildEngineOptions(
           {
             ...options,
-            tools: prepared.tools,
             enableThinking: prepared.enableThinking ?? options.enableThinking,
           },
           abortController,
@@ -170,10 +166,12 @@ export function useStreamingGeneration() {
 async function prepare(
   messages: PromptMessage[],
   options: GenerateOptions,
+  signal: AbortSignal,
+  onSearch: () => void,
 ): Promise<Prepared> {
-  const unchanged = { messages, tools: options.tools };
+  const unchanged = { messages };
   try {
-    return (await options.prepare?.()) ?? unchanged;
+    return (await options.prepare?.(signal, onSearch)) ?? unchanged;
   } catch (error) {
     aiError("INFERENCE:ui:prepare", (error as Error)?.name ?? "unknown");
     return unchanged;
@@ -224,14 +222,6 @@ function buildEngineOptions(
     history: options.history && toEngineMessages(options.history),
     enableThinking: options.enableThinking,
     abortSignal: abortController.signal,
-    tools: options.tools,
-    maxToolIterations: 3,
-    onToolCall: options.onToolCall
-      ? async (name, params) => {
-          if (abortController.signal.aborted) return null;
-          return (await options.onToolCall?.(name, params)) ?? null;
-        }
-      : undefined,
     onEvent: (event) => {
       if (abortController.signal.aborted) return;
       if (event.type === "context") {
@@ -245,14 +235,6 @@ function buildEngineOptions(
         setStreaming,
         options.onUpdate,
       );
-    },
-    onToolExecutionStart: () => {
-      setStreaming({
-        ...base,
-        content: contentRef.current,
-        reasoning_content: reasoningRef.current || undefined,
-        _isUsingTool: true,
-      });
     },
   };
 }
