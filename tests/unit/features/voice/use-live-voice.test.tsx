@@ -42,6 +42,8 @@ mock.module("@/database/chat", () => ({
 mock.module("@/features/chat/model/chat-message", () => ({
   createChatMessage: (role: string, content: string) => ({ role, content }),
 }));
+type ListenOptions =
+  import("@/features/voice/model/live-voice-session").ListenOptions;
 interface Saved {
   role: string;
   content: string;
@@ -76,9 +78,11 @@ mock.module("@/features/voice/service/transcriber", () => ({
   isTurnFinished: () => false,
 }));
 mock.module("@/features/voice/service/microphone", () => ({
+  openMicrophone: async () => () => {},
   createEars: () => ({
-    listen: ({ signal, onText }: { signal: AbortSignal; onText?: object }) => {
+    listen: ({ signal, onText, onReady }: ListenOptions) => {
       log.push("listen");
+      onReady?.();
       isLive = !!onText;
       return new Promise((resolve) => {
         heard = resolve;
@@ -88,6 +92,7 @@ mock.module("@/features/voice/service/microphone", () => ({
         });
       });
     },
+    setMuted: (value: boolean) => void log.push(value ? "mute" : "unmute"),
     understand: async () => (hearing ? await hearing : said),
   }),
 }));
@@ -117,6 +122,9 @@ mock.module("@/features/voice/service/voice-models", () => ({
   },
 }));
 mock.module("@/shared/ai/speech", () => ({
+  cancelsEcho: () => false,
+  holdSpeaking() {},
+  resumeSpeaking() {},
   releaseSpeech: async () => void log.push("release"),
 }));
 mock.module("@/shared/ai/text-generation", () => ({

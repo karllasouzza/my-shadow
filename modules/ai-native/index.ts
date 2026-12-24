@@ -16,6 +16,11 @@ interface AiNativeModule {
   /** Resolves when the sound ends or is stopped. */
   play(sound: number, isFirst: boolean): Promise<Playback>;
   stopSpeaking(): void;
+  /** Silences the voice, which goes on from the same point after `resume`. */
+  holdSpeaking(): void;
+  resumeSpeaking(): void;
+  /** Whether a call-like recording leaves out what the phone itself plays. */
+  cancelsEcho(): boolean;
   /** Gives the audio back to the other apps. Call it after `stopSpeaking`. */
   endSpeaking(): Promise<void>;
   /** Waits for the work in progress before freeing the models. */
@@ -66,6 +71,9 @@ export const nativeSpeech: Pick<
   | "synthesize"
   | "play"
   | "stopSpeaking"
+  | "holdSpeaking"
+  | "resumeSpeaking"
+  | "cancelsEcho"
   | "endSpeaking"
   | "releaseSpeech"
 > | null = native;

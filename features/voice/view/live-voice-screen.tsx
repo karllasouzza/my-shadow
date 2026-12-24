@@ -17,9 +17,19 @@ import {
 } from "@/features/voice/view-model/use-live-voice";
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { router, useLocalSearchParams } from "expo-router";
-import { MessageCircle, X } from "lucide-react-native";
-import { useRef } from "react";
-import { Linking, ScrollView, useWindowDimensions, View } from "react-native";
+import {
+  Check,
+  Hand,
+  MessageCircle,
+  Mic,
+  MicOff,
+  Pause,
+  PhoneOff,
+  Play,
+  type LucideIcon,
+} from "lucide-react-native";
+import { useRef, useState } from "react";
+import { Linking, ScrollView, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   withTiming,
@@ -27,10 +37,11 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-/** Small phones keep room for the text of the conversation. */
-const MAX_CAT_HEIGHT = 320;
-const CAT_SCREEN_SHARE = 0.4;
-const HALO_SIZE = 260;
+/** The whole face fits in the width up to this height. */
+const CAT_HEIGHT_PER_WIDTH = 1.35;
+/** The rest of the picture is for the name, above the ears. */
+const CAT_PICTURE_SHARE = 0.8;
+const HALO_SIZE = 340;
 /** Loudness of a normal voice close to the phone. */
 const LOUD_LEVEL = 0.15;
 
@@ -42,11 +53,11 @@ const PHASES: Record<
   hearing: {
     title: "Pode falar",
     mood: "listening",
-    action: "Já terminei de falar",
+    action: "Já falei",
   },
   transcribing: { title: "Entendendo", mood: "thinking", action: "Pausar" },
-  thinking: { title: "Pensando", mood: "thinking", action: "Interromper" },
-  speaking: { title: "Minha vez", mood: "speaking", action: "Interromper" },
+  thinking: { title: "Pensando", mood: "thinking", action: "Pausar" },
+  speaking: { title: "Minha vez", mood: "speaking", action: "Pausar" },
   paused: { title: "Em pausa", mood: "resting", action: "Continuar" },
 };
 
@@ -112,16 +123,49 @@ function VoiceHalo({ level }: { level: SharedValue<number> }) {
   );
 }
 
-/** The line being said comes first and stands out. */
+/** Subtitles over the picture. The line being said comes first and stands out. */
 function VoiceCaption({ lines: [now, next] }: { lines: Caption }) {
-  const line = "text-center text-xl leading-8";
+  const line = "text-center text-xl leading-8 text-white";
   return (
     <View className="min-h-16">
       <Text className={cn(line, "font-bold")} numberOfLines={1}>
         {now}
       </Text>
-      <Text className={cn(line, "text-muted-foreground")} numberOfLines={1}>
+      <Text className={cn(line, "opacity-70")} numberOfLines={1}>
         {next}
+      </Text>
+    </View>
+  );
+}
+
+interface CallButtonProps {
+  icon: LucideIcon;
+  label: string;
+  /** For screen readers, when the label alone does not say what it does. */
+  description?: string;
+  variant?: "secondary" | "destructive" | "default";
+  onPress: () => void;
+}
+
+function CallButton({
+  icon,
+  label,
+  description = label,
+  variant = "secondary",
+  onPress,
+}: CallButtonProps) {
+  return (
+    <View className="flex-1 items-center gap-1.5">
+      <Button
+        variant={variant}
+        className="h-16 w-16 rounded-full px-0"
+        onPress={onPress}
+        accessibilityLabel={description}
+      >
+        <Icon as={icon} className="size-7" />
+      </Button>
+      <Text className="text-sm" accessible={false}>
+        {label}
       </Text>
     </View>
   );
@@ -129,7 +173,7 @@ function VoiceCaption({ lines: [now, next] }: { lines: Caption }) {
 
 export function LiveVoiceScreen() {
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
+  const [picture, setPicture] = useState({ width: 0, height: 0 });
   const { conversationId, pergunta } = useLocalSearchParams<{
     conversationId?: string;
     pergunta?: string;
@@ -159,19 +203,34 @@ export function LiveVoiceScreen() {
     else voice.retry();
   };
 
+  const isTalking = state?.phase === "thinking" || state?.phase === "speaking";
+  /** Where the microphone hears the cat, only a touch can stop her. */
+  const needsTouch = isTalking && !voice.canTalkOver;
+
   const act = () => {
     if (!state) return;
     if (state.phase === "paused") voice.resume();
     else if (state.phase === "hearing") voice.finishTurn();
-    else if (state.phase === "thinking" || state.phase === "speaking") {
-      voice.interrupt();
-    } else voice.pause();
+    else if (needsTouch) voice.interrupt();
+    else voice.pause();
   };
 
   const view = blocker
     ? { ...BLOCKERS[blocker], mood: "calm" as const }
     : state
-      ? { ...PHASES[state.phase], message: state.notice }
+      ? {
+          ...PHASES[state.phase],
+          message:
+            state.notice ??
+            (voice.isMuted && state.phase !== "paused"
+              ? "Seu microfone está desligado. Ligue para eu ouvir você."
+              : state.phase === "speaking" && voice.canTalkOver
+                ? "Para me interromper, é só falar."
+                : null),
+          ...(voice.isMuted &&
+            state.phase === "listening" && { title: "Não estou ouvindo" }),
+          ...(needsTouch && { action: "Interromper" }),
+        }
       : {
           title: "Me preparando",
           message: "Na primeira vez pode demorar um pouco.",
@@ -179,90 +238,146 @@ export function LiveVoiceScreen() {
           action: null,
         };
 
+  const hasText = !blocker && !!(state?.heard || state?.reply);
+
   return (
-    <View className="flex-1 bg-wall" style={{ paddingTop: insets.top }}>
-      <View className="flex-row justify-between px-3 py-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          onPress={close}
-          accessibilityLabel="Encerrar conversa por voz"
-        >
-          <Icon as={X} className="size-6 text-wall-foreground" />
-        </Button>
-        {voice.getConversationId() && (
-          <Button variant="ghost" onPress={close}>
-            <Icon as={MessageCircle} className="size-5 text-wall-foreground" />
-            <Text className="text-wall-foreground">Ver por escrito</Text>
-          </Button>
-        )}
-      </View>
-
+    <View
+      className="flex-1 bg-background px-3"
+      style={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }}
+    >
       <View
-        className="items-center justify-center"
-        style={{ pointerEvents: "none" }}
-      >
-        <VoiceHalo level={voice.level} />
-        <CatPortrait
-          mood={view.mood}
-          height={Math.min(MAX_CAT_HEIGHT, screenHeight * CAT_SCREEN_SHARE)}
-        />
-      </View>
-
-      <View
-        className="-mt-6 flex-1 rounded-t-3xl bg-background pt-6"
-        style={{ paddingBottom: insets.bottom + 16 }}
+        className="flex-1 items-center justify-end overflow-hidden rounded-3xl bg-wall"
+        onLayout={({ nativeEvent }) => setPicture(nativeEvent.layout)}
       >
         <View
-          className="items-center gap-2 px-6"
-          accessibilityLiveRegion="polite"
+          className="w-full items-center justify-center"
+          style={{ pointerEvents: "none" }}
         >
-          <Text variant="h1">{view.title}</Text>
-          {view.message && (
-            <Text className="text-center leading-6">{view.message}</Text>
-          )}
+          <VoiceHalo level={voice.level} />
+          <CatPortrait
+            mood={view.mood}
+            height={Math.min(
+              picture.width * CAT_HEIGHT_PER_WIDTH,
+              picture.height * CAT_PICTURE_SHARE,
+            )}
+          />
         </View>
 
-        <ScrollView
-          ref={textRef}
-          className="mt-4 flex-1"
-          onContentSizeChange={() => {
-            // The newest words stay in sight while the person talks
-            if (state?.phase === "hearing") textRef.current?.scrollToEnd();
-          }}
-          contentContainerStyle={{ paddingHorizontal: 24, gap: 12 }}
-        >
-          {!blocker && state?.heard ? (
-            <Text
-              className="text-center text-muted-foreground"
-              numberOfLines={state.phase === "hearing" ? undefined : 2}
+        <View className="absolute inset-0 justify-between p-3">
+          <View className="flex-row items-start gap-2">
+            <View className="size-11" />
+            <View
+              className="flex-1 items-center pt-1"
+              accessibilityLiveRegion="polite"
             >
-              {`Você: ${state.heard}`}
-            </Text>
-          ) : null}
-          {!blocker && state?.reply ? (
-            isReplyWhole ? (
-              <Text className="text-center text-xl leading-8">
-                {state.reply}
+              <Text className="text-xl font-bold text-wall-foreground">
+                {blocker ? view.title : "Sombra"}
               </Text>
+              {!blocker && (
+                <Text className="text-wall-foreground">{view.title}</Text>
+              )}
+              {view.message && (
+                <Text className="mt-1 text-center text-sm leading-5 text-wall-foreground">
+                  {view.message}
+                </Text>
+              )}
+            </View>
+            {voice.getConversationId() ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                onPress={close}
+                accessibilityLabel="Ver por escrito"
+              >
+                <Icon
+                  as={MessageCircle}
+                  className="size-6 text-wall-foreground"
+                />
+              </Button>
             ) : (
-              <VoiceCaption lines={state.caption} />
-            )
-          ) : null}
-          {voice.helpRisk && <HelpContacts risk={voice.helpRisk} />}
-        </ScrollView>
+              <View className="size-11" />
+            )}
+          </View>
 
-        <View className="gap-3 px-5 pt-3">
-          {view.action && (
-            <Button size="lg" onPress={blocker ? solveBlocker : act}>
-              <Text>{view.action}</Text>
-            </Button>
+          {hasText && (
+            <ScrollView
+              ref={textRef}
+              className="max-h-[60%] flex-grow-0 rounded-2xl bg-black/70"
+              onContentSizeChange={() => {
+                // The newest words stay in sight while the person talks
+                if (state?.phase === "hearing") textRef.current?.scrollToEnd();
+              }}
+              contentContainerStyle={{ padding: 12, gap: 8 }}
+            >
+              {state?.heard ? (
+                <Text
+                  className="text-center text-white/80"
+                  numberOfLines={state.phase === "hearing" ? undefined : 2}
+                >
+                  {`Você: ${state.heard}`}
+                </Text>
+              ) : null}
+              {state?.reply ? (
+                isReplyWhole ? (
+                  <Text className="text-center text-xl leading-8 text-white">
+                    {state.reply}
+                  </Text>
+                ) : (
+                  <VoiceCaption lines={state.caption} />
+                )
+              ) : null}
+              {voice.helpRisk && <HelpContacts risk={voice.helpRisk} />}
+            </ScrollView>
           )}
-          <Text className="text-center text-sm text-muted-foreground">
-            Sua voz é entendida aqui no celular e o áudio não é guardado. A voz
-            da Sombra é gerada por computador.
-          </Text>
         </View>
+      </View>
+
+      <View className="gap-3 pt-4">
+        {blocker && (
+          <Button size="lg" onPress={solveBlocker}>
+            <Text>{view.action}</Text>
+          </Button>
+        )}
+        <View className="flex-row justify-center">
+          {state && !blocker && (
+            <>
+              <CallButton
+                icon={
+                  state.phase === "paused"
+                    ? Play
+                    : state.phase === "hearing"
+                      ? Check
+                      : needsTouch
+                        ? Hand
+                        : Pause
+                }
+                label={view.action!}
+                variant={state.phase === "paused" ? "default" : "secondary"}
+                onPress={act}
+              />
+              <CallButton
+                icon={voice.isMuted ? MicOff : Mic}
+                label={voice.isMuted ? "Mudo" : "Microfone"}
+                description={
+                  voice.isMuted ? "Ligar microfone" : "Desligar microfone"
+                }
+                variant={voice.isMuted ? "default" : "secondary"}
+                onPress={() => voice.setMuted(!voice.isMuted)}
+              />
+            </>
+          )}
+          <CallButton
+            icon={PhoneOff}
+            label="Encerrar"
+            description="Encerrar conversa por voz"
+            variant="destructive"
+            onPress={close}
+          />
+        </View>
+        <Text className="text-center text-xs text-muted-foreground">
+          Sua voz é entendida aqui no celular e o áudio não é guardado. A voz da
+          Sombra é gerada por computador.
+        </Text>
       </View>
     </View>
   );

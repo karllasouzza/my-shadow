@@ -61,7 +61,7 @@ export function createSpeaker(
       generate(line);
       try {
         const sound = await line.sound;
-        if (sound === null) return;
+        if (sound === null || !lines.includes(line)) return;
         const next = lines.indexOf(line) + 1;
         lines.slice(next, next + AHEAD).forEach(generate);
 

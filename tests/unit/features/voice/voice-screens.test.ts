@@ -35,4 +35,39 @@ describe("voice-screens", () => {
     );
     expect(screen).toMatch(/isReplyWhole \? \( <Text[^>]*> \{state\.reply\}/);
   });
+
+  it("troca Interromper por Pausar onde dá para falar por cima (INT-07, INT-08)", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toMatch(/thinking: \{[^}]*action: "Pausar"/);
+    expect(screen).toMatch(/speaking: \{[^}]*action: "Pausar"/);
+    expect(screen).toContain("needsTouch = isTalking && !voice.canTalkOver");
+    expect(screen).toContain('needsTouch && { action: "Interromper" }');
+    expect(screen).toContain(
+      "if (needsTouch) voice.interrupt(); else voice.pause()",
+    );
+  });
+
+  it("encerra ao lado de pausar (INT-11)", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toMatch(
+      /<CallButton icon=\{PhoneOff\} label="Encerrar"[^>]*onPress=\{close\}/,
+    );
+  });
+
+  it("liga e desliga o microfone, entre Pausar e Encerrar (INT-12, INT-13)", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toMatch(
+      /onPress=\{act\} \/>.*onPress=\{\(\) => voice\.setMuted\(!voice\.isMuted\)\}.*label="Encerrar"/,
+    );
+    expect(screen).toContain(
+      'voice.isMuted ? "Ligar microfone" : "Desligar microfone"',
+    );
+  });
+
+  it("abre a voz em Pensar em voz alta comigo (INT-10)", async () => {
+    const screen = await source("features/mirror/view/mirror-screen.tsx");
+    expect(screen).toMatch(
+      /onPress=\{\(\) => startVoiceConversation\(\)\}> <Text>Pensar em voz alta comigo/,
+    );
+  });
 });

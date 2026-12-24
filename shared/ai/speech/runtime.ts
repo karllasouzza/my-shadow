@@ -218,6 +218,20 @@ export async function play(sound: number, isFirst = true): Promise<Playback> {
   return native().play(sound, isFirst);
 }
 
+/** The sound waits where it is until `resumeSpeaking`. */
+export function holdSpeaking(): void {
+  nativeSpeech?.holdSpeaking();
+}
+
+export function resumeSpeaking(): void {
+  nativeSpeech?.resumeSpeaking();
+}
+
+/** Whether the microphone can stay open without hearing the phone itself. */
+export function cancelsEcho(): boolean {
+  return nativeSpeech?.cancelsEcho() ?? false;
+}
+
 /** Stops the sound, drops what was waiting and gives the audio back. */
 export function stopSpeaking(): void {
   nativeSpeech?.stopSpeaking();

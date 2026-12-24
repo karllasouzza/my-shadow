@@ -25,3 +25,17 @@ it("não muda mais depois de interromper", async () => {
   await Bun.sleep(1_750);
   expect(changes).toBe(before);
 });
+
+it("para na linha enquanto a voz está segurada, e depois segue", async () => {
+  const seen: Caption[] = [];
+  const captions = new Captions((caption) => seen.push(caption));
+  captions.add("Um dois três quatro cinco seis sete oito");
+  captions.start();
+  captions.hold();
+  await Bun.sleep(1_750);
+  expect(seen.at(-1)?.[0]).toBe("Um dois três quatro cinco");
+  captions.resume();
+  await Bun.sleep(1_750);
+  expect(seen.at(-1)?.[0]).toBe("seis sete oito");
+  captions.reset();
+});

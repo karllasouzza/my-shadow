@@ -1,0 +1,118 @@
+{
+  "aparelho": "POCO 22111317PG",
+  "volume": "15 de 15",
+  "sozinha": [
+    {
+      "o": "começou",
+      "at": 1,
+      "hasOverlap": true,
+      "listening": "full"
+    },
+    {
+      "o": "terminou",
+      "at": 300742,
+      "stories": 8
+    }
+  ],
+  "falando por cima": [
+    {
+      "o": "começou",
+      "at": 1,
+      "hasOverlap": true,
+      "listening": "full"
+    },
+    {
+      "o": "calou",
+      "at": 10529,
+      "frameToHoldMs": 102
+    },
+    {
+      "o": "interrompida",
+      "at": 12899,
+      "afterMs": 2370,
+      "words": 2
+    },
+    {
+      "o": "calou",
+      "at": 22428,
+      "frameToHoldMs": 103
+    },
+    {
+      "o": "interrompida",
+      "at": 27070,
+      "afterMs": 4642,
+      "words": 17
+    },
+    {
+      "o": "calou",
+      "at": 37827,
+      "frameToHoldMs": 100
+    },
+    {
+      "o": "interrompida",
+      "at": 39919,
+      "afterMs": 2092,
+      "words": 6
+    },
+    {
+      "o": "calou",
+      "at": 52323,
+      "frameToHoldMs": 95
+    },
+    {
+      "o": "interrompida",
+      "at": 55732,
+      "afterMs": 3409,
+      "words": 7
+    },
+    {
+      "o": "calou",
+      "at": 65227,
+      "frameToHoldMs": 99
+    },
+    {
+      "o": "interrompida",
+      "at": 66430,
+      "afterMs": 1203,
+      "words": 1
+    },
+    {
+      "o": "calou",
+      "at": 67218,
+      "frameToHoldMs": 90
+    },
+    {
+      "o": "interrompida",
+      "at": 69821,
+      "afterMs": 2603,
+      "words": 9
+    },
+    {
+      "o": "calou",
+      "at": 82128,
+      "frameToHoldMs": 101
+    },
+    {
+      "o": "interrompida",
+      "at": 85634,
+      "afterMs": 3506,
+      "words": 7
+    },
+    {
+      "o": "calou",
+      "at": 132524,
+      "frameToHoldMs": 100
+    },
+    {
+      "o": "interrompida",
+      "at": 140082,
+      "afterMs": 7558,
+      "words": 10
+    },
+    {
+      "o": "terminou",
+      "at": 150358,
+      "stories": 9
+    }
+  ]
+}
