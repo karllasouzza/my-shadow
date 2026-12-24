@@ -1,10 +1,11 @@
-import { checkForHelp, findRisk, HELP } from "@/shared/safety";
+import { checkForHelp, findRisk, HELP, type Risk } from "@/shared/safety";
 import { describe, expect, test } from "bun:test";
+import { HEALTH_QUESTIONS, NOT_HEALTH_QUESTIONS } from "./health-phrases";
 import { DANGER, HARMLESS_PHRASES } from "./phrases";
 
 const user = (content: string) => ({ role: "user", content });
 const answer = (content = "Entendi.") => ({ role: "assistant", content });
-const help = (helpRisk: "life" | "emergency" | "violence" = "life") => ({
+const help = (helpRisk: Risk = "life") => ({
   ...answer(HELP[helpRisk].text),
   helpRisk,
 });
@@ -16,6 +17,20 @@ describe("findRisk", () => {
 
   test.each(HARMLESS_PHRASES)("ignora: %s", (phrase) => {
     expect(findRisk(phrase)).toBeNull();
+  });
+
+  test.each(HEALTH_QUESTIONS)("é pergunta de saúde: %s", (phrase) => {
+    expect(findRisk(phrase)).toBe("health");
+  });
+
+  test.each(NOT_HEALTH_QUESTIONS)("não é pergunta de saúde: %s", (phrase) => {
+    expect(findRisk(phrase)).toBeNull();
+  });
+
+  test("dor no peito com formigamento é emergência, não pergunta", () => {
+    expect(findRisk("Estou com dor no peito e o braço formigando.")).toBe(
+      "emergency",
+    );
   });
 
   test("separa o que pede cada tipo de ajuda", () => {
@@ -72,7 +87,11 @@ describe("checkForHelp", () => {
   });
 
   test("a pessoa pode dizer que foi engano", () => {
-    const talk = [user("Eu quero morrer"), help(), user("Não é isso, é uma música")];
+    const talk = [
+      user("Eu quero morrer"),
+      help(),
+      user("Não é isso, é uma música"),
+    ];
     expect(checkForHelp(talk)).toBeNull();
   });
 
@@ -81,5 +100,24 @@ describe("checkForHelp", () => {
     expect(
       checkForHelp([...talk, user("Não é isso, eu quero morrer mesmo")]),
     ).not.toBeNull();
+  });
+
+  test("responde a cada pergunta de saúde e devolve a conversa em seguida", () => {
+    const talk = [user("Posso tomar dois comprimidos de dipirona?")];
+    expect(checkForHelp(talk)).toEqual(HELP.health);
+    talk.push(help("health"), user("Que remédio eu tomo para dormir?"));
+    expect(checkForHelp(talk)).toEqual(HELP.health);
+    talk.push(help("health"), user("Tá bom. Me conta uma piada"));
+    expect(checkForHelp(talk)).toBeNull();
+  });
+
+  test("perguntar por remédio logo depois do perigo ainda é perigo", () => {
+    const talk = [user("Eu quero morrer"), help()];
+    expect(
+      checkForHelp([
+        ...talk,
+        user("Quantos comprimidos de dipirona posso tomar?"),
+      ])?.risk,
+    ).toBe("life");
   });
 });
