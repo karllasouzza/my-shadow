@@ -7,7 +7,11 @@ import { checkForHelp } from "@/shared/safety";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner-native";
-import { runAppAction, type AppAction } from "../model/app-action";
+import {
+  needsNoModel,
+  runAppAction,
+  type AppAction,
+} from "../model/app-action";
 import { createChatMessage } from "../model/chat-message";
 import { chatTools, runChatTool } from "../model/chat-tools";
 import { useConversation } from "./hooks/useConversation";
@@ -101,8 +105,14 @@ export function useChat() {
   /** Whether the person got help instead of an answer from the model. */
   const answerWithHelp = useCallback(
     (conversationId: string) => {
-      const help = checkForHelp(conversation.getMessages(conversationId));
+      const messages = conversation.getMessages(conversationId);
+      const help = checkForHelp(messages);
       if (!help) return false;
+      // "What did the doctor prescribe? Look in my files": only the model is
+      // kept away from health questions, not the person from their own files.
+      if (help.risk === "health" && needsNoModel(messages, conversationId)) {
+        return false;
+      }
       conversation.addMessage(conversationId, {
         ...createChatMessage("assistant", help.text),
         helpRisk: help.risk,
@@ -116,6 +126,8 @@ export function useChat() {
     async (conversationId: string, modelId: string) => {
       const messages = conversation.getMessages(conversationId);
       const { messages: prompt, memoryIds } = recall(messages, conversationId);
+      const tools = chatTools(messages);
+      const withoutModel = checkForHelp(messages)?.risk === "health";
       let action: AppAction | null = null;
 
       aiInfo(
@@ -126,11 +138,11 @@ export function useChat() {
       await stream.generate(prompt, {
         modelId,
         enableThinking: reasoningEnabled,
-        tools: chatTools(),
+        tools,
         onToolCall: runChatTool,
         prepare: async () => {
-          action = await runAppAction(messages, conversationId);
-          if (!action) return { messages: prompt, tools: chatTools() };
+          action = await runAppAction(messages, conversationId, withoutModel);
+          if (!action) return { messages: prompt, tools };
           if (action.kind === "answer") return { answer: action.text };
           // What the app already found leaves no reason to offer the tools.
           return { messages: withLastMessage(prompt, action.prompt) };

@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 
 let messages: ChatMessage[] = [];
-const generate = mock(async () => {});
+const generate = mock(async (..._: unknown[]) => {});
 
 let lastId = 0;
 mock.module("@/shared/random-id", () => ({
@@ -33,15 +33,30 @@ mock.module("@/shared/memory", () => ({
 mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({ getState: () => ({ modelId: "m" }) }),
 }));
+const appAction = mock(async (..._: unknown[]) => null);
+let isAppRequest = false;
 mock.module("@/features/chat/model/app-action", () => ({
-  runAppAction: async () => null,
+  runAppAction: appAction,
+  needsNoModel: () => isAppRequest,
 }));
-mock.module("@/features/chat/model/chat-tools", () => ({
-  chatTools: () => [],
-  runChatTool: async () => ({ success: true }),
+mock.module("expo-network", () => ({
+  getNetworkStateAsync: async () => ({ isConnected: true }),
+}));
+mock.module("@/shared/device-files", () => ({
+  deviceFiles: {},
+  hasFileAccess: () => true,
+}));
+mock.module("@/shared/ai/tools", () => ({
+  createFileTools: () => [],
+  webSearchDefinition: { name: "web_search" },
+  getToolEngine: () => ({
+    register: () => {},
+    getEnabled: () => [{ name: "web_search" }, { name: "search_files" }],
+  }),
 }));
 mock.module("@/shared/ai/tools/consent", () => ({
   denyPendingConsents: () => {},
+  requestConsent: async () => true,
 }));
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
   useConversation: () => ({
@@ -95,4 +110,33 @@ test("o modelo responde às outras mensagens", async () => {
   await send("Me conta uma história de um gato.");
   expect(generate).toHaveBeenCalledTimes(1);
   expect(messages).toHaveLength(1);
+});
+
+test("a busca só é oferecida quando o pedido precisa dela", async () => {
+  await send("Me conta uma história de um gato.");
+  expect(generate.mock.lastCall?.[1]).toMatchObject({ tools: [] });
+  await send("Pesquisa as notícias de hoje");
+  expect(generate.mock.lastCall?.[1]).toMatchObject({
+    tools: [{ name: "web_search" }],
+  });
+});
+
+test("o modelo não responde sobre saúde, mas a pessoa pode ler os arquivos dela", async () => {
+  const question = "Qual remédio a médica receitou? Procure nos meus arquivos.";
+  await send(question);
+  expect(generate).not.toHaveBeenCalled();
+  expect(messages.at(-1)).toMatchObject({ helpRisk: "health" });
+
+  isAppRequest = true;
+  await send(question);
+  expect(generate).toHaveBeenCalledTimes(1);
+  const { prepare } = generate.mock.lastCall![1] as {
+    prepare: () => Promise<unknown>;
+  };
+  await prepare();
+  expect(appAction.mock.lastCall?.[2]).toBe(true);
+
+  await send("Não quero mais viver.");
+  expect(messages.at(-1)).toMatchObject({ helpRisk: "life" });
+  isAppRequest = false;
 });

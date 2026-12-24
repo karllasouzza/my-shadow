@@ -111,6 +111,19 @@ function askAbout(
   };
 }
 
+/** The excerpt as it is, for what the model must not answer. */
+function quoteOnly(
+  files: readonly { name: string; text: string }[],
+): AppAction {
+  const texts = files.map(
+    ({ name, text }) =>
+      `${text.trim().replace(/^/gm, "> ")}\n\n_Arquivo: ${name}_`,
+  );
+  return answer(
+    `Achei isto, copiado sem interpretar:\n\n${texts.join("\n\n")}\n\nEm caso de dúvida, confirme com quem cuida da sua saúde.`,
+  );
+}
+
 function fileFailure({ errorCode }: ToolResultForEngine): AppAction {
   switch (errorCode) {
     case "USER_DECLINED":
@@ -131,6 +144,7 @@ function fileFailure({ errorCode }: ToolResultForEngine): AppAction {
 async function findInFiles(
   query: string,
   question: string,
+  withoutModel: boolean,
 ): Promise<AppAction> {
   const result = await runChatTool("search_files", { query });
   if (!result.success) return fileFailure(result);
@@ -147,17 +161,16 @@ async function findInFiles(
       `Achei pelo nome, mas não consegui ler o texto:\n\n${names.join("\n")}`,
     );
   }
-  return askAbout(
-    readable
-      .slice(0, MAX_FILES_IN_PROMPT)
-      .map(({ name, excerpt = "" }) => ({ name, text: excerpt })),
-    question,
-  );
+  const found = readable
+    .slice(0, MAX_FILES_IN_PROMPT)
+    .map(({ name, excerpt = "" }) => ({ name, text: excerpt }));
+  return withoutModel ? quoteOnly(found) : askAbout(found, question);
 }
 
 async function readFile(
   { name, about }: { name: string; about: string },
   question: string,
+  withoutModel: boolean,
 ): Promise<AppAction> {
   const result = await runChatTool("read_file", { name, about });
   if (!result.success) return fileFailure(result);
@@ -166,7 +179,7 @@ async function readFile(
     const rest = file.parts > 1 ? ", só o começo" : "";
     return answer(`${file.text}\n\n_Arquivo: ${file.name}${rest}_`);
   }
-  return askAbout([file], question);
+  return withoutModel ? quoteOnly([file]) : askAbout([file], question);
 }
 
 // ─── Documents of the Sombra ───
@@ -174,7 +187,8 @@ async function readFile(
 /** The titles go in the text too, because an answer can also be heard. */
 function listTitles(): AppAction {
   const documents = listDocuments();
-  if (documents.length === 0) return answer("Ainda não guardei nenhum documento.");
+  if (documents.length === 0)
+    return answer("Ainda não guardei nenhum documento.");
   const listed = documents.slice(0, MAX_LISTED);
   const titles = listed.map(({ title }) => `“${title}”`);
   const rest = documents.length - listed.length;
@@ -229,7 +243,9 @@ function runDocumentRequest(
     case "list_documents":
       return listTitles();
     case "missing_document":
-      return answer("Não achei esse documento. Peça para eu listar os que tenho.");
+      return answer(
+        "Não achei esse documento. Peça para eu listar os que tenho.",
+      );
     case "show_document":
       return showDocument(request.id);
     case "ask_document":
@@ -283,10 +299,37 @@ function runDocumentRequest(
   }
 }
 
+const NEED_THE_MODEL: readonly ChatRequest["kind"][] = [
+  "ask_document",
+  "continue_document",
+  "save_answer",
+];
+
+/** Whether the app can do what the last message asks without the model. */
+export function needsNoModel(
+  messages: readonly Message[],
+  conversationId: string,
+): boolean {
+  const last = messages.at(-1);
+  if (last?.role !== "user") return false;
+  const request = parseChatRequest(
+    last.content,
+    listDocuments(),
+    conversationId,
+  );
+  if (!request || NEED_THE_MODEL.includes(request.kind)) return false;
+  return (
+    canReadFiles ||
+    (request.kind !== "find_in_files" && request.kind !== "read_file")
+  );
+}
+
 /** Null when the message is only conversation, and the model answers as usual. */
 export async function runAppAction(
   messages: readonly Message[],
   conversationId: string,
+  /** Shows what is in the files, for questions the model must not answer. */
+  withoutModel = false,
 ): Promise<AppAction | null> {
   const last = messages.at(-1);
   if (last?.role !== "user") return null;
@@ -297,8 +340,8 @@ export async function runAppAction(
   if (request.kind === "find_in_files" || request.kind === "read_file") {
     if (!canReadFiles) return null;
     return request.kind === "read_file"
-      ? readFile(request, text)
-      : findInFiles(request.query, text);
+      ? readFile(request, text, withoutModel)
+      : findInFiles(request.query, text, withoutModel);
   }
   if (!areDocumentsAvailable) return answer(documentFailure("unavailable"));
   return runDocumentRequest(
