@@ -26,8 +26,8 @@ import org.robolectric.annotation.Config
 class TextExtractorTest {
   private val context = RuntimeEnvironment.getApplication()
 
-  private fun extract(name: String, bytes: ByteArray, maxChars: Int = 10_000) =
-    TextExtractor(context).extract(name, bytes.inputStream(), maxChars)
+  private fun extract(name: String, bytes: ByteArray, maxChars: Int = 10_000, maxMs: Long = 60_000) =
+    TextExtractor(context).extract(name, bytes.inputStream(), maxChars, maxMs)
 
   private fun zip(vararg entries: Pair<String, String>): ByteArray {
     val output = ByteArrayOutputStream()
@@ -83,6 +83,9 @@ class TextExtractorTest {
   fun `para no limite e diz que cortou`() {
     val pdf = extract("a.pdf", pdf(null, "abcdefghij"), maxChars = 4)
     assertEquals(ExtractedText("abcd", true), pdf)
+    val slow = extract("a.pdf", pdf(null, "um", "dois", "três"), maxMs = 0)
+    assertTrue(slow.truncated)
+    assertFalse(slow.text.contains("três"))
     assertEquals(ExtractedText("abcd", true), extract("a.txt", "abcdefghij".toByteArray(), 4))
     assertEquals(ExtractedText("abcd", false), extract("a.txt", "abcd".toByteArray(), 4))
   }
