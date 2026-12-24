@@ -345,7 +345,7 @@ Proof: run unit | (pass) live-voice-session > pausa e avisa quando não consegue
 Proof: run unit | (pass) speech > usa e guarda a voz escolhida
 
 **C8** - Tocar para ouvir fala uma frase curta com aquela voz (VOZ-08)
-Proof: run unit | (pass) voice-settings > toca uma amostra da voz
+Proof: run unit | (pass) voice-sample > toca uma frase curta com a voz tocada
 
 **C9** - Horas, datas, porcentagens, reais e números de 0 a 9.999 por extenso (VOZ-09)
 Proof: run unit | (pass) spoken-numbers > escreve por extenso o que a voz lê errado
@@ -363,7 +363,7 @@ Proof: run voz | ✓ transcreve em até 2 s
 Proof: run unit | (pass) live-voice-session > pede para repetir quando não entende
 
 **C14** - O nativo não grava áudio em arquivo (VOZ-14)
-Proof: `! grep -nE "File\(|FileOutputStream|\.save\(" modules/ai-native/android/src/main/java/expo/modules/ainative/SpeechEngine.kt`
+Proof: `! grep -nE "OutputStream|FileWriter|RandomAccessFile|writeBytes|writeText|appendBytes|\.save\(" modules/ai-native/android/src/main/java/expo/modules/ainative/SpeechEngine.kt`
 
 **C15** - Uma pausa de 300 ms começa a transcrição com o microfone aberto (VOZ-15)
 Proof: run unit | (pass) microphone > começa a transcrever em 300 ms de pausa
@@ -432,7 +432,7 @@ Proof: run unit | (pass) voice-pack > avisa quando falta espaço
 Proof: run unit | (pass) voice-pack > apaga todos os arquivos
 
 **C37** - Os créditos e as regras de uso aparecem no app (VOZ-37)
-Proof: run unit | (pass) voice-settings > mostra créditos e licenças
+Proof: run unit | (pass) voice-settings > credits both models with their licenses and the rules of use
 
 **C38** - A biblioteca é o sherpa-onnx 2, sem espeak-ng (VOZ-38)
 Proof: `grep -q "sherpa-onnx-static-link-onnxruntime-2\." modules/ai-native/expo-module.config.json`
