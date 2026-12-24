@@ -1,5 +1,5 @@
 import { Captions, type Caption } from "./captions";
-import { isInterruption } from "./interruption";
+import { asksForPause, isInterruption } from "./interruption";
 import { SentenceReader } from "./speech-text";
 
 export type VoicePhase =
@@ -57,6 +57,8 @@ export interface VoiceSessionDeps {
   /** Silences the voice, which can still go on from the same point. */
   holdSpeaking: () => void;
   resumeSpeaking: () => void;
+  /** Turns the microphone off, or back on, in the middle of a turn. */
+  pauseMicrophone: (isPaused: boolean) => void;
   /**
    * The microphone does not hear the cat. Then it stays open while she talks,
    * and the person interrupts her by talking.
@@ -72,6 +74,7 @@ export const NOTICES = {
   transcription: "Não consegui entender o áudio.",
   reply: "Não consegui responder agora.",
   lightListening: "Pouca memória livre. Posso entender um pouco pior.",
+  asked: "Pausei. Toque em Continuar quando quiser.",
   speech: "Não consegui falar em voz alta. O texto ficou na tela.",
 } as const;
 
@@ -121,23 +124,28 @@ export class LiveVoiceSession {
   }
 
   /**
-   * Pauses the cat where she is, until `resume`. The caller has to turn the
-   * microphone off. When she is not talking, it is the same as `pause`.
+   * Pauses the cat where she is, until `resume`. When she is not talking, it is
+   * the same as `pause`.
    */
-  suspend(): void {
+  suspend(notice: string | null = null): void {
     // What was just heard may still cancel what she was saying
-    if (!this.isTalking || this.isHeld) return this.pause();
+    if (!this.isTalking || this.isHeld) return this.pause(notice);
     this.isSuspended = true;
     this.hold();
-    this.update({ phase: "paused", notice: null });
+    this.deps.pauseMicrophone(true);
+    this.update({ phase: "paused", notice });
   }
 
   /** Goes on after `suspend`, or listens again after `pause`. */
   resume(): void {
+    this.deps.pauseMicrophone(false);
     if (!this.isSuspended) return this.start();
     this.isSuspended = false;
     this.unhold();
-    this.update({ phase: this.isTalking ? this.talkPhase : "listening" });
+    this.update({
+      phase: this.isTalking ? this.talkPhase : "listening",
+      notice: null,
+    });
   }
 
   /** Whether `resume` still has something to go on with. */
@@ -207,6 +215,8 @@ export class LiveVoiceSession {
         notice = NOTICES.unclear;
         continue;
       }
+
+      if (asksForPause(turn.text)) return this.pause(NOTICES.asked);
 
       notice = null;
       const answer = this.answer(turn.text);
@@ -285,6 +295,11 @@ export class LiveVoiceSession {
           this.release();
           continue;
         }
+        if (asksForPause(text)) {
+          this.isHeld = false;
+          this.suspend(NOTICES.asked);
+          continue;
+        }
         this.interrupt();
         this.update({ phase: "transcribing", heard: text, reply: "" });
       }
@@ -323,7 +338,8 @@ export class LiveVoiceSession {
         onText: (text, audio) => {
           if (signal.aborted) return;
           if (this.isHeld) {
-            if (!isInterruption(text, audio)) return;
+            // "Espera" may be all, or the beginning of something else
+            if (!isInterruption(text, audio) || asksForPause(text)) return;
             this.interrupt();
           }
           const { heard, reply } = this.state;

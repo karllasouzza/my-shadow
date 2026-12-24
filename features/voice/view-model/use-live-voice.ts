@@ -99,6 +99,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   /** Whether talking over the cat interrupts her. */
   const [canTalkOver, setCanTalkOver] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const isMutedRef = useRef(false);
   const earsRef = useRef<ReturnType<typeof createEars> | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** Shows who to call while the last answer was help. */
@@ -299,6 +300,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         stopSpeaking: speaker.stop,
         holdSpeaking,
         resumeSpeaking,
+        pauseMicrophone: (isPaused) =>
+          ears.setMuted(isPaused || isMutedRef.current),
         overlap: hearsOnlyPerson,
         onChange: (next) => {
           if (active) setState(next);
@@ -373,17 +376,12 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     isMuted,
     level,
     getConversationId: useCallback(() => conversationRef.current, []),
-    resume: useCallback(() => {
-      earsRef.current?.setMuted(isMuted);
-      sessionRef.current?.resume();
-    }, [isMuted]),
-    pause: useCallback(() => {
-      earsRef.current?.setMuted(true);
-      sessionRef.current?.suspend();
-    }, []),
+    resume: useCallback(() => sessionRef.current?.resume(), []),
+    pause: useCallback(() => sessionRef.current?.suspend(), []),
     interrupt: useCallback(() => sessionRef.current?.interrupt(), []),
     setMuted: useCallback((value: boolean) => {
       const isPaused = sessionRef.current?.getState().phase === "paused";
+      isMutedRef.current = value;
       earsRef.current?.setMuted(value || isPaused);
       setIsMuted(value);
     }, []),

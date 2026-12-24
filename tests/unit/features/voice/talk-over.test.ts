@@ -1,4 +1,7 @@
-import { isInterruption } from "@/features/voice/model/interruption";
+import {
+  asksForPause,
+  isInterruption,
+} from "@/features/voice/model/interruption";
 import {
   LiveVoiceSession,
   type ListenOptions,
@@ -23,6 +26,7 @@ function setup(hasOverlap = true) {
     understood: "",
     asked: [] as string[],
     aborted: 0,
+    isMicrophoneOff: false,
     spoken: [] as string[],
     calls: [] as string[],
     phases: [] as VoicePhase[],
@@ -52,6 +56,7 @@ function setup(hasOverlap = true) {
     },
     holdSpeaking: () => at.calls.push("hold"),
     resumeSpeaking: () => at.calls.push("resume"),
+    pauseMicrophone: (isPaused) => (at.isMicrophoneOff = isPaused),
     overlap: hasOverlap,
     onChange: ({ phase }) => {
       if (at.phases.at(-1) !== phase) at.phases.push(phase);
@@ -98,10 +103,10 @@ describe("falar por cima da Sombra", () => {
 
   it("cancela e responde ao que a pessoa disse (INT-03, INT-04)", async () => {
     const { at, say } = await speaking();
-    await say("Sombra, espera um pouco");
+    await say("Sombra, muda o final");
     expect(at.aborted).toBe(1);
     expect(at.calls).toEqual(["hold", "stop"]);
-    expect(at.asked).toEqual(["Oi", "Sombra, espera um pouco"]);
+    expect(at.asked).toEqual(["Oi", "Sombra, muda o final"]);
     expect(at.spoken).toEqual(["Primeira frase aqui.", "Primeira frase aqui."]);
   });
 
@@ -209,9 +214,11 @@ describe("falar por cima da Sombra", () => {
     async (hasOverlap) => {
       const { at } = await speaking(hasOverlap);
       session.suspend();
+      expect(at.isMicrophoneOff).toBe(true);
       expect(at.calls).toEqual(["hold"]);
       expect([at.aborted, session.getState().phase]).toEqual([0, "paused"]);
       session.resume();
+      expect(at.isMicrophoneOff).toBe(false);
       expect(at.calls).toEqual(["hold", "resume"]);
       expect(session.getState().phase).toBe("speaking");
       at.endSentence();
@@ -235,6 +242,29 @@ describe("falar por cima da Sombra", () => {
     },
   );
 
+  it("pausa no mesmo ponto quando a pessoa pede (INT-15)", async () => {
+    const { at, say } = await speaking();
+    at.listen!.onSpeechStart();
+    at.listen!.onText!("Pausa", AUDIO);
+    await say("Pausa um pouco, por favor");
+    expect([at.aborted, at.isMicrophoneOff]).toEqual([0, true]);
+    expect(session.getState().phase).toBe("paused");
+    session.resume();
+    expect(session.getState().phase).toBe("speaking");
+    // And it still listens
+    await say("Muda o final");
+    expect(at.asked).toEqual(["Oi", "Muda o final"]);
+  });
+
+  it("pausa também fora da resposta, sem perguntar ao modelo (INT-15)", async () => {
+    const { at, say } = setup();
+    session.start();
+    await settle();
+    await say("Sombra, espera um minuto");
+    expect(at.asked).toEqual([]);
+    expect(session.getState().phase).toBe("paused");
+  });
+
   it("pausar para a voz e a escuta (INT-09)", async () => {
     const { at } = await speaking();
     session.pause();
@@ -254,4 +284,26 @@ it("só palavras de verdade interrompem", () => {
 it("um som curto só interrompe com um comando", () => {
   expect(isInterruption("Já.", CLAP)).toBe(false);
   expect(isInterruption("Para!", CLAP)).toBe(true);
+});
+
+it("só entende como pausa quando o pedido é só esse (INT-15)", () => {
+  const pauses = [
+    "Pausa.",
+    "Sombra, pausa a história",
+    "Pode pausar?",
+    "Espera aí um pouco",
+    "Para, por favor",
+    "Só um minuto",
+    "Dá uma pausa",
+  ];
+  expect(pauses.filter((text) => !asksForPause(text))).toEqual([]);
+  const others = [
+    "Espera, muda o final",
+    "Para de chover quando?",
+    "Um gato preto",
+    "Quero uma história",
+    "A história",
+    "",
+  ];
+  expect(others.filter(asksForPause)).toEqual([]);
 });
