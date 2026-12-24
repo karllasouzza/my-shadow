@@ -22,6 +22,7 @@ let calls: string[] = [];
 let savedWith: object[] = [];
 let files: Record<string, { tokenCount: number; cut: number }> = {};
 let cacheTokens = 0;
+let liveContexts = 0;
 let prompts: string[][] = [];
 
 mock.module("react-native", () => ({ Platform: { OS: "ios" } }));
@@ -67,6 +68,7 @@ mock.module("llama.rn", () => ({
     maxActiveLoads = Math.max(maxActiveLoads, ++activeLoads);
     await new Promise((resolve) => setTimeout(resolve, 5));
     activeLoads--;
+    liveContexts++;
     loads.push(params);
     return {
       model: { chatTemplates: { jinja: { defaultCaps: { tools: true } } } },
@@ -75,7 +77,10 @@ mock.module("llama.rn", () => ({
       }),
       tokenize: async (text: string) => ({ tokens: [...text] }),
       clearCache: async () => {},
-      release: async () => void calls.push("release"),
+      release: async () => {
+        liveContexts--;
+        calls.push("release");
+      },
       stopCompletion: async () => void stops++,
       completion: async (
         params: { n_predict: number; messages: { content: string }[] },
@@ -113,6 +118,7 @@ describe("TextEngine", () => {
     savedWith = [];
     files = {};
     cacheTokens = 0;
+    liveContexts = 0;
     prompts = [];
   });
 
@@ -136,6 +142,30 @@ describe("TextEngine", () => {
       engine.loadModel("a", "/a.gguf", GB),
     ]);
     expect(loads).toHaveLength(1);
+  });
+
+  it("ends unloaded when the unload is requested during a load", async () => {
+    const engine = new TextEngine();
+    const load = engine.loadModel("a", "/a.gguf", GB);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await Promise.all([load, engine.unloadModel()]);
+
+    expect(engine.isReady()).toBe(false);
+    expect(liveContexts).toBe(0);
+  });
+
+  it("ends unloaded when the unload is requested during the reload after OOM", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    completions = [outOfMemory];
+
+    const answer = engine.generate(messages, {});
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await Promise.all([answer, engine.unloadModel()]);
+
+    expect(loads).toHaveLength(2);
+    expect(engine.isReady()).toBe(false);
+    expect(liveContexts).toBe(0);
   });
 
   it("reports how much memory is missing", async () => {

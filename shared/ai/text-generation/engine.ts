@@ -78,7 +78,7 @@ export class TextEngine {
     isThinkingSupported: false,
   };
 
-  /** Tail of the load queue: loads run one at a time, in request order. */
+  /** Tail of the queue: loads, reloads and unloads run one at a time, in request order. */
   private loadQueue: Promise<unknown> = Promise.resolve();
 
   /** The request being answered, tool calls included; one at a time. */
@@ -128,6 +128,14 @@ export class TextEngine {
   }
 
   async unloadModel(): Promise<Result<void>> {
+    // Stop the answer right away, even if the unload has to wait for a load
+    await this.cancel().catch(() => {});
+    const unload = this.loadQueue.then(() => this.doUnload());
+    this.loadQueue = unload.catch(() => {});
+    return unload;
+  }
+
+  private async doUnload(): Promise<Result<void>> {
     const start = Date.now();
     aiInfo("UNLOAD:start", `modelId=${this.state.modelId}`);
     try {
@@ -276,7 +284,7 @@ export class TextEngine {
 
     try {
       // Free the previous model first: it counts against the memory read below
-      await this.unloadModel();
+      await this.doUnload();
 
       const [device, metadata] = await Promise.all([
         readDevice(),
@@ -316,7 +324,7 @@ export class TextEngine {
   ): Promise<Result<LoadedModel>> {
     const start = Date.now();
     try {
-      await this.unloadModel();
+      await this.doUnload();
 
       const context = await initLlama({ model: path, ...config });
       this.detectCapabilities(modelId, context, supportsReasoning);

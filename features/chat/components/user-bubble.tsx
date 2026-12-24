@@ -20,6 +20,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   MESSAGE_TOO_LONG:
     "Esta mensagem é longa demais para o modelo. Envie um texto menor.",
   GENERATION_FAILED: "Falha ao gerar resposta.",
+  OOM: "Memória insuficiente. Use um modelo menor ou feche outros apps.",
 };
 
 export function UserBubble({
