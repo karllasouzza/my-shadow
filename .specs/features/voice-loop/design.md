@@ -148,4 +148,6 @@ A voz escolhida (`"feminina"` ou `"masculina"`) fica nas preferências que o app
 | Som | `AudioTrack` no nativo, com a frase inteira pronta | Gravar arquivos deixaria a fala no armazenamento e atrasaria o início |
 | Preparação do pedido | Ler as instruções e a conversa ao abrir a tela | Hoje o primeiro turno de uma conversa longa espera cerca de 13 s só de leitura |
 | Passos da fala | 5 | Conferido por transcrição: com 3 a primeira palavra se perdeu |
-| Fim de fala pelo texto | Pontuação e última palavra | Não exige mais um modelo na memória |
+| Fim de fala pelo texto | Pontuação e última palavra | Não exige mais um modelo na memória. O Parakeet põe ponto também em alguns trechos cortados, mas marcou com reticências a pausa de 800 ms no meio de uma das gravações. Por isso reticências contam como frase aberta |
+| Cache da voz | Chave própria, separada da do chat | As instruções são outras. Com a mesma chave, falar apagaria o que o chat já leu. Apagar a conversa ou uma lembrança apaga as duas |
+| Entrega da biblioteca | AAR de 42 MB baixado por um script, com SHA-256 conferido, e ligado por `gradleAarProjects` do Expo | A versão 2 não está no Maven nem no JitPack, e o arquivo é grande para o repositório |

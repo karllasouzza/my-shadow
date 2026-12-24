@@ -102,7 +102,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 
 1. VOZ-15: WHEN a pessoa faz uma pausa de 300 ms THEN o app SHALL começar a transcrever o que ela já disse, com o microfone aberto.
 2. VOZ-16: IF a pessoa voltar a falar depois dessa pausa THEN o app SHALL descartar essa transcrição e continuar o mesmo turno.
-3. VOZ-17: WHEN a transcrição termina em ponto, interrogação ou exclamação e a última palavra não é uma conjunção, preposição ou artigo THEN o app SHALL encerrar o turno com 700 ms de silêncio.
+3. VOZ-17: WHEN a transcrição termina em ponto, interrogação ou exclamação, sem ser reticências, e a última palavra não é uma conjunção, preposição ou artigo THEN o app SHALL encerrar o turno com 700 ms de silêncio.
 4. VOZ-18: WHILE a transcrição não tem esse final o app SHALL encerrar o turno somente com 1.200 ms de silêncio.
 5. VOZ-19: WHEN o turno se encerra THEN o app SHALL usar a transcrição já pronta, se ela cobrir toda a fala.
 6. VOZ-20: WHEN a tela de voz abre THEN o motor SHALL começar a ler as instruções e a conversa antes da primeira fala.
@@ -194,6 +194,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-47: WHEN a fala chega a 28 s THEN o app SHALL encerrar o turno e responder ao que foi dito.
 - VOZ-48: IF o motor de texto estiver respondendo no chat THEN a conversa por voz SHALL esperar essa resposta terminar antes de responder.
 - VOZ-49: WHEN a resposta só tem emoji, código ou símbolos THEN o app SHALL pular o trecho sem som e voltar a ouvir.
+- VOZ-50: WHEN a pessoa volta ao chat depois de falar na mesma conversa THEN o motor SHALL reaproveitar o cache do chat, sem que a voz o substitua.
 
 ### Dimensões implícitas
 
@@ -264,5 +265,6 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-47 | Edge Cases | Tasks | In Tasks |
 | VOZ-48 | Edge Cases | Tasks | In Tasks |
 | VOZ-49 | Edge Cases | Tasks | In Tasks |
+| VOZ-50 | Edge Cases | Tasks | In Tasks |
 
-**Coverage:** 49 no total, 49 em tarefas, 0 sem tarefa.
+**Coverage:** 50 no total, 50 em tarefas, 0 sem tarefa.

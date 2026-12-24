@@ -44,36 +44,58 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ### Phase 1: Escuta e fala no app
 
 ```
-T1 → T2 → T3
+T1 → T2 → T3 → T4
 ```
 
 ### Phase 2: Turnos sem espera
 
 ```
-T3 → T4 → T5 → T6 → T7 → T8
+T4 → T5 → T6 → T7 → T8 → T9
 ```
 
 ### Phase 3: Memória e telas
 
 ```
-T8 → T9 → T10
+T9 → T10 → T11
 ```
 
 ### Phase 4: Medição no aparelho
 
 ```
-T10 → T11
+T11 → T12
 ```
 
 ---
 
 ## Task Breakdown
 
-### T1: Rodar a escuta e a fala no módulo nativo
+### T1: Medir os três modelos abertos juntos
+
+**What**: Medir os três modelos abertos juntos.
+**Where**: `.specs/features/voice-loop/evidence/three-models.txt`
+**Depends on**: None
+**Reuses**: `ciclo` e o app de teste
+**Requirement**: VOZ-25, VOZ-29
+
+**Done when**:
+
+- [ ] Memória livre, PSS e tempo de carga com texto, escuta e fala abertos
+- [ ] Fala gerada enquanto o texto é escrito, com 1 e 2 threads
+- [ ] Se não couber, a escuta mais leve ou um modelo de cada vez entra no design antes de T2
+- [ ] Gate `build` passa sem falhas novas
+
+**Tests**: none
+**Gate**: build
+
+**Commit**: `docs(voz): memória dos três modelos juntos`
+
+---
+
+### T2: Rodar a escuta e a fala no módulo nativo
 
 **What**: Rodar a escuta e a fala no módulo nativo.
 **Where**: `modules/ai-native/android/src/main/java/expo/modules/ainative/SpeechEngine.kt`
-**Depends on**: None
+**Depends on**: T1
 **Reuses**: módulo `ai-native`
 **Requirement**: VOZ-01, VOZ-14, VOZ-38
 
@@ -81,6 +103,7 @@ T10 → T11
 
 - [ ] O app de teste compila com o sherpa-onnx 2.0.4 e fala uma frase no celular
 - [ ] Nenhum áudio é gravado em arquivo
+- [ ] Um clone novo baixa a biblioteca com SHA-256 conferido
 - [ ] Gate `build` passa sem falhas novas
 
 **Tests**: none
@@ -90,11 +113,11 @@ T10 → T11
 
 ---
 
-### T2: Baixar, conferir e apagar o pacote de voz
+### T3: Baixar, conferir e apagar o pacote de voz
 
 **What**: Baixar, conferir e apagar o pacote de voz.
 **Where**: `shared/ai/models/voice-pack.ts`
-**Depends on**: T1
+**Depends on**: T2
 **Reuses**: `shared/ai/models/downloads.ts`
 **Requirement**: VOZ-31, VOZ-32, VOZ-33, VOZ-34, VOZ-35, VOZ-36
 
@@ -110,11 +133,11 @@ T10 → T11
 
 ---
 
-### T3: Oferecer escuta e fala por uma interface única
+### T4: Oferecer escuta e fala por uma interface única
 
 **What**: Oferecer escuta e fala por uma interface única.
 **Where**: `shared/ai/speech/runtime.ts`
-**Depends on**: T2
+**Depends on**: T3
 **Reuses**: `Result` e `getAvailableMemory`
 **Requirement**: VOZ-07, VOZ-10, VOZ-25, VOZ-26, VOZ-27, VOZ-28
 
@@ -131,11 +154,11 @@ T10 → T11
 
 ---
 
-### T4: Encerrar o turno pelo texto e pelo silêncio
+### T5: Encerrar o turno pelo texto e pelo silêncio
 
 **What**: Encerrar o turno pelo texto e pelo silêncio.
 **Where**: `features/voice/model/turn-detector.ts`
-**Depends on**: T3
+**Depends on**: T4
 **Reuses**: `TurnDetector`
 **Requirement**: VOZ-17, VOZ-18, VOZ-39, VOZ-40, VOZ-47
 
@@ -151,11 +174,11 @@ T10 → T11
 
 ---
 
-### T5: Transcrever durante a pausa
+### T6: Transcrever durante a pausa
 
 **What**: Transcrever durante a pausa.
 **Where**: `features/voice/service/microphone.ts`
-**Depends on**: T4
+**Depends on**: T5
 **Reuses**: `listenForTurn`
 **Requirement**: VOZ-13, VOZ-15, VOZ-16, VOZ-19
 
@@ -171,11 +194,11 @@ T10 → T11
 
 ---
 
-### T6: Preparar o texto para ser falado
+### T7: Preparar o texto para ser falado
 
 **What**: Preparar o texto para ser falado.
 **Where**: `features/voice/model/spoken-numbers.ts`
-**Depends on**: T5
+**Depends on**: T6
 **Reuses**: `toSpeakable`
 **Requirement**: VOZ-09, VOZ-22, VOZ-49
 
@@ -192,16 +215,17 @@ T10 → T11
 
 ---
 
-### T7: Gerar a próxima frase enquanto a atual toca
+### T8: Gerar a próxima frase enquanto a atual toca
 
 **What**: Gerar a próxima frase enquanto a atual toca.
 **Where**: `features/voice/service/speaker.ts`
-**Depends on**: T6
+**Depends on**: T7
 **Reuses**: contrato `Speaker`
 **Requirement**: VOZ-02, VOZ-03, VOZ-04, VOZ-05, VOZ-06, VOZ-45
 
 **Done when**:
 
+- [ ] O `expo-speech` sai do app e das medições
 - [ ] Só uma frase gerada adiante
 - [ ] Interromper para o som e descarta a fila
 - [ ] Gate `quick` passa sem falhas novas
@@ -213,16 +237,17 @@ T10 → T11
 
 ---
 
-### T8: Ler a conversa ao abrir a tela de voz
+### T9: Ler a conversa ao abrir a tela de voz
 
 **What**: Ler a conversa ao abrir a tela de voz.
 **Where**: `shared/ai/text-generation/engine.ts`
-**Depends on**: T7
+**Depends on**: T8
 **Reuses**: preparação entre mensagens
-**Requirement**: VOZ-20, VOZ-21, VOZ-48
+**Requirement**: VOZ-20, VOZ-21, VOZ-48, VOZ-50
 
 **Done when**:
 
+- [ ] Apagar a conversa apaga o cache do chat e o da voz
 - [ ] O primeiro turno encontra a conversa lida
 - [ ] Gate `quick` passa sem falhas novas
 
@@ -233,11 +258,11 @@ T10 → T11
 
 ---
 
-### T9: Ligar as peças na sessão de voz
+### T10: Ligar as peças na sessão de voz
 
 **What**: Ligar as peças na sessão de voz.
 **Where**: `features/voice/view-model/use-live-voice.ts`
-**Depends on**: T8
+**Depends on**: T9
 **Reuses**: `LiveVoiceSession`
 **Requirement**: VOZ-23, VOZ-44, VOZ-46
 
@@ -253,11 +278,11 @@ T10 → T11
 
 ---
 
-### T10: Escolher a voz, ouvir amostra e ver créditos
+### T11: Escolher a voz, ouvir amostra e ver créditos
 
 **What**: Escolher a voz, ouvir amostra e ver créditos.
 **Where**: `features/voice/view/voice-settings.tsx`
-**Depends on**: T9
+**Depends on**: T10
 **Reuses**: componentes de `controle`
 **Requirement**: VOZ-08, VOZ-37
 
@@ -274,11 +299,11 @@ T10 → T11
 
 ---
 
-### T11: Medir o ciclo completo no aparelho
+### T12: Medir o ciclo completo no aparelho
 
 **What**: Medir o ciclo completo no aparelho.
 **Where**: `scripts/perf/android.mjs`
-**Depends on**: T10
+**Depends on**: T11
 **Reuses**: `perf:android --voice`
 **Requirement**: VOZ-11, VOZ-12, VOZ-24, VOZ-29, VOZ-30, VOZ-41, VOZ-42, VOZ-43
 
@@ -409,7 +434,7 @@ Proof: run unit | (pass) voice-pack > apaga todos os arquivos
 Proof: run unit | (pass) voice-settings > mostra créditos e licenças
 
 **C38** - A biblioteca é o sherpa-onnx 2, sem espeak-ng (VOZ-38)
-Proof: `grep -q "sherpa-onnx-static-link-onnxruntime:2\." modules/ai-native/android/build.gradle`
+Proof: `grep -q "sherpa-onnx-static-link-onnxruntime-2\." modules/ai-native/expo-module.config.json`
 
 **C39** - 10 s de ruído constante não abrem um turno (VOZ-39)
 Proof: run unit | (pass) turn-detector > ignora ruído constante
@@ -423,8 +448,8 @@ Proof: run voz | ✓ mede os três cenários em 3 rodadas
 **C42** - O relatório traz memória e temperatura (VOZ-42)
 Proof: run voz | ✓ registra memória e temperatura
 
-**C43** - As gravações não estão no repositório (VOZ-43)
-Proof: `test -z "$(git ls-files | grep -iE "\.(wav|ogg)$")"`
+**C43** - Nem as gravações nem o que foi dito nelas estão no repositório (VOZ-43)
+Proof: `test -z "$(git ls-files | grep -iE "\.(wav|ogg)$")" && ! grep -rhE ""text": "[^(]" .specs/features/voice-loop/evidence`
 
 **C44** - Ir para segundo plano para o som e fecha o microfone (VOZ-44)
 Proof: run unit | (pass) use-live-voice > para ao ir para segundo plano
@@ -443,6 +468,9 @@ Proof: run unit | (pass) use-live-voice > espera a resposta do chat
 
 **C49** - Trecho só com símbolos é pulado (VOZ-49)
 Proof: run unit | (pass) speech-text > pula o que não tem palavras
+
+**C50** - Falar numa conversa não apaga o cache do chat dela (VOZ-50)
+Proof: run unit | (pass) engine > a voz não substitui o cache do chat
 
 ---
 
