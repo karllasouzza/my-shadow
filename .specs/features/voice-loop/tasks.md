@@ -268,9 +268,9 @@ T11 → T12
 
 **Done when**:
 
-- [ ] Sair da tela cancela o trabalho e só depois libera os modelos
-- [ ] A verificação de risco compartilhada roda sobre a transcrição, antes do modelo; a voz não fica pronta sem ela
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Sair da tela cancela o trabalho e só depois libera os modelos
+- [x] A verificação de risco compartilhada roda sobre a transcrição, antes do modelo; a voz não fica pronta sem ela
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
@@ -474,7 +474,7 @@ Proof: run unit | (pass) speech-text > pula o que não tem palavras
 Proof: run unit | (pass) engine > a voz não substitui o cache do chat
 
 **C51** - Fala com risco de vida recebe ajuda falada e escrita, sem passar pelo modelo (VOZ-51)
-Proof: run unit | (pass) live-voice-session > fala e mostra a ajuda sem chamar o modelo
+Proof: run unit | (pass) use-live-voice > fala e mostra a ajuda sem chamar o modelo
 
 **C52** - A instrução da voz pede a história inteira (VOZ-52)
 Proof: run unit | (pass) voice-messages > conta histórias por inteiro

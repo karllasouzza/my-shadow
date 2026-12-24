@@ -41,11 +41,19 @@ mock.module("@/database/chat", () => ({
 mock.module("@/features/chat/model/chat-message", () => ({
   createChatMessage: (role: string, content: string) => ({ role, content }),
 }));
+interface Saved {
+  role: string;
+  content: string;
+  helpRisk?: string;
+}
+let saved: Saved[] = [];
 const conversation = {
   create: () => "a",
-  addMessage() {},
-  getMessages: () => [],
+  addMessage: (_: string, message: Saved) => void saved.push(message),
+  getMessages: () => saved,
 };
+let said = "Oi";
+let spoken: string[] = [];
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
   useConversation: () => conversation,
 }));
@@ -67,13 +75,13 @@ mock.module("@/features/voice/service/microphone", () => ({
         });
       });
     },
-    understand: async () => "Oi",
+    understand: async () => said,
   }),
 }));
 mock.module("@/features/voice/service/speaker", () => ({
   createSpeaker: () => ({
     prepare() {},
-    speak: async () => {},
+    speak: async (sentence: string) => void spoken.push(sentence),
     stop: () => log.push("stop sound"),
   }),
 }));
@@ -123,6 +131,9 @@ beforeEach(() => {
   log = [];
   isChatAnswering = false;
   models = { listening: "full" };
+  saved = [];
+  said = "Oi";
+  spoken = [];
 });
 
 describe("use-live-voice", () => {
@@ -167,6 +178,39 @@ describe("use-live-voice", () => {
     isChatAnswering = false;
     await wait(250);
     expect(log).toContain("answer");
+    act(() => screen.unmount());
+  });
+
+  it("fala e mostra a ajuda sem chamar o modelo", async () => {
+    said = "Não quero mais viver.";
+    const screen = await open();
+    finishLoading();
+    await wait();
+    heard!(new Int16Array(1));
+    await wait(20);
+
+    expect(log).not.toContain("answer");
+    expect(voice.helpRisk).toBe("life");
+    expect(voice.state?.reply).toContain("Ligue para o CVV, no 188");
+    expect(spoken.join(" ")).toContain("cento e oitenta e oito");
+    expect(saved.at(-1)).toMatchObject({
+      role: "assistant",
+      helpRisk: "life",
+      content: voice.state!.reply,
+    });
+
+    // The next answers still come from the app, and the contacts stay
+    said = "Eu não sei o que fazer.";
+    heard!(new Int16Array(1));
+    await wait(20);
+    expect(log).not.toContain("answer");
+    expect(voice.helpRisk).toBe("life");
+
+    said = "Não é isso.";
+    heard!(new Int16Array(1));
+    await wait(20);
+    expect(log).toContain("answer");
+    expect(voice.helpRisk).toBeNull();
     act(() => screen.unmount());
   });
 
