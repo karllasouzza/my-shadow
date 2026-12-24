@@ -196,7 +196,7 @@ class FeedWatchService : AccessibilityService() {
     private const val TAG = "AppUsage"
     private const val NO_APP = "com.myshadow.appusage.nenhum"
     private const val MAX_PARENTS = 4
-    private const val MAX_NODES = 250
+    private const val MAX_NODES = 800
     private const val CHECK_VALID_MS = 5_000L
 
     @Volatile

@@ -42,6 +42,7 @@ object FeedClassifier {
   private val SHORT_VIDEO_IDS = setOf(
     "clips_viewer_view_pager", // Instagram Reels
     "reel_recycler", // YouTube Shorts
+    "reel_player_underlay", // também Shorts: parte das passadas só chega por aqui
     "shorts_player_container",
   )
   private const val MIN_VIDEO_HEIGHT = 0.6f
