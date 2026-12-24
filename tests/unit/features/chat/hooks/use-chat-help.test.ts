@@ -33,21 +33,13 @@ mock.module("@/shared/memory", () => ({
 mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({ getState: () => ({ modelId: "m" }) }),
 }));
-mock.module("@/shared/ai/tools", () => ({
-  createFileTools: () => [],
-  webSearchDefinition: {},
-  getToolEngine: () => ({ register: () => {}, getEnabled: () => [] }),
-}));
-mock.module("@/shared/device-files", () => ({
-  deviceFiles: null,
-  hasFileAccess: () => false,
-}));
-mock.module("expo-network", () => ({
-  getNetworkStateAsync: async () => ({ isConnected: false }),
+mock.module("@/shared/documents", () => ({ listDocuments: () => [] }));
+mock.module("@/features/chat/model/chat-tools", () => ({
+  chatTools: () => [],
+  runChatTool: async () => ({ success: true }),
 }));
 mock.module("@/shared/ai/tools/consent", () => ({
   denyPendingConsents: () => {},
-  requestConsent: () => {},
 }));
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
   useConversation: () => ({

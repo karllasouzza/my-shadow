@@ -1,6 +1,7 @@
 import { TopBar } from "@/components/top-bar";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { documentSummary } from "@/features/documents/utils/document-labels";
 import { memorySummary } from "@/features/memory/utils/memory-labels";
 import { useHistory } from "@/features/history/view-model/use-history";
 import { addWidget, canAddWidgets } from "@/features/widgets/widget-task";
@@ -10,6 +11,7 @@ import {
   hasFileAccess,
   openFileAccessSettings,
 } from "@/shared/device-files";
+import { listDocuments } from "@/shared/documents";
 import { getMemoryStatus, listMemories } from "@/shared/memory";
 import { observer } from "@legendapp/state/react";
 import { router, useFocusEffect } from "expo-router";
@@ -88,6 +90,11 @@ export const ControlScreen = observer(function ControlScreen() {
           title="Lembranças"
           description={memorySummary(listMemories().length, getMemoryStatus())}
           onPress={() => router.push("/lembrancas")}
+        />
+        <Row
+          title="Documentos"
+          description={documentSummary(listDocuments().length)}
+          onPress={() => router.push("/documentos")}
         />
         <Row
           title="Modelos de IA"

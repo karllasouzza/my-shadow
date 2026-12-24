@@ -1,61 +1,29 @@
 import chatState$ from "@/database/chat";
 import { aiError, aiInfo } from "@/shared/ai/log";
-import type {
-  ToolDefinitionForEngine,
-  ToolResultForEngine,
-} from "@/shared/ai/text-generation";
 import { getTextEngine } from "@/shared/ai/text-generation";
-import type { ToolDefinition } from "@/shared/ai/tools";
-import {
-  createFileTools,
-  getToolEngine,
-  webSearchDefinition,
-} from "@/shared/ai/tools";
-import { denyPendingConsents, requestConsent } from "@/shared/ai/tools/consent";
-import { deviceFiles, hasFileAccess } from "@/shared/device-files";
+import { denyPendingConsents } from "@/shared/ai/tools/consent";
+import { listDocuments } from "@/shared/documents";
 import { recall } from "@/shared/memory";
 import { checkForHelp } from "@/shared/safety";
 import { useValue } from "@legendapp/state/react";
-import { getNetworkStateAsync } from "expo-network";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner-native";
 import { createChatMessage } from "../model/chat-message";
+import { chatTools, runChatTool } from "../model/chat-tools";
 import { useConversation } from "./hooks/useConversation";
 import { useModelManager } from "./hooks/useModelManager";
 import { useStreamingGeneration } from "./hooks/useStreamingGeneration";
-
-/** Without internet there is nothing to ask the person about. */
-async function isOnline(): Promise<boolean> {
-  try {
-    return (await getNetworkStateAsync()).isConnected !== false;
-  } catch {
-    return true;
-  }
-}
-
-/** Global tool engine with the web and file tools pre-registered. */
-const toolEngine = getToolEngine();
-toolEngine.register({ ...webSearchDefinition, isAvailable: isOnline });
-if (deviceFiles) {
-  for (const tool of createFileTools(deviceFiles, hasFileAccess)) {
-    toolEngine.register(tool);
-  }
-}
 
 /** Simple message validation */
 function validateChatMessage(content: string) {
   return { isValid: content.trim().length > 0 };
 }
 
-function toEngineToolDefs(
-  tools: readonly ToolDefinition[],
-): ToolDefinitionForEngine[] {
-  return tools.map((t) => ({
-    name: t.name,
-    description: t.description,
-    inputSchema: t.inputSchema,
-  }));
-}
+/** The documents that the Sombra wrote or changed since a moment. */
+const documentsChangedSince = (moment: string): string[] =>
+  listDocuments()
+    .filter(({ updatedAt }) => updatedAt >= moment)
+    .map(({ id }) => id);
 
 export function useChat() {
   const conversation = useConversation();
@@ -127,26 +95,6 @@ export function useChat() {
     [conversation, model, stream],
   );
 
-  const handleToolCall = useCallback(
-    async (
-      name: string,
-      params: Record<string, unknown>,
-    ): Promise<ToolResultForEngine | null> => {
-      const result = await toolEngine.execute(name, params, {
-        requestConsent,
-      });
-      if (result.ok) {
-        return { success: true, data: result.data };
-      }
-      return {
-        success: false,
-        error: result.error.message,
-        errorCode: result.error.code,
-      };
-    },
-    [],
-  );
-
   /** Whether the person got help instead of an answer from the model. */
   const answerWithHelp = useCallback(
     (conversationId: string) => {
@@ -190,11 +138,13 @@ export function useChat() {
         { conversationId, modelId: currentModelId },
       );
       const { messages: prompt, memoryIds } = recall(messages, conversationId);
+      const startedAt = new Date().toISOString();
       await stream.generate(prompt, {
         modelId: currentModelId,
         enableThinking: reasoningEnabled,
-        tools: toEngineToolDefs(toolEngine.getEnabled()),
-        onToolCall: handleToolCall,
+        tools: chatTools(conversationId, messages),
+        onToolCall: (name, params) =>
+          runChatTool(conversationId, name, params),
         onComplete: (text, reasoning, messageId, timings) => {
           aiInfo(
             "INFERENCE:start",
@@ -214,6 +164,10 @@ export function useChat() {
           }
           if (memoryIds.length > 0) {
             assistantMessage.memoryIds = memoryIds;
+          }
+          const documentIds = documentsChangedSince(startedAt);
+          if (documentIds.length > 0) {
+            assistantMessage.documentIds = documentIds;
           }
           aiInfo(
             "INFERENCE:end",
@@ -247,7 +201,6 @@ export function useChat() {
       resolveCurrentModelId,
       stream,
       reasoningEnabled,
-      handleToolCall,
     ],
   );
 
@@ -274,11 +227,12 @@ export function useChat() {
       { conversationId, modelId: currentModelId },
     );
     const { messages: prompt, memoryIds } = recall(messages, conversationId);
+    const startedAt = new Date().toISOString();
     await stream.generate(prompt, {
       modelId: currentModelId,
       enableThinking: reasoningEnabled,
-      tools: toEngineToolDefs(toolEngine.getEnabled()),
-      onToolCall: handleToolCall,
+      tools: chatTools(conversationId, messages),
+      onToolCall: (name, params) => runChatTool(conversationId, name, params),
       onComplete: (text, reasoning, messageId, timings) => {
         const assistantMessage = createChatMessage(
           "assistant",
@@ -294,6 +248,10 @@ export function useChat() {
         }
         if (memoryIds.length > 0) {
           assistantMessage.memoryIds = memoryIds;
+        }
+        const documentIds = documentsChangedSince(startedAt);
+        if (documentIds.length > 0) {
+          assistantMessage.documentIds = documentIds;
         }
         conversation.addMessage(conversationId, assistantMessage);
         stream.clearStreamingState();
@@ -316,7 +274,6 @@ export function useChat() {
     resolveCurrentModelId,
     stream,
     reasoningEnabled,
-    handleToolCall,
   ]);
 
   const cancelGeneration = useCallback(() => {

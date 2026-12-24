@@ -1,5 +1,6 @@
 import chatState$ from "@/database/chat";
 import { ChatConversation } from "@/database/chat/types";
+import { deleteDocumentsFrom } from "@/shared/documents";
 import { forgetConversation } from "@/shared/memory";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useMemo } from "react";
@@ -32,6 +33,7 @@ export function useHistory() {
         return newPrev;
       });
       forgetConversation(id);
+      deleteDocumentsFrom(id);
 
       toast.success("Conversa deletada com sucesso.");
       return true;
