@@ -1,6 +1,6 @@
 # Conversa por voz local e rápida Specification
 
-**Approved**:
+**Approved**: 2026-12-24 - user: "aprovo e se a memoria complicar, tente procurar modelos mais leves não sei, sempre tem uns modleos leves que desempenham bem"
 
 ## Problem Statement
 
@@ -37,13 +37,14 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | Tudo local | Nenhuma etapa usa internet nem o motor de voz do Android. A rede serve só para baixar os modelos | Karlla: "o foco tem que ser tudo local nada de depender do google ou nuvem" | y |
 | Responder em voz alta | Sem voz disponível, a conversa por voz não começa | Karlla: "o app tem que escutar e falar no modo de voz ta e não apenas escutar e soltar um texto na tela" | y |
 | Vozes | Supertonic 3, `sid 0` (feminina, voz 1) e `sid 5` (masculina, voz 8) | Karlla escolheu 1 e 8 pelas amostras | y |
-| Voz inicial | A voz 1, com troca nas configurações | Foi a primeira que ela escolheu. A mudar se ela preferir a 8 | n |
-| Modelo de transcrição | Parakeet TDT 0.6B v3 int8 (640 MB) | No aparelho foi de 2 a 8 vezes mais rápido que o Whisper Base e errou menos nas gravações dela | n |
-| Pouca memória livre | Usar o Whisper já baixado e avisar, no lugar do Parakeet | Abrir os três modelos sem memória faria o Android fechar o app | n |
-| Interrupção | Continua por toque | Falar por cima fica fora do escopo | n |
-| Passos do Supertonic | 5 | Com 3, a primeira palavra se perdeu na conferência. Com 8, demora 50% mais | n |
-| Espera no fim da fala | 0,7 s quando a frase parece terminada e 1,2 s nos outros casos | 1,2 s é a espera de hoje. A redução vale só onde o risco de cortar a pessoa é menor | n |
-| Código GPL | Nenhum componente GPL no app | O pacote pronto do sherpa-onnx embute o espeak-ng (GPL). O design precisa compilar sem ele ou usar o ONNX Runtime direto | n |
+| Voz inicial | A voz 1, com troca nas configurações | Foi a primeira que ela escolheu. A mudar se ela preferir a 8 | y |
+| Modelo de transcrição | Parakeet TDT 0.6B v3 int8 (640 MB) | No aparelho foi de 2 a 8 vezes mais rápido que o Whisper Base e errou menos nas gravações dela | y |
+| Modelos mais leves | Se os três não couberem juntos, comparar modelos menores de escuta e fala em português antes de implementar o resto | Karlla: "se a memoria complicar, tente procurar modelos mais leves" | y |
+| Pouca memória livre | Usar o Whisper já baixado e avisar, no lugar do Parakeet | Abrir os três modelos sem memória faria o Android fechar o app | y |
+| Interrupção | Continua por toque | Falar por cima fica fora do escopo | y |
+| Passos do Supertonic | 5 | Com 3, a primeira palavra se perdeu na conferência. Com 8, demora 50% mais | y |
+| Espera no fim da fala | 0,7 s quando a frase parece terminada e 1,2 s nos outros casos | 1,2 s é a espera de hoje. A redução vale só onde o risco de cortar a pessoa é menor | y |
+| Código GPL | Nenhum componente GPL no app | O pacote pronto do sherpa-onnx embute o espeak-ng (GPL). O design precisa compilar sem ele ou usar o ONNX Runtime direto | y |
 
 **Open questions:** none - all resolved or logged above.
 
