@@ -9,12 +9,9 @@ export type {
     CompletionTimings, ContextConfig, EngineError,
     EngineErrorCode, EngineState,
     GenerateOptions, JSONSchemaObject, LoadedModel, Message,
-    MessageRole, ModelId, RamTier, Result, StreamAccumulator, StreamEvent, ToolCall, ToolDefinitionForEngine,
+    MessageRole, ModelId, Result, StreamAccumulator, StreamEvent, ToolCall, ToolDefinitionForEngine,
     ToolResultForEngine
 } from "./types";
 
 // Catalog
 export { findModelById, getAllModels, getModelsByRam } from "./catalog";
-
-// Config
-export { buildContextConfig } from "./config";

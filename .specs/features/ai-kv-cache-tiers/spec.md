@@ -263,16 +263,16 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | KVT-06 | P1: Continuar a conversa sem reler tudo | T5 | In Tasks |
 | KVT-07 | P1: Continuar a conversa sem reler tudo | T4 | In Tasks |
 | KVT-08 | P1: Configurar o motor pelo aparelho real | T2 | Implementing |
-| KVT-09 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
-| KVT-10 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
-| KVT-11 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
-| KVT-12 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
-| KVT-13 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
-| KVT-14 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
-| KVT-15 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
-| KVT-16 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
-| KVT-17 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
-| KVT-18 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-09 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
+| KVT-10 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
+| KVT-11 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
+| KVT-12 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
+| KVT-13 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
+| KVT-14 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
+| KVT-15 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
+| KVT-16 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
+| KVT-17 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
+| KVT-18 | P1: Configurar o motor pelo aparelho real | T3 | Implementing |
 | KVT-19 | P1: Conversas longas sem falhar | T6 | In Tasks |
 | KVT-20 | P1: Conversas longas sem falhar | T6 | In Tasks |
 | KVT-21 | P1: Conversas longas sem falhar | T6 | In Tasks |
