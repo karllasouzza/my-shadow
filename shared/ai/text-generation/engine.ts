@@ -1,4 +1,5 @@
 import { readDevice } from "@/shared/device";
+import { fail, ok, type Result } from "@/shared/utils/app-error";
 import { initLlama, loadLlamaModelInfo, type LlamaContext } from "llama.rn";
 import * as contextCache from "../context-cache";
 import { aiDebug, aiError, aiInfo, aiWarn } from "../log";
@@ -21,10 +22,8 @@ import type {
   LoadedModel,
   Message,
   ModelId,
-  Result,
   ToolDefinitionForEngine,
 } from "./types";
-import { fail, ok } from "./types";
 
 interface InternalState {
   context: LlamaContext | null;
@@ -143,7 +142,7 @@ export class TextEngine {
       aiError("UNLOAD:error", `duration_ms=${duration}`, {
         error: (error as Error)?.message,
       });
-      return fail("UNKNOWN", "Falha ao descarregar modelo.", error);
+      return fail("UNKNOWN_ERROR", "Falha ao descarregar modelo.", error);
     }
   }
 
@@ -323,7 +322,11 @@ export class TextEngine {
         );
       }
       return isOOM
-        ? fail("OOM", "Memória insuficiente para carregar o modelo.", error)
+        ? fail(
+            "OUT_OF_MEMORY",
+            "Memória insuficiente para carregar o modelo.",
+            error,
+          )
         : fail("LOAD_FAILED", "Falha ao carregar modelo.", error);
     }
   }
@@ -405,7 +408,8 @@ export class TextEngine {
     void this.stopPreparing();
     try {
       const result = await generation;
-      if (result.ok) this.prepareWhenIdle(messages, result.data.text, options);
+      if (result.success)
+        this.prepareWhenIdle(messages, result.data.text, options);
       return result;
     } finally {
       this.generation = null;
@@ -426,7 +430,7 @@ export class TextEngine {
     };
 
     const result = await this.runGeneration(messages, trackedOptions);
-    if (result.ok || !isOOMError(result.error.cause)) return result;
+    if (result.success || !isOOMError(result.error.cause)) return result;
 
     const recovered = await this.reloadWithDegradedConfig();
     // A retry after partial output would show the beginning of the answer twice
@@ -434,7 +438,7 @@ export class TextEngine {
       return this.runGeneration(messages, options);
     }
     return fail(
-      "OOM",
+      "OUT_OF_MEMORY",
       "Memória insuficiente para gerar a resposta.",
       result.error.cause,
     );
@@ -451,7 +455,7 @@ export class TextEngine {
       if (this.state.modelId !== modelId) return false;
       const degraded = degradeConfig(config);
       return (await this.openContext(modelId, path, fileSizeBytes, degraded, 1))
-        .ok;
+        .success;
     });
     this.loadQueue = reload.catch(() => {});
     return reload;
@@ -503,7 +507,7 @@ export class TextEngine {
       this.isCompleting = true;
       try {
         const result = await this.fitAndRun(...args);
-        if (!result.ok && result.error.code === "GENERATION_FAILED") {
+        if (!result.success && result.error.code === "GENERATION_FAILED") {
           await this.discardCache(args[0]);
         }
         return result;

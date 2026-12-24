@@ -1,13 +1,12 @@
 import { aiDebug, aiWarn } from "../../log";
+import { fail, ok, type Result } from "@/shared/utils/app-error";
 import type {
-    ExecutionContext,
-    FetchUrlFailure,
-    FetchUrlOptions,
-    FetchUrlResult,
-    ToolRegistration,
-    ToolResult,
+  ExecutionContext,
+  FetchedPage,
+  FetchUrlOptions,
+  ToolRegistration,
+  ToolResult,
 } from "../types";
-import { toolFail, toolOk } from "../types";
 import { isValidFetchUrl } from "../utils/url-validator";
 
 export const BROWSER_HEADERS: Record<string, string> = {
@@ -54,15 +53,9 @@ export const fetchUrlDefinition: ToolRegistration = {
   ): Promise<ToolResult> => {
     const url = params["url"] as string;
     const result = await fetchUrl(url, { signal: context?.signal });
-    if (!result.ok) {
-      const failure = result as FetchUrlFailure;
-      return toolFail(failure.error.code, failure.error.message);
-    }
-    return toolOk({
-      html: result.html,
-      url: result.url,
-      statusCode: result.statusCode,
-    });
+    if (!result.success) return result;
+    const { html, url: finalUrl, statusCode } = result.data;
+    return ok({ html, url: finalUrl, statusCode });
   },
   enabled: true,
 };
@@ -70,7 +63,7 @@ export const fetchUrlDefinition: ToolRegistration = {
 export async function fetchUrl(
   url: string,
   options?: FetchUrlOptions,
-): Promise<FetchUrlResult> {
+): Promise<Result<FetchedPage>> {
   const validation = validateRequest(url);
   if (validation) return validation;
 
@@ -107,15 +100,9 @@ export async function fetchUrl(
   return buildFetchError(url, lastError);
 }
 
-function validateRequest(url: string): FetchUrlFailureResult | null {
+function validateRequest(url: string): Result<never> | null {
   if (!isValidFetchUrl(url)) {
-    return {
-      ok: false,
-      error: {
-        code: "BLOCKED",
-        message: "URL validation failed: blocked or invalid URL",
-      },
-    };
+    return fail("BLOCKED", "URL validation failed: blocked or invalid URL");
   }
   return null;
 }
@@ -163,16 +150,13 @@ async function processResponse(
   response: Response,
   url: string,
   maxSizeBytes: number,
-): Promise<FetchUrlResult> {
+): Promise<Result<FetchedPage>> {
   const html = await readStreamedBody(response, maxSizeBytes);
   if (html === null) {
-    return {
-      ok: false,
-      error: {
-        code: "SIZE_LIMIT",
-        message: `Response exceeded size limit of ${maxSizeBytes} bytes`,
-      },
-    };
+    return fail(
+      "SIZE_LIMIT",
+      `Response exceeded size limit of ${maxSizeBytes} bytes`,
+    );
   }
 
   if (!response.ok) {
@@ -180,29 +164,25 @@ async function processResponse(
   }
 
   if (detectBlocking(html)) {
-    return {
-      ok: false,
-      error: {
-        code: "CAPTCHA",
-        message: "Request was blocked by the server (CAPTCHA detected).",
-      },
-    };
+    return fail(
+      "CAPTCHA",
+      "Request was blocked by the server (CAPTCHA detected).",
+    );
   }
 
-  return {
-    ok: true,
+  return ok({
     html,
     url,
     statusCode: response.status,
     contentType: response.headers.get("content-type") ?? "",
-  };
+  });
 }
 
 function handleNonOkResponse(
   response: Response,
   _url: string,
   html: string,
-): FetchUrlResult {
+): Result<never> {
   if (
     (response.status === 403 || response.status === 429) &&
     detectBlocking(html)
@@ -211,15 +191,12 @@ function handleNonOkResponse(
       response.status === 429
         ? "Rate limited. Please try again later."
         : "Request was blocked.";
-    return { ok: false, error: { code: "CAPTCHA", message: msg } };
+    return fail("CAPTCHA", msg);
   }
-  return {
-    ok: false,
-    error: {
-      code: "NETWORK_ERROR",
-      message: `HTTP ${response.status}: ${response.statusText}`,
-    },
-  };
+  return fail(
+    "NETWORK_ERROR",
+    `HTTP ${response.status}: ${response.statusText}`,
+  );
 }
 
 async function readStreamedBody(
@@ -281,18 +258,15 @@ function getRetryDelay(attempt: number, baseMs: number): number {
 function buildFetchError(
   _url: string,
   error: Error | undefined,
-): FetchUrlResult {
+): Result<never> {
   if (!error) {
-    return {
-      ok: false,
-      error: { code: "NETWORK_ERROR", message: "Request failed after retries" },
-    };
+    return fail("NETWORK_ERROR", "Request failed after retries");
   }
   const isTimeout =
     (error as unknown as Record<string, unknown>)["isTimeout"] === true ||
     error.message.includes("timed out");
   const code = isTimeout ? "TIMEOUT" : "NETWORK_ERROR";
-  return { ok: false, error: { code, message: error.message } };
+  return fail(code, error.message);
 }
 
 function combineSignals(
@@ -312,8 +286,3 @@ function combineSignals(
   }
   return controller.signal;
 }
-
-type FetchUrlFailureResult = {
-  ok: false;
-  error: { code: "BLOCKED" | "INVALID_URL"; message: string };
-};

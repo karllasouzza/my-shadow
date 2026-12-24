@@ -94,7 +94,7 @@ export function useStreamingGeneration() {
         );
         return;
       }
-      if (!result.ok) {
+      if (!result.success) {
         onFailed(
           result.error,
           messageId,

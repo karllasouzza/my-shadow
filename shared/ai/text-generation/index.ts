@@ -3,13 +3,11 @@ export { TextEngine } from "./engine";
 export { getTextEngine } from "./singleton";
 
 // Types
-export { fail, ok } from "./types";
 export type {
     CompletionOutput,
-    CompletionTimings, ContextConfig, EngineError,
-    EngineErrorCode, EngineState,
+    CompletionTimings, ContextConfig, EngineState,
     GenerateOptions, JSONSchemaObject, LoadedModel, Message,
-    MessageRole, ModelId, Result, StreamAccumulator, StreamEvent, ToolCall, ToolDefinitionForEngine,
+    MessageRole, ModelId, StreamAccumulator, StreamEvent, ToolCall, ToolDefinitionForEngine,
     ToolResultForEngine
 } from "./types";
 

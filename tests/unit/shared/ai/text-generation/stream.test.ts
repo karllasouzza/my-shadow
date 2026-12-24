@@ -43,7 +43,7 @@ describe("stream", () => {
     });
     const result = await runStream(context, messages, {}, {});
 
-    expect(result.ok && result.data.timings).toMatchObject({
+    expect(result.success && result.data.timings).toMatchObject({
       cachedTokens: 1040,
       promptTokens: 60,
       generatedTokens: 80,
@@ -68,7 +68,7 @@ describe("stream", () => {
     );
     const result = await runStream(context, messages, {}, {});
 
-    expect(result.ok && result.data.toolCalls.map((c) => c.function)).toEqual([
+    expect(result.success && result.data.toolCalls.map((c) => c.function)).toEqual([
       { name: "web_search", arguments: '{"query":"x"}' },
     ]);
   });
@@ -102,7 +102,7 @@ describe("stream", () => {
       {},
     );
 
-    expect(!result.ok && result.error.code).toBe("ABORTED");
+    expect(!result.success && result.error.code).toBe("ABORTED");
     expect(stops()).toBeGreaterThan(0);
     expect(events).toEqual([]);
   });

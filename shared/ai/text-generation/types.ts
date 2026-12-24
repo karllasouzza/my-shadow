@@ -1,44 +1,8 @@
+import type { AppError } from "@/shared/utils/app-error";
 import type { ContextParams } from "llama.rn";
 
 // ─── Branded Types ───
 export type ModelId = string & { readonly __brand: "ModelId" };
-
-// ─── Error Types ───
-export type EngineErrorCode =
-  | "MODEL_NOT_LOADED"
-  | "LOAD_FAILED"
-  | "OOM"
-  | "BUSY"
-  | "MESSAGE_TOO_LONG"
-  | "INSUFFICIENT_MEMORY"
-  | "GENERATION_FAILED"
-  | "ABORTED"
-  | "EMPTY_RESPONSE"
-  | "INVALID_CONFIG"
-  | "UNKNOWN";
-
-export interface EngineError {
-  readonly code: EngineErrorCode;
-  readonly message: string;
-  readonly cause?: unknown;
-}
-
-// ─── Result Type ───
-export type Result<T> =
-  | { readonly ok: true; readonly data: T }
-  | { readonly ok: false; readonly error: EngineError };
-
-export function ok<T>(data: T): Result<T> {
-  return { ok: true, data };
-}
-
-export function fail(
-  code: EngineErrorCode,
-  message: string,
-  cause?: unknown,
-): Result<never> {
-  return { ok: false, error: { code, message, cause } };
-}
 
 // ─── Stream Events (discriminated union) ───
 export type StreamEvent =
@@ -47,7 +11,7 @@ export type StreamEvent =
   /** Sent before the answer: oldest messages the model will not read. */
   | { readonly type: "context"; readonly cutMessages: number }
   | { readonly type: "done"; readonly output: CompletionOutput }
-  | { readonly type: "error"; readonly error: EngineError };
+  | { readonly type: "error"; readonly error: AppError };
 
 // ─── Tool Call Types ───
 export interface ToolCall {

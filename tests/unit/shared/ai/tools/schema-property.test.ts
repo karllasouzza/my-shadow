@@ -135,7 +135,7 @@ describe("Tool definition schema property tests", () => {
               inputSchema: { type: "object", properties: {} },
               handler: async () => toolOk(undefined),
             });
-            expect(result.ok ? "" : result.error.message).toContain(
+            expect(result.success ? "" : result.error.message).toContain(
               `Tool "${name}" is already registered`,
             );
           },
@@ -171,8 +171,8 @@ describe("Tool definition schema property tests", () => {
 
             // Invariant: execute should never throw
             expect(result).toBeDefined();
-            expect(typeof result.ok).toBe("boolean");
-            if (result.ok) {
+            expect(typeof result.success).toBe("boolean");
+            if (result.success) {
               expect(result.source).toBe("test");
             }
           },

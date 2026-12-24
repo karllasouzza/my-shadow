@@ -53,9 +53,9 @@ mock.module("@/shared/ai/text-generation", () => ({
     getState: () => ({ modelId: null }),
     loadModel: async (modelId: string, path: string, fileSizeBytes: number) => {
       aiRuntimeLoadModelCalls.push({ modelId, path, fileSizeBytes });
-      return { ok: true, data: { id: modelId } };
+      return { success: true, data: { id: modelId } };
     },
-    unloadModel: async () => ({ ok: true }),
+    unloadModel: async () => ({ success: true }),
   }),
 }));
 

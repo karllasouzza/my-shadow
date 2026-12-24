@@ -1,3 +1,4 @@
+import { fail, ok, type Result } from "@/shared/utils/app-error";
 import type { LlamaContext, NativeCompletionResult, TokenData } from "llama.rn";
 import { aiDebug, aiInfo } from "../log";
 import { STOP_WORDS } from "./constants";
@@ -11,9 +12,6 @@ import {
   Message,
   StreamAccumulator,
   StreamEvent,
-  fail,
-  ok,
-  type Result,
 } from "./types";
 
 export function createAccumulator(): StreamAccumulator {

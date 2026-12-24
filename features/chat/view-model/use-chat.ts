@@ -120,7 +120,7 @@ export function useChat() {
       const result = await toolEngine.execute(name, params, {
         requestConsent,
       });
-      if (result.ok) {
+      if (result.success) {
         return { success: true, data: result.data };
       }
       return {

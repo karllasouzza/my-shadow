@@ -1,14 +1,13 @@
 import { generateUUID } from "@/shared/random-id";
+import { fail, ok, type Result } from "@/shared/utils/app-error";
 import { aiInfo } from "../log";
 import type {
     CompletionOutput,
     GenerateOptions,
     Message,
-    Result,
     ToolCall,
     ToolResultForEngine,
 } from "./types";
-import { fail, ok } from "./types";
 
 interface ToolExecutionResult {
   readonly toolCallId: string;
@@ -130,7 +129,7 @@ export async function runToolPipeline(
     }
 
     const result = await completionFn(history);
-    if (!result.ok) return result;
+    if (!result.success) return result;
 
     lastResult = result.data;
 

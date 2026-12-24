@@ -63,7 +63,7 @@ function fakeEngine() {
       };
       options.onEvent?.({ type: "text", token: "resposta" });
       options.onEvent?.({ type: "done", output });
-      return { ok: true, data: output };
+      return { success: true, data: output };
     },
   };
   return { sent, engine: engine as unknown as TextEngine };
