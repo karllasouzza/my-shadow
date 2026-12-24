@@ -26,11 +26,15 @@ mock.module("@/features/voice/service/microphone-access", () => ({
   askForMicrophone: async () => blocker,
   setRecordingMode: async () => {},
 }));
+let hear: (text: string) => void = () => {};
 mock.module("@/features/voice/service/dictation", () => ({
-  startDictation: async () => ({
-    loaded: Promise.resolve(loaded),
-    dictation: { finish: () => answer(), cancel: () => void cancels++ },
-  }),
+  startDictation: async (onText: typeof hear) => {
+    hear = onText;
+    return {
+      loaded: Promise.resolve(loaded),
+      dictation: { finish: () => answer(), cancel: () => void cancels++ },
+    };
+  },
 }));
 
 const { useVoiceInput } =
@@ -67,6 +71,9 @@ describe("useVoiceInput", () => {
   it("grava, transcreve e entrega o texto", async () => {
     await tap();
     expect(input.status).toBe("recording");
+    act(() => hear("Comprar"));
+    expect(input.partialTranscript).toBe("Comprar");
+    expect(texts).toEqual([]);
     await tap();
     expect(texts).toEqual(["Comprar pão"]);
     expect(input).toMatchObject({ status: "idle", errorMessage: null });

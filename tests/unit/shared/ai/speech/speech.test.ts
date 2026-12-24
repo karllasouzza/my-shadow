@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 const MB = 1024 ** 2;
 const NEEDED = (810 + 280 + 400) * MB;
 
-const phone = { memory: NEEDED, hasPack: true, whisper: ["whisper-base"] };
+const phone = {
+  memory: NEEDED,
+  hasPack: true,
+  isTrial: false,
+  whisper: ["whisper-base"],
+};
 const calls: string[] = [];
 let breaksSpeaking = false;
 let isWhisperOpen = false;
@@ -36,6 +41,10 @@ mock.module("@/shared/ai/models", () => ({
   ],
   isVoicePackDownloaded: () => phone.hasPack,
   getVoicePath: (part: string) => part,
+  getListeningModel: () => ({
+    path: phone.isTrial ? "trial" : "listening",
+    isTrial: phone.isTrial,
+  }),
   getAvailableModels: async () => ({
     success: true,
     data: phone.whisper.map((id) => ({ id })),
@@ -85,6 +94,7 @@ beforeEach(async () => {
   Object.assign(phone, {
     memory: NEEDED,
     hasPack: true,
+    isTrial: false,
     whisper: ["whisper-base"],
   });
   calls.length = 0;
@@ -101,6 +111,13 @@ describe("speech", () => {
     phone.memory = NEEDED - 1;
     expect(await loadSpeech()).toEqual({ success: true, data: "light" });
     expect(calls).not.toContain("load listening");
+  });
+
+  it("a escuta em teste exige menos memória", async () => {
+    phone.isTrial = true;
+    phone.memory = NEEDED - 500 * MB;
+    expect(await loadSpeech()).toEqual({ success: true, data: "full" });
+    expect(calls).toEqual(["load trial", "load speaking"]);
   });
 
   it("usa o Whisper quando a memória não basta", async () => {

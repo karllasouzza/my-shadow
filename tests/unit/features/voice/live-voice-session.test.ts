@@ -270,4 +270,32 @@ describe("live-voice-session", () => {
       "listening",
     ]);
   });
+
+  it("mostra o que a pessoa diz enquanto ela fala, e desfaz se era ruído", async () => {
+    let options!: Parameters<VoiceSessionDeps["listen"]>[0];
+    const { session } = setup([], {
+      listen: (given) => {
+        options = given;
+        return untilAborted(given.signal);
+      },
+    });
+    session.start("Como foi seu dia?");
+    await settle();
+    options.onSpeechStart();
+    options.onText!("Foi bom");
+    expect(session.getState()).toMatchObject({
+      phase: "hearing",
+      heard: "Foi bom",
+      reply: "",
+    });
+    options.onNoise();
+    expect(session.getState()).toMatchObject({
+      phase: "listening",
+      heard: "",
+      reply: "Como foi seu dia?",
+    });
+    session.pause();
+    options.onText!("tarde demais");
+    expect(session.getState().heard).toBe("");
+  });
 });

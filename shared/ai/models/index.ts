@@ -16,9 +16,11 @@ export { ensureModelsDirectory, getModelPath } from "./paths";
 export type * from "./types";
 export {
   downloadVoicePack,
+  getListeningModel,
   getVoicePath,
   isVoicePackDownloaded,
   removeVoicePack,
+  setTrialListening,
   VOICE_PACK_BYTES,
   VOICE_PACK_FILES,
 } from "./voice-pack";

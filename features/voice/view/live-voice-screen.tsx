@@ -14,6 +14,7 @@ import {
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { router, useLocalSearchParams } from "expo-router";
 import { MessageCircle, X } from "lucide-react-native";
+import { useRef } from "react";
 import { Linking, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -121,6 +122,7 @@ export function LiveVoiceScreen() {
     question,
   });
   const { state, blocker } = voice;
+  const textRef = useRef<ScrollView>(null);
 
   const close = () => {
     const id = voice.getConversationId();
@@ -166,7 +168,7 @@ export function LiveVoiceScreen() {
         >
           <Icon as={X} className="size-6 text-wall-foreground" />
         </Button>
-        {(state?.heard || conversationId) && (
+        {voice.getConversationId() && (
           <Button variant="ghost" onPress={close}>
             <Icon as={MessageCircle} className="size-5 text-wall-foreground" />
             <Text className="text-wall-foreground">Ver por escrito</Text>
@@ -200,7 +202,12 @@ export function LiveVoiceScreen() {
         </View>
 
         <ScrollView
+          ref={textRef}
           className="mt-4 flex-1"
+          onContentSizeChange={() => {
+            // The newest words stay in sight while the person talks
+            if (state?.phase === "hearing") textRef.current?.scrollToEnd();
+          }}
           contentContainerStyle={{ paddingHorizontal: 24, gap: 12 }}
         >
           {!blocker && state?.heard ? (

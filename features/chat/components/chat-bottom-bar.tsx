@@ -115,8 +115,8 @@ function ChatBottomBar({
           <View className="flex-row items-end gap-1">
             {/* Text Input — shows partial transcript (italic/dimmed) while recording */}
             <AutoResizingInput
-              value={isRecording ? partialTranscript : value}
-              onChangeText={isRecording ? () => {} : onChangeText}
+              value={isVoiceBusy ? partialTranscript : value}
+              onChangeText={isVoiceBusy ? () => {} : onChangeText}
               minHeight={24}
               placeholder={
                 isGenerating

@@ -37,14 +37,23 @@ const reportCat = (isVisible: boolean) => {
 
 /** Opened by scripts/perf/android.mjs, which reads the events in the log. */
 export function PerfScreen() {
-  const { step, model, folder, recordings, cat } = useLocalSearchParams<{
-    step: "session" | "reopened" | "checks" | "voice" | "stories" | "import";
+  const { step, model, folder, recordings, cat, trial } = useLocalSearchParams<{
+    step:
+      | "session"
+      | "reopened"
+      | "checks"
+      | "voice"
+      | "stories"
+      | "import"
+      | "listening";
     model: string;
     folder?: string;
     /** Names of the files, separated by commas. */
     recordings?: string;
     /** "1" to have the animated cat on the screen during the measurement. */
     cat?: string;
+    /** Folder of the listening model in test, or empty to stop using it. */
+    trial?: string;
   }>();
   const [status, setStatus] = useState("Medindo…");
 
@@ -60,6 +69,11 @@ export function PerfScreen() {
     };
 
     const run = async () => {
+      if (step === "listening") {
+        const { setTrialListening } = await import("@/shared/ai/models");
+        setTrialListening(trial || null);
+        return emit({ event: "done" });
+      }
       if (step === "import") {
         await importModel(model);
         // The choice is saved a moment later, and "done" closes the app
@@ -93,7 +107,7 @@ export function PerfScreen() {
     run().catch((error: Error) =>
       emit({ event: "error", message: error.message }),
     );
-  }, [step, model, folder, recordings]);
+  }, [step, model, folder, recordings, trial]);
 
   return (
     <View className="flex-1 bg-background p-6 justify-center">

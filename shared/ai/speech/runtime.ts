@@ -7,6 +7,7 @@ import { aiError, aiInfo } from "@/shared/ai/log";
 import {
   autoLoadLastModel,
   getAvailableModels,
+  getListeningModel,
   getVoicePath,
   isVoicePackDownloaded,
   loadModel,
@@ -21,6 +22,7 @@ export type Listening = "full" | "light";
 const MB = 1024 ** 2;
 /** Peaks measured on a Snapdragon 695 with 12 seconds of speech. */
 const LISTENING_BYTES = 810 * MB;
+const TRIAL_LISTENING_BYTES = 310 * MB;
 const SPEAKING_BYTES = 280 * MB;
 /** Left for the rest of the phone, so Android does not close the app. */
 const SPARE_BYTES = 400 * MB;
@@ -93,12 +95,13 @@ export function loadSpeaking(): Promise<Result<void>> {
 async function openListening(neededLater: number): Promise<Listening | null> {
   if (listening) return listening;
   const available = getAvailableMemory() ?? 0;
+  const { path, isTrial } = getListeningModel();
+  const needed = isTrial ? TRIAL_LISTENING_BYTES : LISTENING_BYTES;
   const isFull =
-    isVoicePackDownloaded() &&
-    available >= LISTENING_BYTES + neededLater + SPARE_BYTES;
-  aiInfo("SPEECH:load", `full=${isFull}`, { available });
+    isVoicePackDownloaded() && available >= needed + neededLater + SPARE_BYTES;
+  aiInfo("SPEECH:load", `full=${isFull}`, { available, isTrial });
   if (isFull) {
-    await native().loadListening(getVoicePath("listening"), THREADS);
+    await native().loadListening(path, THREADS);
   } else if (!(await loadWhisper())) {
     return null;
   }

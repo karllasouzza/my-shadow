@@ -2,8 +2,10 @@ import { FRAME_MS, SAMPLE_RATE } from "@/features/voice/model/turn-detector";
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 let calls: string[] = [];
+let shown: string[] = [];
 let heard: number[] = [];
 let loading: Promise<object> = Promise.resolve({ success: true });
+const opened = (data: string) => Promise.resolve({ success: true, data });
 mock.module("@/shared/ai/speech", () => ({
   loadListening: () => loading,
   releaseListening: async () => void calls.push("release"),
@@ -28,16 +30,20 @@ const quiet = () => new Int16Array(SIZE).fill(1);
 
 async function start() {
   let push: (frame: Int16Array) => void = () => {};
-  const { dictation } = await startDictation(async (onFrame) => {
-    push = onFrame;
-    return () => void calls.push("close");
-  });
+  const { dictation } = await startDictation(
+    (text) => void shown.push(text),
+    async (onFrame) => {
+      push = onFrame;
+      return () => void calls.push("close");
+    },
+  );
   return { dictation, push: (frame: Int16Array) => push(frame) };
 }
 
 beforeEach(() => {
   calls = [];
   heard = [];
+  shown = [];
   loading = Promise.resolve({ success: true });
 });
 
@@ -62,6 +68,28 @@ describe("dictation", () => {
     for (let i = 0; i < 300; i++) push(i === 170 ? quiet() : voice());
     expect(await dictation.finish()).toBe("parte 1 parte 2");
     expect(heard).toEqual([170 * SIZE, 130 * SIZE]);
+  });
+
+  it("mostra o texto enquanto a pessoa fala, e entrega o da fala inteira", async () => {
+    loading = opened("full");
+    const { dictation, push } = await start();
+    await Bun.sleep(1);
+    for (let i = 0; i < 8; i++) push(voice());
+    await Bun.sleep(1);
+    expect(shown).toEqual(["parte 1"]);
+    for (let i = 0; i < 4; i++) push(voice());
+    expect(await dictation.finish()).toBe("parte 2");
+    expect(heard).toEqual([8 * SIZE, 12 * SIZE]);
+  });
+
+  it("não mostra ao vivo com o Whisper, que é lento", async () => {
+    loading = opened("light");
+    const { dictation, push } = await start();
+    await Bun.sleep(1);
+    for (let i = 0; i < 20; i++) push(voice());
+    await Bun.sleep(1);
+    expect(shown).toEqual([]);
+    dictation.cancel();
   });
 
   it("cancelar não transcreve", async () => {

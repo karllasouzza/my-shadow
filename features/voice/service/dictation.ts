@@ -1,4 +1,8 @@
-import { FRAME_MS, frameLevel } from "@/features/voice/model/turn-detector";
+import {
+  FRAME_MS,
+  LIVE_FRAMES,
+  frameLevel,
+} from "@/features/voice/model/turn-detector";
 import {
   joinFrames,
   openMicrophone,
@@ -28,28 +32,58 @@ function quietestFrame(frames: readonly Int16Array[]): number {
 
 /**
  * Records until `finish`, however long. The model is opened while the person
- * talks, so nothing is lost, and the audio stays in memory only.
+ * talks, so nothing is lost, and the audio stays in memory only. `onText` gets
+ * everything understood so far, while the person talks.
  */
 export async function startDictation(
+  onText: (text: string) => void,
   openAudio = openMicrophone,
 ): Promise<{ loaded: Promise<Result<unknown>>; dictation: Dictation }> {
   const stop = new AbortController();
   let frames: Int16Array[] = [];
   const pieces: string[] = [];
+  let canShow = false;
+  let shownFrames = 0;
 
   const close = await openAudio((frame) => {
     frames.push(frame);
-    if (frames.length < PIECE_FRAMES) return;
+    if (frames.length < PIECE_FRAMES) {
+      if (canShow && frames.length - shownFrames >= LIVE_FRAMES) show();
+      return;
+    }
     const cut = quietestFrame(frames);
     understand(frames.slice(0, cut));
     frames = frames.slice(cut);
+    shownFrames = 0;
   });
 
   const loaded = loadListening();
   /** One piece at a time, in order. */
   let work: Promise<void> = loaded.then((result) => {
     if (!result.success) throw new Error(result.error.message);
+    // Whisper is too slow to follow the person
+    canShow = result.data === "full";
   });
+  /** Only for the screen: the whole piece is understood later. */
+  const show = () => {
+    canShow = false;
+    shownFrames = frames.length;
+    const audio = joinFrames(frames);
+    work = work.then(async () => {
+      try {
+        if (stop.signal.aborted) return;
+        const text = await transcribeTurn(audio, stop.signal);
+        if (!stop.signal.aborted) {
+          onText([...pieces, text].filter(Boolean).join(" "));
+        }
+      } catch {
+        // The piece tells what went wrong
+      } finally {
+        canShow = true;
+      }
+    });
+    work.catch(() => {});
+  };
   const understand = (piece: Int16Array[]) => {
     work = work.then(async () => {
       if (stop.signal.aborted) return;
