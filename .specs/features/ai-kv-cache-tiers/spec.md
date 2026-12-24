@@ -319,9 +319,9 @@ Feitos em 2026-12-23, depois da aprovação, e apresentados à Karlla no relató
 | KVT-51 | P2: Módulos de IA | T16 | In Tasks |
 | KVT-52 | P2: Módulos de IA | T18 | In Tasks |
 | KVT-53 | P2: Módulos de IA | T17 | In Tasks |
-| KVT-54 | P2: Preparar o cache | T15 | In Tasks |
-| KVT-55 | P2: Preparar o cache | T15 | In Tasks |
-| KVT-56 | P2: Preparar o cache | T15 | In Tasks |
+| KVT-54 | P2: Preparar o cache | T15 | Implementing |
+| KVT-55 | P2: Preparar o cache | T15 | Implementing |
+| KVT-56 | P2: Preparar o cache | T15 | Implementing |
 | KVT-57 | P2: Atualizar o llama.rn | T1 | Implementing |
 | KVT-58 | P2: Atualizar o llama.rn | T1 | Implementing |
 | KVT-59 | Edge Cases | T5 | Implementing |

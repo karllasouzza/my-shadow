@@ -11,7 +11,7 @@ import {
 } from "./config";
 import { fitMessages } from "./context-window";
 import { canRetry, degradeConfig, isOOMError } from "./oom-recovery";
-import { countPromptTokens, runStream } from "./stream";
+import { countPromptTokens, createStreamConfig, runStream } from "./stream";
 import { runToolPipeline } from "./tool-execution";
 import type {
   CompletionOutput,
@@ -22,6 +22,7 @@ import type {
   Message,
   ModelId,
   Result,
+  ToolDefinitionForEngine,
 } from "./types";
 import { fail, ok } from "./types";
 
@@ -37,6 +38,13 @@ interface InternalState {
 
 /** A smaller gain than this does not pay for writing the file again. */
 const MIN_NEW_TOKENS_TO_SAVE = 256;
+
+/** A quick follow-up should not find the engine busy preparing. */
+const IDLE_BEFORE_PREPARING_MS = 1000;
+const STOP_RETRY_MS = 20;
+
+/** Templates format an answer differently while it is the last message. */
+const NEXT_USER_MESSAGE: Message = { role: "user", content: "" };
 
 /** The conversation whose tokens are in the context. */
 interface ActiveCache {
@@ -76,6 +84,8 @@ export class TextEngine {
   /** Tail of the native calls: the context accepts one at a time. */
   private nativeCalls: Promise<unknown> = Promise.resolve();
   private isCompleting = false;
+  private isPreparing = false;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private cache = emptyCache();
 
   // ─── Lifecycle Methods ───
@@ -118,6 +128,7 @@ export class TextEngine {
     const start = Date.now();
     aiInfo("UNLOAD:start", `modelId=${this.state.modelId}`);
     try {
+      void this.stopPreparing();
       if (this.isCompleting) await this.cancel();
       await this.exclusive(async () => {
         await this.saveCache();
@@ -145,6 +156,17 @@ export class TextEngine {
   async persistCache(): Promise<void> {
     if (this.generation) return;
     await this.exclusive(() => this.saveCache());
+  }
+
+  /** Reads the definitions right after loading, before the first message. */
+  async prepareTools(tools: readonly ToolDefinitionForEngine[]): Promise<void> {
+    const toolDefs = this.toToolDefs(tools);
+    if (!toolDefs) return;
+    await this.exclusive(async () => {
+      const hasConversation = this.cache.conversationId !== undefined;
+      if (hasConversation || this.cache.tokens > 0) return;
+      await this.prepare([NEXT_USER_MESSAGE], {}, toolDefs);
+    });
   }
 
   /** Call it when a conversation is deleted. */
@@ -380,8 +402,11 @@ export class TextEngine {
       this.wasCancelled || options.abortSignal?.aborted === true;
     const generation = this.generateWithRecovery(messages, options);
     this.generation = generation;
+    void this.stopPreparing();
     try {
-      return await generation;
+      const result = await generation;
+      if (result.ok) this.prepareWhenIdle(messages, result.data.text, options);
+      return result;
     } finally {
       this.generation = null;
     }
@@ -447,17 +472,7 @@ export class TextEngine {
       const context = this.state.context!;
       const config = this.state.config!;
 
-      const toolDefs =
-        options.tools && this.state.isToolUseSupported
-          ? options.tools.map((t) => ({
-              type: "function" as const,
-              function: {
-                name: t.name,
-                description: t.description,
-                parameters: t.inputSchema,
-              },
-            }))
-          : undefined;
+      const toolDefs = this.toToolDefs(options.tools);
 
       // If tool calls are enabled, use the pipeline
       if (options.onToolCall && toolDefs) {
@@ -496,6 +511,85 @@ export class TextEngine {
         this.isCompleting = false;
       }
     });
+  }
+
+  private toToolDefs(tools?: readonly ToolDefinitionForEngine[]) {
+    if (!tools || !this.state.isToolUseSupported) return undefined;
+    return tools.map((tool) => ({
+      type: "function" as const,
+      function: {
+        name: tool.name,
+        description: tool.description,
+        parameters: tool.inputSchema,
+      },
+    }));
+  }
+
+  private prepareWhenIdle(
+    messages: readonly Message[],
+    answer: string,
+    options: GenerateOptions,
+  ): void {
+    const history: Message[] = [
+      ...messages,
+      { role: "assistant", content: answer },
+      NEXT_USER_MESSAGE,
+    ];
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      void this.exclusive(async () => {
+        if (this.cache.conversationId !== options.conversationId) return;
+        await this.prepare(history, options, this.toToolDefs(options.tools));
+      });
+    }, IDLE_BEFORE_PREPARING_MS);
+  }
+
+  /** Leaves the messages in the cache without generating anything. */
+  private async prepare(
+    messages: readonly Message[],
+    options: GenerateOptions,
+    toolDefs?: unknown[],
+  ): Promise<void> {
+    const { context, config } = this.state;
+    if (!context || !config || this.generation) return;
+    this.isPreparing = true;
+    const start = Date.now();
+    try {
+      const fit = await fitMessages(
+        messages,
+        (candidate) => countPromptTokens(context, candidate, options, toolDefs),
+        config.n_ctx!,
+        this.cache.cut,
+      );
+      if (!fit || this.generation) return;
+      this.cache.cut = fit.cut;
+      const result = await context.completion({
+        ...createStreamConfig(fit.messages, options, config, toolDefs),
+        // The token is discarded. With 0 the engine would add the time spent
+        // here to the measurements of the next request
+        n_predict: 1,
+        add_generation_prompt: false,
+      });
+      this.cache.tokens = result.tokens_cached;
+      aiInfo("CACHE:prepared", `tokens=${result.tokens_cached}`, {
+        ms: Date.now() - start,
+        interrupted: result.interrupted,
+      });
+    } catch (error) {
+      aiWarn("CACHE:prepare-failed", (error as Error)?.message);
+      await this.discardCache(context);
+    } finally {
+      this.isPreparing = false;
+    }
+  }
+
+  private async stopPreparing(): Promise<void> {
+    clearTimeout(this.idleTimer);
+    // A stop that comes just before the native call starts is lost
+    while (this.isPreparing) {
+      await this.state.context?.stopCompletion();
+      await new Promise((resolve) => setTimeout(resolve, STOP_RETRY_MS));
+    }
   }
 
   /** After a failure the tokens in the context can't be trusted. */
