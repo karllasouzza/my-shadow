@@ -83,13 +83,14 @@ mock.module("llama.rn", () => ({
 mock.module("whisper.rn", () => ({ initWhisper: native.whisper.initWhisper }));
 
 mock.module("react-native-mmkv", () => ({
-  createMMKV: ({ encryptionKey }: { encryptionKey?: string } = {}) => {
+  createMMKV: (config?: { encryptionKey?: string }) => {
     const data = new Map<string, string>();
     return {
-      isEncrypted: !!encryptionKey,
+      isEncrypted: config?.encryptionKey !== undefined,
+      contains: (key: string) => data.has(key),
+      trim: () => {},
       set: (key: string, value: string) => void data.set(key, value),
       getString: (key: string) => data.get(key),
-      contains: (key: string) => data.has(key),
       getAllKeys: () => [...data.keys()],
       remove: (key: string) => data.delete(key),
       delete: (key: string) => data.delete(key),
