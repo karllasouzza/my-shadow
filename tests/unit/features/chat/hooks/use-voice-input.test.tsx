@@ -83,6 +83,16 @@ describe("useVoiceInput", () => {
     act(() => screen.unmount());
   });
 
+  it("explica quando a transcrição falha", async () => {
+    answer = () => Promise.reject(new Error("broken"));
+    await tap();
+    await tap();
+    expect(texts).toEqual([]);
+    expect(input.status).toBe("idle");
+    expect(input.errorMessage).toBe("Não consegui entender o áudio.");
+    act(() => screen.unmount());
+  });
+
   it("oferece o download quando não há modelo", async () => {
     loaded = { success: false, error: { code: "NOT_READY", message: "" } };
     await tap();

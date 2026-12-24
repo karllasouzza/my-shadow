@@ -7,7 +7,6 @@ export {
   requestConsent,
 } from "./consent";
 export { createFileTools, FILE_TOOLS } from "./handlers/device-files";
-export { DOCUMENT_TOOLS, documentTools } from "./handlers/documents";
 export { webSearchDefinition } from "./handlers/web-search";
 export type { ToolDefinition } from "./types";
 
