@@ -1,4 +1,5 @@
 import type { CompletionTimings } from "@/shared/ai/text-generation/types";
+import type { Risk } from "@/shared/safety";
 import type { ToolCall } from "llama.rn";
 
 export type MessageRole = "system" | "user" | "assistant" | "tool";
@@ -13,6 +14,8 @@ export interface ChatMessage {
   errorCode?: string;
   /** Memories the model read to write this answer. */
   memoryIds?: string[];
+  /** The app answered with help, and not the model. */
+  helpRisk?: Risk;
   createdAt: string;
   updatedAt?: string;
   _isStreaming?: boolean;
