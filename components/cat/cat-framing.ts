@@ -28,3 +28,10 @@ export const CURLED_UP: CatCamera = {
 
 /** Size of the pictures the full body images were cut from. */
 export const FULL_BODY_FRAME = { width: 1440, height: 1200 };
+
+/** The cat in the tall grass, with the left side free for text. */
+export const TALL_GRASS: CatCamera = {
+  fov: 24,
+  position: [-2.3, 2.45, 14.2],
+  target: [-3.6, 2.3, 0],
+};

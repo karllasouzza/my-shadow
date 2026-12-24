@@ -1,14 +1,20 @@
 import { Text } from "@/components/ui/text";
 import { useUserPreferences } from "@/context/user-preferences/context";
 import { rawColors } from "@/lib/themes";
-import type { ReactNode } from "react";
-import { View } from "react-native";
+import { useCallback, useState, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Polygon } from "react-native-svg";
+import { CatCanvas } from "./cat-canvas";
 import { CatFigure, type CatPose } from "./cat-figure";
+import { TALL_GRASS } from "./cat-framing";
 
 const SCENE_HEIGHT = 300;
 const CAT_HEIGHT = 205;
+/** Wider than most phones: the left side, which is only ground, gets cut. */
+const GRASS_WIDTH = 480;
+/** The heaviest scene of the cat. Turn it off here if phones cannot take it. */
+const HAS_TALL_GRASS = true;
 
 // Four window panes, slanted like light falling on the wall.
 const PANES = [
@@ -24,10 +30,30 @@ interface CatSceneProps {
   message: string;
   /** Rendered in the top right corner. */
   action?: ReactNode;
+  /**
+   * When given, a tap takes the cat for a walk in the tall grass and back, and
+   * this tells where it starts.
+   */
+  startsInGrass?: boolean;
 }
 
 /** The lilac wall with window light where the cat lives. */
-export function CatScene({ pose, title, message, action }: CatSceneProps) {
+export function CatScene({
+  pose,
+  title,
+  message,
+  action,
+  startsInGrass,
+}: CatSceneProps) {
+  const canWalk = HAS_TALL_GRASS && startsInGrass !== undefined;
+  const [wantsGrass, setWantsGrass] = useState(canWalk && startsInGrass);
+  const [isGrassVisible, setIsGrassVisible] = useState(false);
+  const [hasGrass, setHasGrass] = useState(canWalk);
+  const giveUpGrass = useCallback(() => {
+    setHasGrass(false);
+    setWantsGrass(false);
+  }, []);
+
   const insets = useSafeAreaInsets();
   const { theme, colorScheme } = useUserPreferences();
   const scheme = colorScheme === "dark" ? "dark" : "light";
@@ -39,7 +65,10 @@ export function CatScene({ pose, title, message, action }: CatSceneProps) {
       style={{ height: SCENE_HEIGHT + insets.top }}
     >
       <View className="absolute inset-x-0 bottom-0 h-14 bg-floor" />
-      <View className="absolute right-2" style={{ top: insets.top + 24 }}>
+      <View
+        className="absolute right-2"
+        style={{ top: insets.top + 24, opacity: isGrassVisible ? 0 : 1 }}
+      >
         <Svg width={254} height={186}>
           {PANES.map((points) => (
             <Polygon key={points} points={points} fill={beam} />
@@ -47,9 +76,38 @@ export function CatScene({ pose, title, message, action }: CatSceneProps) {
         </Svg>
       </View>
 
-      <View className="absolute bottom-7 right-2">
-        <CatFigure pose={pose} height={CAT_HEIGHT} animated />
-      </View>
+      {wantsGrass && (
+        <View
+          className="absolute bottom-0 right-0"
+          style={{
+            width: GRASS_WIDTH,
+            height: SCENE_HEIGHT,
+            pointerEvents: "none",
+          }}
+        >
+          <CatCanvas
+            state="natureza"
+            camera={TALL_GRASS}
+            onVisibleChange={setIsGrassVisible}
+            onUnavailable={giveUpGrass}
+          />
+        </View>
+      )}
+
+      {/* The cat stays inside until the grass is ready to be drawn. */}
+      <Pressable
+        className="absolute bottom-7 right-2"
+        style={{ opacity: isGrassVisible ? 0 : 1 }}
+        disabled={!hasGrass}
+        onPress={() => setWantsGrass(!wantsGrass)}
+        accessible={hasGrass}
+        accessibilityRole="button"
+        accessibilityLabel={
+          wantsGrass ? "Trazer o gato para casa" : "Levar o gato para passear"
+        }
+      >
+        <CatFigure pose={pose} height={CAT_HEIGHT} animated={!wantsGrass} />
+      </Pressable>
 
       <View
         className="absolute left-5 w-[40%] gap-2"

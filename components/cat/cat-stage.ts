@@ -20,7 +20,8 @@ export type CatState =
   | "escutando"
   | "refletindo"
   | "falando"
-  | "enrolado";
+  | "enrolado"
+  | "natureza";
 
 export interface CatStage {
   /** The cat and the camera move from where they are to the new state. */
@@ -209,6 +210,8 @@ export async function createCatStage(
     for (let i = 0; i < 60; i++) rig.atualizar(0.05, false);
     // The tail and the ears arrive late, so they need the cat in motion.
     for (let i = 0; i < 45; i++) rig.atualizar(1 / 30);
+    // Painted here, the toys of the opening do not delay the first frames.
+    paintToys();
     rig.estado(pose);
     for (let i = 0; i < 10; i++) rig.atualizar(0.05, false);
   };
