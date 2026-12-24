@@ -346,9 +346,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Rota só existe com o identificador `.perf`
-- [ ] Só usa conversas fictícias
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Rota só existe com o identificador `.perf`
+- [x] Só usa conversas fictícias
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
