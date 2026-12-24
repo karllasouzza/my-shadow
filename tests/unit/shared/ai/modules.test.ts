@@ -90,7 +90,8 @@ describe("modules", () => {
       /["']@\/shared\/ai\/[^/"']+\/[^"']+["']/.test(code),
     );
     expect(reachingInside.map(([path]) => path)).toEqual([]);
-  });
+    // Loading ESLint takes seconds when the computer is busy
+  }, 30_000);
 
   it("não há exportação sem uso", async () => {
     const app = await read("{app,features,modules,shared}/**/*.{ts,tsx}");
