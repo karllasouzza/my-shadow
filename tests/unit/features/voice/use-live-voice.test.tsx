@@ -76,6 +76,7 @@ mock.module("@/features/voice/service/transcriber", () => ({
   isTurnFinished: () => false,
 }));
 mock.module("@/features/voice/service/microphone", () => ({
+  openMicrophone: async () => () => {},
   createEars: () => ({
     listen: ({ signal, onText }: { signal: AbortSignal; onText?: object }) => {
       log.push("listen");
@@ -117,6 +118,9 @@ mock.module("@/features/voice/service/voice-models", () => ({
   },
 }));
 mock.module("@/shared/ai/speech", () => ({
+  cancelsEcho: () => false,
+  holdSpeaking() {},
+  resumeSpeaking() {},
   releaseSpeech: async () => void log.push("release"),
 }));
 mock.module("@/shared/ai/text-generation", () => ({

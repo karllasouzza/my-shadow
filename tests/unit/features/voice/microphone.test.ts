@@ -1,19 +1,22 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 let emit: (base64: string) => void = () => {};
+let opened: { audioSource: number }[] = [];
+let stops = 0;
 mock.module("@fugood/react-native-audio-pcm-stream", () => ({
   default: {
-    init: async () => {},
+    init: async (options: { audioSource: number }) => void opened.push(options),
     on: (_: string, listener: typeof emit) => {
       emit = listener;
       return { remove() {} };
     },
     start() {},
-    stop: async () => {},
+    stop: async () => void stops++,
   },
 }));
 
-const { createEars } = await import("@/features/voice/service/microphone");
+const { createEars, openMicrophone } =
+  await import("@/features/voice/service/microphone");
 
 const FRAME = 1_600;
 const settled = () => new Promise((resolve) => setTimeout(resolve, 1));
@@ -235,5 +238,67 @@ describe("microphone", () => {
     expect(jobs[1].frames).toBe(21);
     jobs[1].resolve("O começo e o fim.");
     expect(await text).toBe("O começo e o fim.");
+  });
+
+  it("usa a gravação com cancelamento de eco quando pedida (INT-01)", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    opened = [];
+    (await openMicrophone(() => {}, true))();
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    (await openMicrophone(() => {}))();
+    expect(opened.map(({ audioSource }) => audioSource)).toEqual([7, 6]);
+  });
+
+  it("fica aberto entre os turnos e fecha com a conversa (INT-01, INT-09)", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    opened = [];
+    stops = 0;
+    const run = new AbortController();
+    const ears = createEars(transcribe, () => {});
+    const listen = () =>
+      ears.listen({
+        signal: run.signal,
+        finish: new AbortController().signal,
+        onSpeechStart() {},
+        onNoise() {},
+        keepOpen: true,
+      });
+    const first = listen();
+    await settled();
+    await talk(10);
+    await silence(12);
+    expect(await first).toBeInstanceOf(Int16Array);
+    const second = listen();
+    await settled();
+    await talk(10);
+    await silence(12);
+    expect(await second).toBeInstanceOf(Int16Array);
+    expect([opened.length, stops]).toEqual([1, 0]);
+    // Also between two turns, when nobody is listening
+    run.abort();
+    expect(stops).toBe(1);
+  });
+
+  it("não conta o silêncio enquanto a Sombra fala (INT-06)", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    let isBusy = true;
+    let turn: Int16Array | null | undefined;
+    void createEars(transcribe, () => {})
+      .listen({
+        signal,
+        finish: new AbortController().signal,
+        onSpeechStart() {},
+        onNoise() {},
+        isBusy: () => isBusy,
+      })
+      .then((audio) => (turn = audio));
+    await settled();
+    await silence(600);
+    expect(turn).toBeUndefined();
+    isBusy = false;
+    await silence(449);
+    expect(turn).toBeUndefined();
+    await silence(1);
+    expect(turn).toBeNull();
   });
 });

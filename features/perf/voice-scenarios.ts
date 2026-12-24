@@ -9,14 +9,25 @@ import {
 } from "@/features/voice/model/turn-detector";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
 import { toStoryMessages } from "@/features/voice/model/story-request";
-import { createEars } from "@/features/voice/service/microphone";
+import {
+  createEars,
+  openMicrophone,
+} from "@/features/voice/service/microphone";
+import { askForMicrophone } from "@/features/voice/service/microphone-access";
 import { createSpeaker } from "@/features/voice/service/speaker";
 import {
   isTurnFinished,
   transcribeTurn,
 } from "@/features/voice/service/transcriber";
 import { getVoicePath, VOICE_PACK_FILES } from "@/shared/ai/models";
-import { loadSpeech, releaseSpeech, transcribe } from "@/shared/ai/speech";
+import {
+  cancelsEcho,
+  holdSpeaking,
+  loadSpeech,
+  releaseSpeech,
+  resumeSpeaking,
+  transcribe,
+} from "@/shared/ai/speech";
 import {
   voiceCacheId,
   type CompletionTimings,
@@ -189,6 +200,108 @@ export async function runStories({ engine, emit }: VoiceRun): Promise<void> {
       value: { ms: since(start), story, ...timings },
     });
   }
+}
+
+/** Loudness from which the detector may take a sound for a voice. */
+const HEARD_LEVEL = 0.01;
+
+/**
+ * The real microphone and the real loudspeaker, for some minutes of stories. In
+ * silence nothing may interrupt; with a person, each time they talk over her is
+ * one line. Only counts and times are reported, never what was said.
+ */
+export async function runTalkOver(
+  { engine, emit, folder }: VoiceRun,
+  minutes: number,
+): Promise<void> {
+  const blocked = await askForMicrophone();
+  if (blocked) throw new Error(blocked);
+  copyVoice(folder);
+  const loaded = await loadSpeech();
+  if (!loaded.success) throw new Error(loaded.error.message);
+  const hasOverlap = cancelsEcho();
+  const start = Date.now();
+  let loudSince = 0;
+  let heldAt = 0;
+  let stories = 0;
+  /** Nobody has to ask for the first story. */
+  let hasAsked = false;
+  const report = (name: string, value: object) =>
+    emit({ event: "check", name, value: { at: since(start), ...value } });
+
+  const ears = createEars(
+    transcribeTurn,
+    (level) => {
+      if (level <= HEARD_LEVEL) loudSince = 0;
+      else loudSince ||= Date.now();
+    },
+    (onFrame) => openMicrophone(onFrame, hasOverlap),
+    isTurnFinished,
+  );
+  const speaker = createSpeaker(() => report("perdeu o áudio", {}));
+  const session = new LiveVoiceSession({
+    listen: async (options) =>
+      hasAsked ? ears.listen(options) : new Int16Array(1),
+    transcribe: async (audio, signal) => {
+      if (hasAsked) return ears.understand(audio, signal);
+      hasAsked = true;
+      return STORIES[0];
+    },
+    reply: async (heard, signal, onText) => {
+      speaker.rest();
+      if (heldAt) {
+        const words = heard.split(/\s+/).filter(Boolean).length;
+        report("interrompida", { afterMs: since(heldAt), words });
+        heldAt = 0;
+      }
+      let written = "";
+      while (!signal.aborted && since(start) < minutes * 60_000) {
+        const before = written;
+        stories++;
+        const result = await engine.generate(
+          toStoryMessages(STORIES[stories % STORIES.length]),
+          {
+            enableThinking: false,
+            maxTokens: STORY_TOKENS,
+            isLongReply: true,
+            abortSignal: signal,
+            onEvent: (event) => {
+              if (event.type !== "text" || signal.aborted) return;
+              written += event.token;
+              onText(written);
+            },
+          },
+        );
+        if (!result.success || written === before) break;
+        written += "\n\n";
+      }
+      return { success: true };
+    },
+    prepareSpeech: speaker.prepare,
+    speak: speaker.speak,
+    stopSpeaking: speaker.stop,
+    overlap: hasOverlap
+      ? {
+          hold: () => {
+            holdSpeaking();
+            heldAt = Date.now();
+            report("calou", { frameToHoldMs: heldAt - loudSince });
+          },
+          resume: () => {
+            resumeSpeaking();
+            if (heldAt) report("retomou", { afterMs: since(heldAt) });
+            heldAt = 0;
+          },
+        }
+      : undefined,
+    onChange: () => {},
+  });
+  report("começou", { hasOverlap, listening: loaded.data });
+  session.start();
+  while (since(start) < minutes * 60_000) await wait(1_000);
+  session.pause();
+  report("terminou", { stories });
+  await releaseSpeech();
 }
 
 interface Conversation {

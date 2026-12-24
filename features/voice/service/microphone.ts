@@ -15,6 +15,8 @@ const LEAD_IN_FRAMES = 4;
 const IDLE_FRAMES = 45_000 / FRAME_MS;
 /** Android's MediaRecorder.AudioSource.VOICE_RECOGNITION. */
 const VOICE_RECOGNITION = 6;
+/** The one where Android takes the sound of the phone itself out. */
+const VOICE_COMMUNICATION = 7;
 /**
  * The native side frees the recorder on its own thread after the last read.
  * Opening it again before that would lose the new recorder.
@@ -41,13 +43,16 @@ export function joinFrames(frames: readonly Int16Array[]): Int16Array {
   return joined;
 }
 
-export async function openMicrophone(onFrame: (frame: Int16Array) => void) {
+export async function openMicrophone(
+  onFrame: (frame: Int16Array) => void,
+  cancelsEcho = false,
+) {
   await released;
   await AudioStream.init({
     sampleRate: SAMPLE_RATE,
     channels: 1,
     bitsPerSample: 16,
-    audioSource: VOICE_RECOGNITION,
+    audioSource: cancelsEcho ? VOICE_COMMUNICATION : VOICE_RECOGNITION,
     bufferSize: FRAME_BYTES,
     wavFile: "",
   });
@@ -77,13 +82,22 @@ interface Guess {
 export function createEars(
   transcribe: (audio: Int16Array, signal: AbortSignal) => Promise<string>,
   onLevel: (level: number) => void,
-  openAudio = openMicrophone,
+  openAudio: (
+    onFrame: (frame: Int16Array) => void,
+  ) => Promise<() => void> = openMicrophone,
   isFinished = soundsFinished,
 ) {
   let roomNoise: number | undefined;
   let guess: Guess | null = null;
   /** The model hears one audio at a time, so a late guess would delay others. */
   let isGuessing = false;
+  let closeAudio: (() => void) | null = null;
+  let receive: ((frame: Int16Array) => void) | null = null;
+
+  const close = () => {
+    closeAudio?.();
+    closeAudio = null;
+  };
 
   async function listen({
     signal,
@@ -91,6 +105,8 @@ export function createEars(
     onSpeechStart,
     onNoise,
     onText,
+    keepOpen,
+    isBusy,
   }: ListenOptions): Promise<Int16Array | null> {
     const detector = new TurnDetector(roomNoise);
     let frames: Int16Array[] = [];
@@ -153,7 +169,7 @@ export function createEars(
       settle(audio);
     };
 
-    const close = await openAudio((frame) => {
+    receive = (frame) => {
       const level = frameLevel(frame);
       onLevel(level);
       frames.push(frame);
@@ -178,7 +194,7 @@ export function createEars(
         end(joinFrames(frames));
       } else if (!talking) {
         frames = frames.slice(-LEAD_IN_FRAMES);
-        idleFrames += 1;
+        idleFrames = isBusy?.() ? 0 : idleFrames + 1;
         if (idleFrames >= IDLE_FRAMES) end(null);
       } else if (
         onText &&
@@ -189,7 +205,12 @@ export function createEars(
       ) {
         startLiveText();
       }
-    });
+    };
+    if (!closeAudio) {
+      closeAudio = await openAudio((frame) => receive?.(frame));
+      // The conversation can also stop between two turns
+      signal.addEventListener("abort", close, { once: true });
+    }
 
     const onAbort = () => end(null);
     const onFinish = () => {
@@ -204,7 +225,8 @@ export function createEars(
     } finally {
       signal.removeEventListener("abort", onAbort);
       finish.removeEventListener("abort", onFinish);
-      close();
+      receive = null;
+      if (!keepOpen || signal.aborted) close();
       onLevel(0);
       if (!paused && guess) (guess as Guess).isWhole = false;
       roomNoise = detector.roomNoise;

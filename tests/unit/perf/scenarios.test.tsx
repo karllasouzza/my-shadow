@@ -33,6 +33,7 @@ mock.module("@/components/cat/cat-canvas", () => ({ CatCanvas() {} }));
 // The voice step needs the native models of the phone
 mock.module("@/features/perf/voice-scenarios", () => ({
   runStories() {},
+  runTalkOver: async () => {},
   runVoice() {},
 }));
 
