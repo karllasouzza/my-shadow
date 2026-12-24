@@ -68,7 +68,11 @@ export function conversationFileName(
     .replace(/\s+/g, " ")
     .replace(/^[. ]+/, "");
   // By code point, so that an emoji is never cut in half.
-  const name = [...clean].slice(0, MAX_NAME_LENGTH).join("").trim();
+  // Long titles already come shortened, ending in "...".
+  const name = [...clean]
+    .slice(0, MAX_NAME_LENGTH)
+    .join("")
+    .replace(/[. …]+$/, "");
   const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   return `${name || "Conversa"} ${day}.txt`;
 }
