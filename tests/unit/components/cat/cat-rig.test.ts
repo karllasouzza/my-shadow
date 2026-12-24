@@ -15,6 +15,7 @@ const USED: Record<CatState, true> = {
   refletindo: true,
   falando: true,
   enrolado: true,
+  natureza: true,
 };
 
 type Tracks = Record<string, unknown>;
