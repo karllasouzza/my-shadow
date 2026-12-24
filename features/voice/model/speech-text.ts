@@ -4,6 +4,8 @@ import { spellOut } from "./spoken-numbers";
 const MIN_SENTENCE_LENGTH = 12;
 /** Text without punctuation is cut here, so the voice does not wait forever. */
 const MAX_SENTENCE_LENGTH = 220;
+/** The first words are shorter, because the person is waiting in silence. */
+const MAX_FIRST_LENGTH = 60;
 
 /** Turns written text into something that sounds right when read aloud. */
 export function toSpeakable(text: string): string {
@@ -25,20 +27,22 @@ const SENTENCE_END = /[.!?…]+["”»)]*(?=\s)|\n+/g;
 const FIRST_END = /[.!?…:;,]+["”»)]*(?=\s)|\n+/g;
 
 function findSentenceEnd(text: string, from: number): number {
-  const boundary = from === 0 ? FIRST_END : SENTENCE_END;
+  const isFirst = from === 0;
+  const boundary = isFirst ? FIRST_END : SENTENCE_END;
+  const longest = isFirst ? MAX_FIRST_LENGTH : MAX_SENTENCE_LENGTH;
   boundary.lastIndex = from;
 
   for (let match = boundary.exec(text); match; match = boundary.exec(text)) {
     const end = match.index + match[0].length;
     if (end - from >= MIN_SENTENCE_LENGTH) {
-      return end - from <= MAX_SENTENCE_LENGTH ? end : cutAtSpace(text, from);
+      return end - from <= longest ? end : cutAtSpace(text, from, longest);
     }
   }
-  return text.length - from > MAX_SENTENCE_LENGTH ? cutAtSpace(text, from) : -1;
+  return text.length - from > longest ? cutAtSpace(text, from, longest) : -1;
 }
 
-function cutAtSpace(text: string, from: number): number {
-  const limit = from + MAX_SENTENCE_LENGTH;
+function cutAtSpace(text: string, from: number, longest: number): number {
+  const limit = from + longest;
   const comma = text.lastIndexOf(", ", limit);
   if (comma > from + MIN_SENTENCE_LENGTH) return comma + 1;
   const space = text.lastIndexOf(" ", limit);

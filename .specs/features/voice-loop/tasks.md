@@ -482,6 +482,15 @@ Proof: run unit | (pass) use-live-voice > conta uma história sem limite de tama
 **C53** - A Sombra avisa, escreve a história inteira e só então lê (VOZ-53)
 Proof: run unit | (pass) live-voice-session > avisa, escreve a história inteira e só então começa a ler
 
+**C54** - O ditado do chat entrega o texto para revisar (VOZ-54)
+Proof: run unit | (pass) useVoiceInput > grava, transcreve e entrega o texto
+
+**C55** - Ditado sem texto explica e volta ao início (VOZ-55)
+Proof: run unit | (pass) useVoiceInput > volta ao início quando nada foi entendido
+
+**C56** - O texto espera enquanto a frase vira som (VOZ-56)
+Proof: `grep -q "if (text_paused)" patches/llama.rn@0.13.0.patch && grep -q "TextPause.during { model.generateWithConfig" modules/ai-native/android/src/main/java/expo/modules/ainative/SpeechEngine.kt`
+
 ---
 
 ## Handoff

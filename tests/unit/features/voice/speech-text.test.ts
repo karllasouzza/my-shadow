@@ -83,4 +83,13 @@ describe("speech-text", () => {
     const reader = new SentenceReader();
     expect(reader.finish("🎉🎉 ```let a = 1``` *** ")).toEqual([]);
   });
+
+  it("começa a falar antes quando a primeira frase é longa", () => {
+    const text =
+      "Eu entendo que esta semana foi corrida demais para você e que sobrou pouco tempo para descansar e ler. Depois a gente continua.";
+    const [first, ...rest] = new SentenceReader().finish(text);
+    expect(first.length).toBeLessThanOrEqual(60);
+    expect([first, ...rest].join(" ")).toBe(text);
+    expect(rest[0].length).toBeLessThanOrEqual(220);
+  });
 });
