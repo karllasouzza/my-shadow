@@ -1,8 +1,9 @@
 import UserPreferencesProvider from "@/context/user-preferences/provider";
 import "@/lib/reanimated-config";
+import { refreshWidgets } from "@/features/widgets/widget-task";
 import { PortalHost } from "@rn-primitives/portal";
 import { Stack } from "expo-router";
-import React from "react";
+import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -10,6 +11,10 @@ import { Toaster } from "sonner-native";
 import "../global.css";
 
 export default function RootLayout() {
+  useEffect(() => {
+    refreshWidgets().catch(() => {});
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>
@@ -43,6 +48,12 @@ export default function RootLayout() {
                 name="controle"
                 options={{
                   animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
+                name="falar"
+                options={{
+                  animation: "fade_from_bottom",
                 }}
               />
             </Stack>

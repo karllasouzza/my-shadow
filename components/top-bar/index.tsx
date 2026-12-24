@@ -142,7 +142,7 @@ export const TopBar = ({
             )}
 
             {/* Title */}
-            <Animated.View style={titleStyle} className="flex-1 min-w-0">
+            <Animated.View style={[{ flex: 1, minWidth: 0 }, titleStyle]}>
               <Text
                 className="font-display font-bold text-foreground text-2xl"
                 numberOfLines={1}

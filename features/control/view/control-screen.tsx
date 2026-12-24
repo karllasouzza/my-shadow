@@ -2,10 +2,13 @@ import { TopBar } from "@/components/top-bar";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { useHistory } from "@/features/history/view-model/use-history";
+import { addWidget, canAddWidgets } from "@/features/widgets/widget-task";
+import { QUESTION_WIDGET, VOICE_WIDGET } from "@/features/widgets/widgets";
 import { observer } from "@legendapp/state/react";
 import { router } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
 import { Pressable, ScrollView, View } from "react-native";
+import { toast } from "sonner-native";
 
 interface RowProps {
   title: string;
@@ -38,6 +41,13 @@ function conversationCount(count: number): string {
   return `${count} guardadas neste celular`;
 }
 
+async function pinWidget(name: string) {
+  const accepted = await addWidget(name).catch(() => false);
+  if (!accepted) {
+    toast.info("Segure um espaço vazio da tela inicial e procure por Sombra.");
+  }
+}
+
 export const ControlScreen = observer(function ControlScreen() {
   const { conversations } = useHistory();
 
@@ -65,6 +75,23 @@ export const ControlScreen = observer(function ControlScreen() {
         />
         <Row title="Avisos do celular" description="Ainda não leio" />
         <Row title="Uso dos apps" description="Ainda não vejo" />
+        {canAddWidgets && (
+          <>
+            <Text variant="h4" className="mt-8">
+              Na tela inicial do celular
+            </Text>
+            <Row
+              title="Falar com a Sombra"
+              description="Adicionar o atalho para conversar por voz"
+              onPress={() => pinWidget(VOICE_WIDGET)}
+            />
+            <Row
+              title="Pergunta do dia"
+              description="Adicionar uma pergunta nova a cada dia"
+              onPress={() => pinWidget(QUESTION_WIDGET)}
+            />
+          </>
+        )}
       </ScrollView>
     </View>
   );

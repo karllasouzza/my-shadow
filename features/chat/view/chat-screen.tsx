@@ -3,9 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import chatState$ from "@/database/chat";
 import ChatBottomBar from "@/features/chat/components/chat-bottom-bar";
+import { startVoiceConversation } from "@/features/chat/navigation";
+import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { useChat } from "@/features/chat/view-model/use-chat";
 import { observer } from "@legendapp/state/react";
 import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { AudioLines } from "lucide-react-native";
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -25,9 +28,10 @@ const ChatScreenInner = observer(function ChatScreenInner() {
 
   const insets = useSafeAreaInsets();
 
-  const { conversationId, openedAt } = useLocalSearchParams<{
+  const { conversationId, openedAt, pergunta } = useLocalSearchParams<{
     conversationId?: string;
     openedAt?: string;
+    pergunta?: string;
   }>();
   const request = `${conversationId ?? ""}:${openedAt ?? ""}`;
 
@@ -56,6 +60,8 @@ const ChatScreenInner = observer(function ChatScreenInner() {
           handledRequest.current = request;
           current.resetChatState();
           if (targetId && !conversationExists(targetId)) targetId = null;
+          const question = DAILY_QUESTIONS.find((known) => known === pergunta);
+          if (question) setInputText(`${question} `);
           if (targetId) await current.initChat(targetId);
         }
 
@@ -64,12 +70,17 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         current.refreshModelsOnFocus();
       };
       open();
-    }, [conversationId, request]),
+    }, [conversationId, pergunta, request]),
   );
 
   const handleNewConversation = useCallback(() => {
     chat.resetChatState();
   }, []);
+
+  const handleVoiceConversation = useCallback(() => {
+    chat.cancelGeneration();
+    startVoiceConversation(chat.conversationId);
+  }, [chat]);
 
   return (
     <View style={{ flex: 1 }} className="bg-background">
@@ -85,6 +96,14 @@ const ChatScreenInner = observer(function ChatScreenInner() {
           title={chat.hasContent ? chat.conversationTitle : "Conversar"}
           rightAction={
             <>
+              <Button
+                variant="ghost"
+                size="icon"
+                onPress={handleVoiceConversation}
+                accessibilityLabel="Conversar por voz"
+              >
+                <Icon as={AudioLines} className="size-5 text-foreground" />
+              </Button>
               <Link href="/models" asChild>
                 <Button variant="ghost" size="sm">
                   <Icon

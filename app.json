@@ -117,8 +117,48 @@
       "expo-image",
       "expo-web-browser",
       "expo-file-system",
-      "expo-audio",
-      "expo-asset"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "A Sombra usa o microfone para entender o que você fala. O áudio fica no aparelho.",
+          "enableBackgroundRecording": false
+        }
+      ],
+      "expo-asset",
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/gabarito/700Bold/Gabarito_700Bold.ttf",
+            "./node_modules/@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "SombraFalar",
+              "label": "Falar com a Sombra",
+              "description": "Um toque e a conversa por voz começa.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/images/widgets/falar.png"
+            },
+            {
+              "name": "SombraPergunta",
+              "label": "Pergunta do dia",
+              "description": "Uma pergunta por dia para pensar sobre você.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/images/widgets/pergunta.png",
+              "updatePeriodMillis": 21600000
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
