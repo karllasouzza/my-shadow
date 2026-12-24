@@ -18,7 +18,7 @@ import {
 } from "@/features/voice/view-model/use-live-voice";
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { router, useLocalSearchParams } from "expo-router";
-import { MessageCircle, X } from "lucide-react-native";
+import { MessageCircle, Mic, MicOff, X } from "lucide-react-native";
 import { useRef } from "react";
 import { Linking, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -179,9 +179,13 @@ export function LiveVoiceScreen() {
           ...PHASES[state.phase],
           message:
             state.notice ??
-            (state.phase === "speaking" && voice.canTalkOver
-              ? "Para me interromper, é só falar."
-              : null),
+            (voice.isMuted && state.phase !== "paused"
+              ? "Seu microfone está desligado. Ligue para eu ouvir você."
+              : state.phase === "speaking" && voice.canTalkOver
+                ? "Para me interromper, é só falar."
+                : null),
+          ...(voice.isMuted &&
+            state.phase === "listening" && { title: "Não estou ouvindo" }),
           ...(needsTouch && { action: "Interromper" }),
         }
       : {
@@ -269,16 +273,36 @@ export function LiveVoiceScreen() {
             {view.action && (
               <Button
                 size="lg"
-                className="flex-1"
+                className="flex-1 px-2"
                 onPress={blocker ? solveBlocker : act}
               >
                 <Text>{view.action}</Text>
               </Button>
             )}
             {state && !blocker && (
-              <Button size="lg" variant="outline" onPress={close}>
-                <Text>Encerrar</Text>
-              </Button>
+              <>
+                <Button
+                  variant={voice.isMuted ? "destructive" : "outline"}
+                  className="h-14 w-14 rounded-full px-0"
+                  onPress={() => voice.setMuted(!voice.isMuted)}
+                  accessibilityLabel={
+                    voice.isMuted ? "Ligar microfone" : "Desligar microfone"
+                  }
+                >
+                  <Icon
+                    as={voice.isMuted ? MicOff : Mic}
+                    className={cn("size-6", voice.isMuted && "text-white")}
+                  />
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="flex-1 px-2"
+                  onPress={close}
+                >
+                  <Text>Encerrar</Text>
+                </Button>
+              </>
             )}
           </View>
           <Text className="text-center text-sm text-muted-foreground">

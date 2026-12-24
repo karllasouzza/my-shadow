@@ -94,6 +94,11 @@ export function createEars(
   let closeAudio: (() => void) | null = null;
   let receive: ((frame: Int16Array) => void) | null = null;
 
+  let isMuted = false;
+  let isOpening = false;
+  /** What muting does to the turn being heard, if there is one. */
+  let current: { mute: () => void; unmute: () => void } | null = null;
+
   const close = () => {
     closeAudio?.();
     closeAudio = null;
@@ -101,6 +106,23 @@ export function createEars(
   const closeWith = (signal: AbortSignal) => {
     signal.removeEventListener("abort", close);
     close();
+  };
+  const open = async (signal: AbortSignal) => {
+    const isWanted = () => !isMuted && !signal.aborted;
+    if (isOpening) return;
+    isOpening = true;
+    try {
+      // Muting and unmuting again can happen while it opens
+      while (!closeAudio && isWanted()) {
+        const stop = await openAudio((frame) => receive?.(frame));
+        if (isWanted()) closeAudio = stop;
+        else stop();
+      }
+    } finally {
+      isOpening = false;
+    }
+    // The conversation can also stop between two turns
+    signal.addEventListener("abort", close, { once: true });
   };
 
   async function listen({
@@ -122,8 +144,10 @@ export function createEars(
     let shownFrames = 0;
     guess = null;
     let settle: (audio: Int16Array | null) => void = () => {};
-    const turn = new Promise<Int16Array | null>((resolve) => {
+    let fail: (error: unknown) => void = () => {};
+    const turn = new Promise<Int16Array | null>((resolve, reject) => {
       settle = resolve;
+      fail = reject;
     });
 
     const show = (text: string) => {
@@ -210,16 +234,16 @@ export function createEars(
         startLiveText();
       }
     };
-    if (!closeAudio) {
-      closeAudio = await openAudio((frame) => receive?.(frame));
-      // The conversation can also stop between two turns
-      signal.addEventListener("abort", close, { once: true });
-    }
-
     const onAbort = () => end(null);
     const onFinish = () => {
       if (talking) end(joinFrames(frames));
     };
+    current = {
+      // What was said before still counts
+      mute: onFinish,
+      unmute: () => void open(signal).catch(fail),
+    };
+    current.unmute();
     signal.addEventListener("abort", onAbort);
     finish.addEventListener("abort", onFinish);
     if (signal.aborted) onAbort();
@@ -230,6 +254,7 @@ export function createEars(
       signal.removeEventListener("abort", onAbort);
       finish.removeEventListener("abort", onFinish);
       receive = null;
+      current = null;
       if (!keepOpen || signal.aborted) closeWith(signal);
       onLevel(0);
       if (!paused && guess) (guess as Guess).isWhole = false;
@@ -239,6 +264,14 @@ export function createEars(
 
   return {
     listen,
+    /** Muted, nothing is recorded, and the phone shows the microphone as off. */
+    setMuted(value: boolean): void {
+      isMuted = value;
+      if (!value) return current?.unmute();
+      close();
+      onLevel(0);
+      current?.mute();
+    },
     /** Call it with the audio of the last turn. */
     async understand(audio: Int16Array, signal: AbortSignal): Promise<string> {
       const last = guess;
