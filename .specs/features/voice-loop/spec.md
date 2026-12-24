@@ -18,35 +18,35 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 
 ## Out of Scope
 
-| Feature | Reason |
-| --- | --- |
-| Interromper a Sombra falando por cima | Exige ouvir enquanto ela fala, com cancelamento de eco, que varia por aparelho. O toque para interromper continua |
-| Transcrição aparecendo palavra por palavra | O Parakeet transcreve o trecho inteiro. Como leva até 2 s, o ganho seria pequeno |
-| Outros idiomas | O app conversa em português |
-| Clonar ou treinar uma voz própria | As vozes 1 e 8 foram escolhidas pela Karlla |
-| Trocar o ditado do chat para o Parakeet | O ditado do chat continua com o Whisper. Trocar depois é outra decisão |
-| iOS | Não há aparelho para medir |
-| Mudar o desenho da tela de voz | É do redesign, PR 184. Aqui entram só os textos e a escolha da voz |
+| Feature                                    | Reason                                                                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Interromper a Sombra falando por cima      | Exige ouvir enquanto ela fala, com cancelamento de eco, que varia por aparelho. Feito depois, em `voice-barge-in` |
+| Transcrição aparecendo palavra por palavra | O Parakeet transcreve o trecho inteiro. Como leva até 2 s, o ganho seria pequeno                                  |
+| Outros idiomas                             | O app conversa em português                                                                                       |
+| Clonar ou treinar uma voz própria          | As vozes 1 e 8 foram escolhidas pela Karlla                                                                       |
+| Trocar o ditado do chat para o Parakeet    | O ditado do chat continua com o Whisper. Trocar depois é outra decisão                                            |
+| iOS                                        | Não há aparelho para medir                                                                                        |
+| Mudar o desenho da tela de voz             | É do redesign, PR 184. Aqui entram só os textos e a escolha da voz                                                |
 
 ---
 
 ## Assumptions & Open Questions
 
-| Assumption / decision | Chosen default | Rationale | Confirmed? |
-| --- | --- | --- | --- |
-| Tudo local | Nenhuma etapa usa internet nem o motor de voz do Android. A rede serve só para baixar os modelos | Karlla: "o foco tem que ser tudo local nada de depender do google ou nuvem" | y |
-| Responder em voz alta | Sem voz disponível, a conversa por voz não começa | Karlla: "o app tem que escutar e falar no modo de voz ta e não apenas escutar e soltar um texto na tela" | y |
-| Vozes | Supertonic 3, `sid 0` (feminina, voz 1) e `sid 5` (masculina, voz 8) | Karlla escolheu 1 e 8 pelas amostras | y |
-| Voz inicial | A voz 1, com troca nas configurações | Foi a primeira que ela escolheu. A mudar se ela preferir a 8 | y |
-| Modelo de transcrição | Parakeet TDT 0.6B v3 int8 (640 MB) | No aparelho foi de 2 a 8 vezes mais rápido que o Whisper Base e errou menos nas gravações dela | y |
-| Escuta leve | FastConformer em português da NVIDIA (129 MB), um download à parte que escuta no lugar do Parakeet | Karlla, 24/12/2026: "coloque como opção para dowload no app". Ela informou que a empresa compradora tem autorização da NVIDIA, porque a licença pública (CC BY-NC 4.0) proíbe uso comercial | y |
-| Texto ao vivo | O app transcreve de novo a cada 0,8 s, com o mesmo modelo, e a resposta usa a transcrição da fala inteira | Karlla, 24/12/2026: "e eu quero a transcrição em realtime". Um modelo de transcrição contínua seria mais um na memória | y |
-| Modelos mais leves | Se os três não couberem juntos, comparar modelos menores de escuta e fala em português antes de implementar o resto | Karlla: "se a memoria complicar, tente procurar modelos mais leves" | y |
-| Pouca memória livre | Usar o Whisper já baixado e avisar, no lugar do Parakeet | Abrir os três modelos sem memória faria o Android fechar o app | y |
-| Interrupção | Continua por toque | Falar por cima fica fora do escopo | y |
-| Passos do Supertonic | 5 | Com 3, a primeira palavra se perdeu na conferência. Com 8, demora 50% mais | y |
-| Espera no fim da fala | 0,7 s quando a frase parece terminada e 1,2 s nos outros casos | 1,2 s é a espera de hoje. A redução vale só onde o risco de cortar a pessoa é menor | y |
-| Código GPL | Nenhum componente GPL no app | O sherpa-onnx retirou o espeak-ng (GPL) na versão 2.0 e é todo Apache 2.0. As versões 1.x ficam de fora | y |
+| Assumption / decision | Chosen default                                                                                                      | Rationale                                                                                                                                                                                   | Confirmed? |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Tudo local            | Nenhuma etapa usa internet nem o motor de voz do Android. A rede serve só para baixar os modelos                    | Karlla: "o foco tem que ser tudo local nada de depender do google ou nuvem"                                                                                                                 | y          |
+| Responder em voz alta | Sem voz disponível, a conversa por voz não começa                                                                   | Karlla: "o app tem que escutar e falar no modo de voz ta e não apenas escutar e soltar um texto na tela"                                                                                    | y          |
+| Vozes                 | Supertonic 3, `sid 0` (feminina, voz 1) e `sid 5` (masculina, voz 8)                                                | Karlla escolheu 1 e 8 pelas amostras                                                                                                                                                        | y          |
+| Voz inicial           | A voz 1, com troca nas configurações                                                                                | Foi a primeira que ela escolheu. A mudar se ela preferir a 8                                                                                                                                | y          |
+| Modelo de transcrição | Parakeet TDT 0.6B v3 int8 (640 MB)                                                                                  | No aparelho foi de 2 a 8 vezes mais rápido que o Whisper Base e errou menos nas gravações dela                                                                                              | y          |
+| Escuta leve           | FastConformer em português da NVIDIA (129 MB), um download à parte que escuta no lugar do Parakeet                  | Karlla, 24/12/2026: "coloque como opção para dowload no app". Ela informou que a empresa compradora tem autorização da NVIDIA, porque a licença pública (CC BY-NC 4.0) proíbe uso comercial | y          |
+| Texto ao vivo         | O app transcreve de novo a cada 0,8 s, com o mesmo modelo, e a resposta usa a transcrição da fala inteira           | Karlla, 24/12/2026: "e eu quero a transcrição em realtime". Um modelo de transcrição contínua seria mais um na memória                                                                      | y          |
+| Modelos mais leves    | Se os três não couberem juntos, comparar modelos menores de escuta e fala em português antes de implementar o resto | Karlla: "se a memoria complicar, tente procurar modelos mais leves"                                                                                                                         | y          |
+| Pouca memória livre   | Usar o Whisper já baixado e avisar, no lugar do Parakeet                                                            | Abrir os três modelos sem memória faria o Android fechar o app                                                                                                                              | y          |
+| Interrupção           | Continua por toque                                                                                                  | Falar por cima fica fora do escopo                                                                                                                                                          | y          |
+| Passos do Supertonic  | 5                                                                                                                   | Com 3, a primeira palavra se perdeu na conferência. Com 8, demora 50% mais                                                                                                                  | y          |
+| Espera no fim da fala | 0,7 s quando a frase parece terminada e 1,2 s nos outros casos                                                      | 1,2 s é a espera de hoje. A redução vale só onde o risco de cortar a pessoa é menor                                                                                                         | y          |
+| Código GPL            | Nenhum componente GPL no app                                                                                        | O sherpa-onnx retirou o espeak-ng (GPL) na versão 2.0 e é todo Apache 2.0. As versões 1.x ficam de fora                                                                                     | y          |
 
 **Open questions:** none - all resolved or logged above.
 
@@ -217,90 +217,90 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 
 ### Dimensões implícitas
 
-| Dimensão | Onde está |
-| --- | --- |
-| Entradas e limites | VOZ-09, VOZ-22, VOZ-47 |
-| Falhas parciais | VOZ-06, VOZ-13, VOZ-33, VOZ-34 |
-| Repetição | VOZ-16, VOZ-34 |
+| Dimensão                | Onde está                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| Entradas e limites      | VOZ-09, VOZ-22, VOZ-47                                                                      |
+| Falhas parciais         | VOZ-06, VOZ-13, VOZ-33, VOZ-34                                                              |
+| Repetição               | VOZ-16, VOZ-34                                                                              |
 | Acesso e limites de uso | N/A porque tudo roda no celular, sem servidor nem conta. A permissão do microfone já existe |
-| Concorrência e ordem | VOZ-03, VOZ-04, VOZ-46, VOZ-48 |
-| Ciclo de vida dos dados | VOZ-14, VOZ-28, VOZ-36, VOZ-43 |
-| Observação | VOZ-41, VOZ-42 |
-| Dependência externa | VOZ-32 a VOZ-35 |
-| Transição de estados | VOZ-05, VOZ-44, VOZ-45 |
+| Concorrência e ordem    | VOZ-03, VOZ-04, VOZ-46, VOZ-48                                                              |
+| Ciclo de vida dos dados | VOZ-14, VOZ-28, VOZ-36, VOZ-43                                                              |
+| Observação              | VOZ-41, VOZ-42                                                                              |
+| Dependência externa     | VOZ-32 a VOZ-35                                                                             |
+| Transição de estados    | VOZ-05, VOZ-44, VOZ-45                                                                      |
 
 ---
 
 ## Requirement Traceability
 
-| Requirement ID | Story | Phase | Status |
-| --- | --- | --- | --- |
-| VOZ-01 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
-| VOZ-02 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
-| VOZ-03 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
-| VOZ-04 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
-| VOZ-05 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
-| VOZ-06 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
-| VOZ-07 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
-| VOZ-08 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
-| VOZ-09 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
-| VOZ-10 | P1: Ser entendida | Tasks | In Tasks |
-| VOZ-11 | P1: Ser entendida | Tasks | In Tasks |
-| VOZ-12 | P1: Ser entendida | Tasks | In Tasks |
-| VOZ-13 | P1: Ser entendida | Tasks | In Tasks |
-| VOZ-14 | P1: Ser entendida | Tasks | In Tasks |
-| VOZ-15 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-16 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-17 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-18 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-19 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-20 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-21 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-22 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-23 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-24 | P1: Resposta sem espera longa | Tasks | In Tasks |
-| VOZ-25 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
-| VOZ-26 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
-| VOZ-27 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
-| VOZ-28 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
-| VOZ-29 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
-| VOZ-30 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
-| VOZ-31 | P1: Baixar a voz pelo app | Tasks | In Tasks |
-| VOZ-32 | P1: Baixar a voz pelo app | Tasks | In Tasks |
-| VOZ-33 | P1: Baixar a voz pelo app | Tasks | In Tasks |
-| VOZ-34 | P1: Baixar a voz pelo app | Tasks | In Tasks |
-| VOZ-35 | P1: Baixar a voz pelo app | Tasks | In Tasks |
-| VOZ-36 | P1: Baixar a voz pelo app | Tasks | In Tasks |
-| VOZ-37 | P1: Baixar a voz pelo app | Tasks | In Tasks |
-| VOZ-38 | P1: Baixar a voz pelo app | Tasks | In Tasks |
-| VOZ-39 | P2: Entender em lugar com barulho | Tasks | In Tasks |
-| VOZ-40 | P2: Entender em lugar com barulho | Tasks | In Tasks |
-| VOZ-41 | P2: Medir o ciclo com um comando | Tasks | In Tasks |
-| VOZ-42 | P2: Medir o ciclo com um comando | Tasks | In Tasks |
-| VOZ-43 | P2: Medir o ciclo com um comando | Tasks | In Tasks |
-| VOZ-44 | Edge Cases | Tasks | In Tasks |
-| VOZ-45 | Edge Cases | Tasks | In Tasks |
-| VOZ-46 | Edge Cases | Tasks | In Tasks |
-| VOZ-47 | Edge Cases | Tasks | In Tasks |
-| VOZ-48 | Edge Cases | Tasks | In Tasks |
-| VOZ-49 | Edge Cases | Tasks | In Tasks |
-| VOZ-50 | Edge Cases | Tasks | In Tasks |
-| VOZ-51 | Edge Cases | Tasks | In Tasks |
-| VOZ-52 | Edge Cases | Tasks | In Tasks |
-| VOZ-53 | Edge Cases | Tasks | In Tasks |
-| VOZ-54 | Edge Cases | Tasks | In Tasks |
-| VOZ-55 | Edge Cases | Tasks | In Tasks |
-| VOZ-56 | Edge Cases | Tasks | In Tasks |
-| VOZ-57 | Edge Cases | Tasks | In Tasks |
-| VOZ-58 | Edge Cases | Tasks | In Tasks |
-| VOZ-59 | Edge Cases | Tasks | In Tasks |
-| VOZ-60 | Edge Cases | Tasks | In Tasks |
-| VOZ-61 | Edge Cases | Tasks | In Tasks |
-| VOZ-62 | Edge Cases | Tasks | In Tasks |
-| VOZ-63 | Edge Cases | Tasks | In Tasks |
-| VOZ-64 | Edge Cases | Tasks | In Tasks |
-| VOZ-65 | Edge Cases | Tasks | In Tasks |
-| VOZ-66 | Edge Cases | Tasks | In Tasks |
-| VOZ-67 | Edge Cases | Tasks | In Tasks |
+| Requirement ID | Story                                         | Phase | Status   |
+| -------------- | --------------------------------------------- | ----- | -------- |
+| VOZ-01         | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-02         | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-03         | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-04         | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-05         | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-06         | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-07         | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-08         | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-09         | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-10         | P1: Ser entendida                             | Tasks | In Tasks |
+| VOZ-11         | P1: Ser entendida                             | Tasks | In Tasks |
+| VOZ-12         | P1: Ser entendida                             | Tasks | In Tasks |
+| VOZ-13         | P1: Ser entendida                             | Tasks | In Tasks |
+| VOZ-14         | P1: Ser entendida                             | Tasks | In Tasks |
+| VOZ-15         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-16         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-17         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-18         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-19         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-20         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-21         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-22         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-23         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-24         | P1: Resposta sem espera longa                 | Tasks | In Tasks |
+| VOZ-25         | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-26         | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-27         | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-28         | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-29         | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-30         | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-31         | P1: Baixar a voz pelo app                     | Tasks | In Tasks |
+| VOZ-32         | P1: Baixar a voz pelo app                     | Tasks | In Tasks |
+| VOZ-33         | P1: Baixar a voz pelo app                     | Tasks | In Tasks |
+| VOZ-34         | P1: Baixar a voz pelo app                     | Tasks | In Tasks |
+| VOZ-35         | P1: Baixar a voz pelo app                     | Tasks | In Tasks |
+| VOZ-36         | P1: Baixar a voz pelo app                     | Tasks | In Tasks |
+| VOZ-37         | P1: Baixar a voz pelo app                     | Tasks | In Tasks |
+| VOZ-38         | P1: Baixar a voz pelo app                     | Tasks | In Tasks |
+| VOZ-39         | P2: Entender em lugar com barulho             | Tasks | In Tasks |
+| VOZ-40         | P2: Entender em lugar com barulho             | Tasks | In Tasks |
+| VOZ-41         | P2: Medir o ciclo com um comando              | Tasks | In Tasks |
+| VOZ-42         | P2: Medir o ciclo com um comando              | Tasks | In Tasks |
+| VOZ-43         | P2: Medir o ciclo com um comando              | Tasks | In Tasks |
+| VOZ-44         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-45         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-46         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-47         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-48         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-49         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-50         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-51         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-52         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-53         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-54         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-55         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-56         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-57         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-58         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-59         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-60         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-61         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-62         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-63         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-64         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-65         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-66         | Edge Cases                                    | Tasks | In Tasks |
+| VOZ-67         | Edge Cases                                    | Tasks | In Tasks |
 
 **Coverage:** 67 no total, 67 em tarefas, 0 sem tarefa.
