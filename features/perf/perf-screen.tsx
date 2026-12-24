@@ -1,3 +1,5 @@
+import { CatCanvas } from "@/components/cat/cat-canvas";
+import { PORTRAIT } from "@/components/cat/cat-framing";
 import { Text } from "@/components/ui/text";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { webSearchDefinition } from "@/shared/ai/tools";
@@ -10,12 +12,22 @@ import { runVoice } from "./voice-scenarios";
 
 const PAUSE_MS = 3000;
 
+const openedAt = performance.now();
+const reportCat = (isVisible: boolean) => {
+  if (!isVisible) return;
+  const ms = Math.round(performance.now() - openedAt);
+  const event = { event: "check", name: "gato visível", value: { ms } };
+  console.log(`PERF ${JSON.stringify(event)}`);
+};
+
 /** Opened by scripts/perf/android.mjs, which reads the events in the log. */
 export function PerfScreen() {
-  const { step, model, folder } = useLocalSearchParams<{
+  const { step, model, folder, cat } = useLocalSearchParams<{
     step: "session" | "reopened" | "checks" | "voice";
     model: string;
     folder?: string;
+    /** "1" to have the animated cat on the screen during the measurement. */
+    cat?: string;
   }>();
   const [status, setStatus] = useState("Medindo…");
 
@@ -56,6 +68,15 @@ export function PerfScreen() {
 
   return (
     <View className="flex-1 bg-background p-6 justify-center">
+      {cat === "1" && (
+        <View style={{ height: 300 }}>
+          <CatCanvas
+            state="refletindo"
+            camera={PORTRAIT}
+            onVisibleChange={reportCat}
+          />
+        </View>
+      )}
       <Text>{status}</Text>
     </View>
   );
