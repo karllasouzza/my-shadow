@@ -1,0 +1,225 @@
+import chatState$ from "@/database/chat";
+import { createChatMessage } from "@/features/chat/model/chat-message";
+import { useConversation } from "@/features/chat/view-model/hooks/useConversation";
+import {
+  LiveVoiceSession,
+  NOTICES,
+  type ReplyResult,
+  type VoiceState,
+} from "@/features/voice/model/live-voice-session";
+import { toVoiceMessages } from "@/features/voice/model/voice-messages";
+import { listenForTurn } from "@/features/voice/service/microphone";
+import { prepareSpeaker } from "@/features/voice/service/speaker";
+import { transcribeTurn } from "@/features/voice/service/transcriber";
+import {
+  loadVoiceModels,
+  releaseVoiceModel,
+  type MissingModel,
+} from "@/features/voice/service/voice-models";
+import { getWhisperRuntime } from "@/shared/ai/stt";
+import { getTextEngine } from "@/shared/ai/text-generation";
+import { AudioModule } from "expo-audio";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, Platform } from "react-native";
+import { useSharedValue } from "react-native-reanimated";
+
+export type VoiceBlocker =
+  | MissingModel
+  | "speech"
+  | "microphone-denied"
+  | "microphone-blocked";
+
+const KEEP_AWAKE_TAG = "live-voice";
+const MAX_REPLY_TOKENS = 220;
+const ENGINE_POLL_MS = 200;
+
+async function askForMicrophone(): Promise<VoiceBlocker | null> {
+  const current = await AudioModule.getRecordingPermissionsAsync();
+  if (current.granted) return null;
+  if (!current.canAskAgain) return "microphone-blocked";
+  const answer = await AudioModule.requestRecordingPermissionsAsync();
+  if (answer.granted) return null;
+  return answer.canAskAgain ? "microphone-denied" : "microphone-blocked";
+}
+
+/** On iPhone, an open microphone sends the sound to the quiet ear speaker. */
+async function setRecordingMode(allowsRecording: boolean): Promise<void> {
+  if (Platform.OS !== "ios") return;
+  await AudioModule.setAudioModeAsync({
+    allowsRecording,
+    playsInSilentMode: true,
+  });
+}
+
+/** The chat tab may still be writing an answer with the same engine. */
+async function waitForEngine(signal: AbortSignal): Promise<void> {
+  while (getTextEngine().getState().isGenerating && !signal.aborted) {
+    await new Promise((resolve) => setTimeout(resolve, ENGINE_POLL_MS));
+  }
+}
+
+interface LiveVoiceOptions {
+  conversationId: string | null;
+  /** What the cat asked in the widget that opened this conversation. */
+  question?: string;
+}
+
+export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
+  const { create, addMessage, getMessages } = useConversation();
+  const conversationRef = useRef(
+    conversationId && chatState$.conversations.peek()?.[conversationId]
+      ? conversationId
+      : null,
+  );
+  const sessionRef = useRef<LiveVoiceSession | null>(null);
+  const level = useSharedValue(0);
+
+  const [state, setState] = useState<VoiceState | null>(null);
+  const [blocker, setBlocker] = useState<VoiceBlocker | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  const reply = useCallback(
+    async (
+      text: string,
+      signal: AbortSignal,
+      onText: (text: string) => void,
+    ): Promise<ReplyResult> => {
+      const engine = getTextEngine();
+      const modelId = engine.getState().modelId ?? "unknown";
+      const id = conversationRef.current ?? create(modelId);
+      conversationRef.current = id;
+      addMessage(id, createChatMessage("user", text));
+
+      await waitForEngine(signal);
+      let written = "";
+      const result = await engine.generate(
+        toVoiceMessages(getMessages(id), question),
+        {
+          enableThinking: false,
+          maxTokens: MAX_REPLY_TOKENS,
+          abortSignal: signal,
+          onEvent: (event) => {
+            if (event.type !== "text" || signal.aborted) return;
+            written += event.token;
+            onText(written);
+          },
+        },
+      );
+
+      if (!written && result.ok && result.data.text && !signal.aborted) {
+        written = result.data.text;
+        onText(written);
+      }
+      if (written.trim()) {
+        addMessage(
+          id,
+          createChatMessage("assistant", written.trim(), undefined, modelId),
+        );
+      }
+      return result.ok || written.trim()
+        ? { ok: true }
+        : { ok: false, message: NOTICES.reply };
+    },
+    [addMessage, create, getMessages, question],
+  );
+
+  useEffect(() => {
+    let active = true;
+    const voiceWasLoaded = getWhisperRuntime().isModelLoaded();
+
+    const prepare = async () => {
+      const microphoneProblem = await askForMicrophone();
+      if (!active) return;
+      if (microphoneProblem) return setBlocker(microphoneProblem);
+
+      const speaker = await prepareSpeaker();
+      if (!active) return;
+      if (!speaker) return setBlocker("speech");
+
+      const missingModel = await loadVoiceModels();
+      if (!active) return;
+      if (missingModel) return setBlocker(missingModel);
+
+      const session = new LiveVoiceSession({
+        listen: async (options) => {
+          await setRecordingMode(true);
+          return listenForTurn(options, (value) => {
+            level.set(value);
+          });
+        },
+        transcribe: transcribeTurn,
+        reply,
+        speak: async (sentence) => {
+          await setRecordingMode(false);
+          await speaker.speak(sentence);
+        },
+        stopSpeaking: speaker.stop,
+        onChange: (next) => {
+          if (active) setState(next);
+        },
+      });
+      sessionRef.current = session;
+      if (AppState.currentState === "background") {
+        setState(session.getState());
+      } else {
+        session.start(question);
+      }
+    };
+
+    prepare().catch(() => {
+      if (active) setBlocker("load-failed");
+    });
+
+    return () => {
+      active = false;
+      sessionRef.current?.pause();
+      sessionRef.current = null;
+      if (!voiceWasLoaded) void releaseVoiceModel();
+    };
+  }, [attempt, level, question, reply]);
+
+  // The microphone never stays open while the app is out of sight.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "background") sessionRef.current?.pause();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const retry = useCallback(() => {
+    setBlocker(null);
+    setAttempt((value) => value + 1);
+  }, []);
+
+  // The person unblocks the microphone in the phone settings and comes back.
+  useEffect(() => {
+    if (blocker !== "microphone-blocked") return;
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "active") retry();
+    });
+    return () => subscription.remove();
+  }, [blocker, retry]);
+
+  const awake = state !== null && state.phase !== "paused";
+  useEffect(() => {
+    if (!awake) return;
+    // Failing here only lets the screen turn off by itself.
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+    };
+  }, [awake]);
+
+  return {
+    state,
+    blocker,
+    level,
+    getConversationId: useCallback(() => conversationRef.current, []),
+    resume: useCallback(() => sessionRef.current?.start(), []),
+    pause: useCallback(() => sessionRef.current?.pause(), []),
+    interrupt: useCallback(() => sessionRef.current?.interrupt(), []),
+    finishTurn: useCallback(() => sessionRef.current?.finishTurn(), []),
+    retry,
+  };
+}

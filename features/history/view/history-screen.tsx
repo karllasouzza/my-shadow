@@ -1,15 +1,17 @@
 import { TopBar } from "@/components/top-bar";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Text } from "@/components/ui/text";
 import { ChatConversation } from "@/database/chat/types";
+import {
+  openConversation,
+  startConversation,
+} from "@/features/chat/navigation";
 import { ConversationList } from "@/features/history/components/conversation-list";
 import { DeleteConversationModal } from "@/features/history/components/delete-conversation-modal";
 import { EmptyHistory } from "@/features/history/components/empty-history";
 import { RenameConversationModal } from "@/features/history/components/rename-conversation-modal";
 import { useHistory } from "@/features/history/view-model/use-history";
 import { observer } from "@legendapp/state/react";
-import { Link, router } from "expo-router";
 import { Plus } from "lucide-react-native";
 import React, { memo, useCallback, useState } from "react";
 import { View } from "react-native";
@@ -31,13 +33,6 @@ const HistoryScreenInner = observer(function HistoryScreenInner() {
   });
 
   // per-item dropdown menu will be used; no global menuOpen state required
-
-  const handleConversationPress = useCallback((id: string) => {
-    router.push({
-      pathname: "/",
-      params: { conversationId: id },
-    });
-  }, []);
 
   const openRenameDialog = useCallback((conv: ChatConversation) => {
     setDialogState({
@@ -100,14 +95,16 @@ const HistoryScreenInner = observer(function HistoryScreenInner() {
   return (
     <View className="flex-1 bg-background">
       <TopBar
-        title="Histórico"
+        title="Conversas"
         rightAction={
-          <Link href="/?new=1" asChild>
-            <Button variant="outline" className="!border-primary">
-              <Text className="text-primary">Nova Conversa</Text>
-              <Icon as={Plus} className="size-5 text-primary p-0 stroke-2" />
-            </Button>
-          </Link>
+          <Button
+            variant="ghost"
+            size="icon"
+            onPress={startConversation}
+            accessibilityLabel="Nova conversa"
+          >
+            <Icon as={Plus} className="size-6 text-foreground" />
+          </Button>
         }
       />
 
@@ -116,7 +113,7 @@ const HistoryScreenInner = observer(function HistoryScreenInner() {
       ) : (
         <ConversationList
           conversations={conversations}
-          onPress={handleConversationPress}
+          onPress={openConversation}
           onRename={openRenameDialog}
           onDelete={openDeleteDialog}
         />
