@@ -1,16 +1,38 @@
 import chatState$ from "@/database/chat";
 import { aiError, aiInfo } from "@/shared/ai/log";
-import { getAIRuntime } from "@/shared/ai/text-generation/runtime";
+import type {
+  ToolDefinitionForEngine,
+  ToolResultForEngine,
+} from "@/shared/ai/text-generation";
+import { getTextEngine } from "@/shared/ai/text-generation";
+import type { ToolDefinition } from "@/shared/ai/tools";
+import { getToolEngine, webSearchDefinition } from "@/shared/ai/tools";
+import { denyPendingConsents, requestConsent } from "@/shared/ai/tools/consent";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useMemo } from "react";
+import { toast } from "sonner-native";
 import { createChatMessage } from "../model/chat-message";
 import { useConversation } from "./hooks/useConversation";
 import { useModelManager } from "./hooks/useModelManager";
 import { useStreamingGeneration } from "./hooks/useStreamingGeneration";
 
+/** Global tool engine with web search tool pre-registered. */
+const toolEngine = getToolEngine();
+toolEngine.register(webSearchDefinition);
+
 /** Simple message validation */
 function validateChatMessage(content: string) {
   return { isValid: content.trim().length > 0 };
+}
+
+function toEngineToolDefs(
+  tools: readonly ToolDefinition[],
+): ToolDefinitionForEngine[] {
+  return tools.map((t) => ({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+  }));
 }
 
 export function useChat() {
@@ -20,9 +42,7 @@ export function useChat() {
   const reasoningEnabled = useValue(chatState$.isReasoningEnabled) ?? false;
 
   const resolveCurrentModelId = useCallback(() => {
-    return (
-      model.selectedId ?? getAIRuntime().getCurrentModel()?.id ?? "unknown"
-    );
+    return model.selectedId ?? getTextEngine().getState().modelId ?? "unknown";
   }, [model.selectedId]);
 
   const handleGenerationError = useCallback(
@@ -45,8 +65,8 @@ export function useChat() {
             modelId,
           );
           if (messageId) {
-            (partialMessage as any).id = messageId;
-            (partialMessage as any)._isStreaming = true;
+            partialMessage.id = messageId;
+            partialMessage._isStreaming = true;
           }
           conversation.addMessage(conversationId, partialMessage);
         }
@@ -67,8 +87,8 @@ export function useChat() {
         modelId,
       );
       if (messageId) {
-        (errorMessage as any).id = messageId;
-        (errorMessage as any)._isStreaming = true;
+        errorMessage.id = messageId;
+        errorMessage._isStreaming = true;
       }
       conversation.addMessage(conversationId, errorMessage);
       stream.clearStreamingState();
@@ -83,6 +103,26 @@ export function useChat() {
       await model.sync();
     },
     [conversation, model, stream],
+  );
+
+  const handleToolCall = useCallback(
+    async (
+      name: string,
+      params: Record<string, unknown>,
+    ): Promise<ToolResultForEngine | null> => {
+      const result = await toolEngine.execute(name, params, {
+        requestConsent,
+      });
+      if (result.ok) {
+        return { success: true, data: result.data };
+      }
+      return {
+        success: false,
+        error: result.error.message,
+        errorCode: result.error.code,
+      };
+    },
+    [],
   );
 
   const sendMessage = useCallback(
@@ -115,6 +155,8 @@ export function useChat() {
       await stream.generate(messages, {
         modelId: currentModelId,
         enableThinking: reasoningEnabled,
+        tools: toEngineToolDefs(toolEngine.getEnabled()),
+        onToolCall: handleToolCall,
         onComplete: (text, reasoning, messageId, timings) => {
           aiInfo(
             "INFERENCE:start",
@@ -126,13 +168,11 @@ export function useChat() {
             reasoning,
             currentModelId,
           );
-          // Preserve the streaming message ID for smooth transition
           if (messageId) {
-            (assistantMessage as any).id = messageId;
+            assistantMessage.id = messageId;
           }
-          // Add timings if available
           if (timings) {
-            (assistantMessage as any).timings = timings;
+            assistantMessage.timings = timings;
           }
           aiInfo(
             "INFERENCE:end",
@@ -140,7 +180,6 @@ export function useChat() {
             { conversationId, modelId: currentModelId, timings },
           );
           conversation.addMessage(conversationId, assistantMessage);
-          // Clear streaming state after saving to Legend State for smooth transition
           stream.clearStreamingState();
         },
         onError: (code, partialText, partialReasoning, messageId) => {
@@ -166,6 +205,7 @@ export function useChat() {
       resolveCurrentModelId,
       stream,
       reasoningEnabled,
+      handleToolCall,
     ],
   );
 
@@ -193,6 +233,8 @@ export function useChat() {
     await stream.generate(messages, {
       modelId: currentModelId,
       enableThinking: reasoningEnabled,
+      tools: toEngineToolDefs(toolEngine.getEnabled()),
+      onToolCall: handleToolCall,
       onComplete: (text, reasoning, messageId, timings) => {
         const assistantMessage = createChatMessage(
           "assistant",
@@ -200,16 +242,13 @@ export function useChat() {
           reasoning,
           currentModelId,
         );
-        // Preserve the streaming message ID for smooth transition
         if (messageId) {
-          (assistantMessage as any).id = messageId;
+          assistantMessage.id = messageId;
         }
-        // Add timings if available
         if (timings) {
-          (assistantMessage as any).timings = timings;
+          assistantMessage.timings = timings;
         }
         conversation.addMessage(conversationId, assistantMessage);
-        // Clear streaming state after saving to Legend State for smooth transition
         stream.clearStreamingState();
       },
       onError: (code, partialText, partialReasoning, messageId) => {
@@ -229,9 +268,11 @@ export function useChat() {
     resolveCurrentModelId,
     stream,
     reasoningEnabled,
+    handleToolCall,
   ]);
 
   const cancelGeneration = useCallback(() => {
+    denyPendingConsents();
     stream.cancel();
   }, [stream]);
 
@@ -240,6 +281,7 @@ export function useChat() {
   }, []);
 
   const resetChatState = useCallback(() => {
+    denyPendingConsents();
     stream.cancel();
     stream.clearStreamingState();
     conversation.init(null);
@@ -247,19 +289,24 @@ export function useChat() {
 
   const handleLoadModelForConversation = useCallback(
     async (conversationId: string | null) => {
-      if (!conversationId) {
-        // New conversation - load the last used model globally
-        await model.autoLoad();
-        return;
-      }
+      try {
+        if (!conversationId) {
+          await model.autoLoad();
+          return;
+        }
 
-      // Existing conversation - try to load the model that was used before
-      const lastModelId = conversation.getLastModelUsedId(conversationId);
-      if (lastModelId) {
-        await model.load(lastModelId);
-      } else {
-        // Fallback to last used model globally
-        await model.autoLoad();
+        const lastModelId = conversation.getLastModelUsedId(conversationId);
+        if (lastModelId) {
+          await model.load(lastModelId);
+        } else {
+          await model.autoLoad();
+        }
+      } catch (error) {
+        console.error(
+          "[useChat] Failed to load model for conversation:",
+          error instanceof Error ? error.message : String(error),
+        );
+        toast.error("Ocorreu um erro ao carregar o modelo.");
       }
     },
     [conversation, model],
@@ -294,6 +341,7 @@ export function useChat() {
       hasContent,
       activeModelName,
       selectedModelId,
+      selectedWhisperModelId: model.selectedWhisperId,
       availableModels: model.available,
       isModelLoading: model.isLoading,
 
@@ -307,8 +355,10 @@ export function useChat() {
       clearConversationError: conversation.clearError,
 
       handleLoadModel: model.load,
+      handleLoadWhisperModel: model.loadWhisper,
       handleUnloadModel: model.unload,
       handleAutoLoadLastModel: model.autoLoad,
+      handleAutoLoadWhisper: model.autoLoadWhisper,
       handleLoadModelForConversation,
       refreshModelsOnFocus: model.refresh,
     }),
@@ -322,6 +372,8 @@ export function useChat() {
       model.isLoading,
       model.sync,
       model.load,
+      model.loadWhisper,
+      model.autoLoadWhisper,
       model.unload,
       model.autoLoad,
       model.refresh,
@@ -332,6 +384,7 @@ export function useChat() {
       hasContent,
       activeModelName,
       selectedModelId,
+      model.selectedWhisperId,
       initChat,
       sendMessage,
       cancelGeneration,
