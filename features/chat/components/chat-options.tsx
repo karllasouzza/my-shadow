@@ -1,3 +1,4 @@
+import { AbilitySwitch } from "@/components/ability-switch";
 import {
   AppModal,
   AppModalContent,
@@ -6,7 +7,6 @@ import {
 } from "@/components/molecules/app-modal";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { router } from "expo-router";
 import { FileDown, Package, Plus } from "lucide-react-native";
@@ -20,8 +20,6 @@ interface ChatOptionsProps extends ModelSelectorProps {
   onNewConversation?: () => void;
   /** Left out when there is nothing to export yet. */
   onExport?: () => void;
-  reasoningEnabled: boolean;
-  onToggleReasoning: () => void;
 }
 
 /** Everything about the conversation that is not reading or writing. */
@@ -30,8 +28,6 @@ export function ChatOptions({
   onOpenChange,
   onNewConversation,
   onExport,
-  reasoningEnabled,
-  onToggleReasoning,
   ...modelSelector
 }: ChatOptionsProps) {
   const supportsReasoning = modelSelector.models.some(
@@ -69,23 +65,9 @@ export function ChatOptions({
                 </Text>
               </View>
             )}
-            {supportsReasoning && (
-              <View className="min-h-16 flex-row items-center gap-4">
-                <View className="flex-1 gap-0.5">
-                  <Text className="font-semibold">
-                    Pensar antes de responder
-                  </Text>
-                  <Text className="text-sm text-muted-foreground">
-                    A resposta demora mais.
-                  </Text>
-                </View>
-                <Switch
-                  checked={reasoningEnabled}
-                  onCheckedChange={onToggleReasoning}
-                  accessibilityLabel="Pensar antes de responder"
-                />
-              </View>
-            )}
+            <AbilitySwitch ability="web" />
+            <AbilitySwitch ability="files" />
+            {supportsReasoning && <AbilitySwitch ability="thinking" />}
             <ModelSelector {...modelSelector} />
             <Button
               variant="outline"

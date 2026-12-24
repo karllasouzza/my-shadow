@@ -8,7 +8,6 @@ interface IChatState {
   conversations: Record<string, ChatConversation>;
   lastModelId: string | null;
   lastWhisperModelId: string | null;
-  isReasoningEnabled?: boolean;
 }
 
 const CHAT_TABLE = "chat_conversations";
@@ -24,7 +23,6 @@ const chatState$: Observable<IChatState> = observable(
       conversations: {},
       lastModelId: null,
       lastWhisperModelId: null,
-      isReasoningEnabled: false,
     },
     persist: chatPersistence
       ? {

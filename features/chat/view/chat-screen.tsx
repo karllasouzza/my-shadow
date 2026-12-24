@@ -25,9 +25,7 @@ import { Keyboard, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { ContextNotice } from "../components/context-notice";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FileAccessConsent } from "../components/file-access-consent";
 import { MessagesList } from "../components/messages-list";
-import { WebSearchConsent } from "../components/web-search-consent";
 
 function answerActivity(
   answer: StreamingMessage | null,
@@ -149,9 +147,11 @@ const ChatScreenInner = observer(function ChatScreenInner() {
           }
         />
 
+        {/* Above the list, where the cat does not cover it. */}
+        <ContextNotice cutMessages={chat.cutMessages} />
+
         {/* Messages List (extracted) */}
         <MessagesList chat={chat} onChooseModel={openOptions} />
-        <ContextNotice cutMessages={chat.cutMessages} />
 
         {/* Chat Bottom Bar */}
         <ChatBottomBar
@@ -175,8 +175,6 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         onOpenChange={setOptionsOpen}
         onNewConversation={chat.hasContent ? handleNewConversation : undefined}
         onExport={canExport ? () => void exportConversation(openId) : undefined}
-        reasoningEnabled={chat.reasoningEnabled}
-        onToggleReasoning={chat.toggleReasoning}
         models={chat.availableModels}
         selectedModelId={chat.selectedModelId}
         selectedWhisperModelId={chat.selectedWhisperModelId}
@@ -185,8 +183,6 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         onSelectLlm={chat.handleLoadModel}
         onSelectWhisper={chat.handleLoadWhisperModel}
       />
-      <WebSearchConsent />
-      <FileAccessConsent />
     </View>
   );
 });

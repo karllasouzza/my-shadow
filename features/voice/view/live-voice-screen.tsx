@@ -1,4 +1,3 @@
-import { FileAccessConsent } from "@/features/chat/components/file-access-consent";
 import { HelpContacts } from "@/features/chat/components/help-contacts";
 import { VOICE_PACK_BYTES } from "@/shared/ai/models";
 import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
@@ -265,7 +264,6 @@ export function LiveVoiceScreen() {
           </Text>
         </View>
       </View>
-      <FileAccessConsent />
     </View>
   );
 }

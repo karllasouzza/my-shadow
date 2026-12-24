@@ -29,7 +29,6 @@ export const webSearchDefinition: ToolRegistration = {
   },
   handler: webSearchHandler,
   enabled: true,
-  requiresConsent: true,
 };
 
 export async function webSearchHandler(
@@ -54,20 +53,7 @@ export async function webSearchHandler(
     if (!fetchResult.success) return mapFetchError(fetchResult.error);
 
     const results = extractResults(fetchResult.data.html, count ?? 10);
-    if (results.length === 0) {
-      return toolOk({
-        results: [],
-        message: "No search results found for this query.",
-      });
-    }
-
-    const formatted = formatForLLM(results, query);
-    return toolOk({
-      query,
-      freshness,
-      resultCount: results.length,
-      results: formatted,
-    });
+    return toolOk({ query, results });
   } catch (error) {
     aiError(
       "TOOL:web_search:error",
@@ -129,7 +115,8 @@ function parseResultBlock(block: string): SearchResult | null {
   const title = stripHtml(decodeHtmlEntities(titleMatch[2])).trim();
   const url = decodeRedirectUrl(rawUrl);
 
-  if (!url || !title) return null;
+  const isAd = !!url && /duckduckgo\.com\/y\.js/.test(url);
+  if (!url || !title || isAd) return null;
 
   const snippetMatch = block.match(
     /<(?:div|a)[^>]*\bclass\s*=\s*["'][^"']*\bresult__snippet\b[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|a)>/i,
@@ -139,16 +126,6 @@ function parseResultBlock(block: string): SearchResult | null {
     : title;
 
   return { title, url, snippet: snippet || title };
-}
-
-function formatForLLM(results: SearchResult[], query: string): string {
-  const header = `Search results for "${query}":\n\n`;
-  const items = results
-    .map((r, i) => `${i + 1}. [${r.title}](${r.url})\n   ${r.snippet}\n`)
-    .join("\n");
-  const footer =
-    "\nTip: These results are from DuckDuckGo and may not be exhaustive.";
-  return header + items + footer;
 }
 
 function decodeRedirectUrl(href: string): string | null {
