@@ -9,15 +9,14 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
     "postinstall": "node scripts/get-sherpa.mjs",
     "ci": "bun install --frozen-lockfile",
     "test": "bun test --isolate",
     "test:unit": "bun test --isolate tests/unit",
-    "test:integration": "bun test tests/integration",
-    "test:e2e": "bun test tests/e2e",
+    "test:watch": "bun test --isolate --watch",
     "perf:android": "node scripts/perf/android.mjs",
-    "perf:check": "node scripts/perf/check.mjs",
-    "test:watch": "bun test --watch"
+    "perf:check": "node scripts/perf/check.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/gabarito": "^0.4.2",

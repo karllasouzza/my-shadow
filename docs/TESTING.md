@@ -1,96 +1,63 @@
 # Guia de Testes
 
-## Testes Unitários
+Os testes rodam no [Bun](https://bun.sh), sem emulador nem aparelho.
 
-### Rodar
 ```bash
-bun test:unit
+bun install
+bun run test        # todos os testes
+bun run typecheck   # checagem de tipos (tsc --noEmit)
+bun run test:watch  # roda de novo a cada mudança
+
+# Um arquivo só (use `bun run test`: ele liga o --isolate)
+bun run test tests/unit/shared/ai/manager.test.ts
 ```
 
-### Estrutura
+## A cada PR
+
+O GitHub Actions (`.github/workflows/ci.yml`) roda os testes e a checagem de tipos em todo PR e em todo push na `main`.
+
+## Estrutura
+
 ```
-tests/unit/shared/
-├── device.test.ts
-├── manager.test.ts
-├── model-paths.test.ts
-├── model-validator.test.ts
-└── text-generation/
-    ├── config.test.ts
-    ├── config-builder.test.ts
-    ├── runtime.test.ts
-    ├── oom-detection.test.ts
-    └── think-tag-parser.test.ts
+tests/
+├── setup.ts                  # simula os módulos nativos (carregado pelo bunfig.toml)
+├── helpers/
+│   ├── native.ts             # estado simulado: aparelho, disco, downloads, llama.rn, whisper.rn
+│   ├── device-profile.ts     # perfis de aparelho por tier
+│   └── render-hook.ts        # roda hooks sem renderizar componentes nativos
+├── fixtures/                 # páginas salvas usadas nos testes da busca na web
+└── unit/
+    ├── components/           # gato animado
+    ├── features/
+    │   ├── chat/             # conversas, mensagens, barra de mensagem e entrada por voz
+    │   ├── history/          # lista de conversas
+    │   ├── model-management/ # tela de modelos
+    │   └── licenses/, today/, voice/, widgets/
+    └── shared/
+        ├── device.test.ts    # detecção do aparelho
+        └── ai/               # download e carregamento de modelos
+            ├── stt/              # voz para texto (whisper.rn)
+            ├── text-generation/  # motor de texto (llama.rn)
+            └── tools/            # busca na web e outras ferramentas
 ```
 
-### Adicionar Novo Teste
+Não há testes de integração, de componentes visuais nem E2E (Maestro).
 
-1. Criar arquivo `*.test.ts`
-2. Importar módulo a ser testado
-3. Escrever testes usando `describe` e `it`
-4. Rodar `bun test:unit`
+## Escrever um teste
 
-## Testes de Integração
+1. Crie um `*.test.ts` em `tests/unit/`, no mesmo caminho do módulo testado.
+2. Importe o código real do app. Não copie a lógica para dentro do teste: a cópia continua passando quando o app quebra.
+3. Chame `native.reset()` no `beforeEach` e ajuste `native.device`, `native.files` ou `native.llama` para montar o cenário.
+4. Módulo nativo novo entra em `tests/setup.ts`. Evite `mock.module` para módulos do próprio app: o teste deixa de exercitar o código real e quebra quando o módulo muda de nome.
 
-### Rodar
+## Falhas conhecidas
+
+Um defeito do app que ainda não foi corrigido fica em um teste `it.failing`, com um comentário `FALHA CONHECIDA`. O teste descreve o comportamento certo e passa enquanto o defeito existe. Quando o defeito é corrigido, ele falha: troque `it.failing` por `it`.
+
 ```bash
-bun test:integration
+grep -rn -A 3 "FALHA CONHECIDA" tests
 ```
-
-### Estrutura
-```
-tests/integration/
-├── model-download.test.ts
-├── model-loading.test.ts
-└── generation-flow.test.ts
-```
-
-## Testes E2E (Maestro)
-
-### Rodar
-```bash
-maestro test .maestro/
-```
-
-### Estrutura
-```
-.maestro/
-├── 01-model-management/
-├── 02-model-loading/
-├── 03-generation/
-├── 04-error-handling/
-└── 05-performance/
-```
-
-### Criar Novo Teste
-
-1. Criar arquivo `*.yml`
-2. Definir `name` e `appId`
-3. Adicionar steps usando `tapOn`, `inputText`, etc.
-4. Rodar `maestro test <arquivo>`
 
 ## Cobertura
 
-### Verificar Cobertura
-```bash
-bun test --coverage
-```
-
-### Meta
-- Cobertura mínima: 80%
-- Cobertura alvo: 90%
-
-## Comandos Úteis
-
-```bash
-# Rodar todos os testes
-bun test
-
-# Rodar teste específico
-bun test tests/unit/shared/text-generation/runtime.test.ts
-
-# Rodar com watch
-bun test --watch
-
-# Rodar com verbose
-bun test --verbose
-```
+`bun run test` mostra a cobertura no fim. Ela só conta os arquivos que algum teste importa, e não há mínimo exigido.

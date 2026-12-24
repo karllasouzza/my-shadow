@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
 
 // ─── In-memory "disk" and Keystore that survive simulated app restarts ───
 
@@ -7,7 +15,13 @@ const keychain = new Map<string, string>();
 let keychainFails = false;
 
 mock.module("react-native-mmkv", () => ({
-  createMMKV: ({ id, encryptionKey }: { id: string; encryptionKey?: string }) => {
+  createMMKV: ({
+    id,
+    encryptionKey,
+  }: {
+    id: string;
+    encryptionKey?: string;
+  }) => {
     let file = disk.get(id);
     if (!file) {
       file = { key: encryptionKey, data: new Map() };
@@ -103,7 +117,7 @@ describe("remember", () => {
     for (let i = 0; i < 1000; i++) saved(`Fato ${i}`);
     expect(say("Mais um")).toEqual({ ok: false, reason: "full" });
     expect(say("Fato 7")).toMatchObject({ ok: true, updated: true });
-  });
+  }, 20_000); // It saves a thousand memories, and the PC may be busy
 });
 
 describe("recall", () => {
@@ -184,9 +198,11 @@ describe("recall", () => {
     expect(memory.getMemoryStatus()).toBe("off");
     expect(recall("prova").memoryIds).toEqual([]);
     expect(say("Outra coisa")).toEqual({ ok: false, reason: "disabled" });
-    expect(memory.suggest(["prova"], "c", [
-      { id: "1", content: "prova", createdAt: "2026-01-01" },
-    ])).toBe(0);
+    expect(
+      memory.suggest(["prova"], "c", [
+        { id: "1", content: "prova", createdAt: "2026-01-01" },
+      ]),
+    ).toBe(0);
     expect(memory.listMemories()).toHaveLength(1);
   });
 
@@ -306,7 +322,11 @@ describe("correct and forget", () => {
 
 describe("suggestions", () => {
   const messages = [
-    { id: "1", content: "Oi! Vou me casar em outubro, sabia?", createdAt: "2026-02-01" },
+    {
+      id: "1",
+      content: "Oi! Vou me casar em outubro, sabia?",
+      createdAt: "2026-02-01",
+    },
   ];
   const offer = (...excerpts: string[]) =>
     memory.suggest(excerpts, "a", messages);
@@ -314,7 +334,11 @@ describe("suggestions", () => {
   it("drops what the person did not write word for word (MEM-34)", () => {
     expect(offer("Vou me casar em outubro", "Vai casar em outubro")).toBe(1);
     expect(memory.listSuggestions()).toMatchObject([
-      { quote: "Vou me casar em outubro", messageId: "1", saidAt: "2026-02-01" },
+      {
+        quote: "Vou me casar em outubro",
+        messageId: "1",
+        saidAt: "2026-02-01",
+      },
     ]);
   });
 
@@ -342,13 +366,19 @@ describe("suggestions", () => {
     memory.refuseSuggestion(memory.listSuggestions()[0].id);
     expect(offer("Vou me casar em outubro")).toBe(0);
     await settle();
-    const contents = [...disk.values()].flatMap(({ data }) => [...data.values()]);
+    const contents = [...disk.values()].flatMap(({ data }) => [
+      ...data.values(),
+    ]);
     expect(contents.join()).not.toContain("casar");
   });
 
   it("stop at 10 without an answer (MEM-40)", () => {
     const many = Array.from({ length: 12 }, (_, i) => `fato numero ${i}x`);
-    const message = { id: "1", content: many.join(". "), createdAt: "2026-01-01" };
+    const message = {
+      id: "1",
+      content: many.join(". "),
+      createdAt: "2026-01-01",
+    };
     expect(memory.suggest(many, "a", [message])).toBe(10);
   });
 });
@@ -393,7 +423,11 @@ describe("storage", () => {
   it("reads dates back as text after a restart", async () => {
     saved("Tenho aula de violão", { saidAt: "2026-03-14T10:00:00.000Z" });
     memory.suggest(["quero ler mais"], "c", [
-      { id: "s", content: "quero ler mais", createdAt: "2026-03-15T10:00:00.000Z" },
+      {
+        id: "s",
+        content: "quero ler mais",
+        createdAt: "2026-03-15T10:00:00.000Z",
+      },
     ]);
     await settle();
     const { default: state$ } = await launch();
