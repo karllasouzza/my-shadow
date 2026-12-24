@@ -141,6 +141,26 @@ function isCatVisible(gl: DrawingArea, camera: THREE.Camera): boolean {
   return pixel[3] === 255;
 }
 
+/** How far left of the cat the tall grass stays where it was made. */
+const TUCK_START = 0.9;
+/** How much of the distance beyond `TUCK_START` is left. */
+const TUCK = 0.1;
+
+/**
+ * Keeps the grass clear of text on the left of the cat. The rig places each
+ * plant again in every frame, so this goes after it.
+ */
+function tuckGrass(plants: Record<string, THREE.Object3D>) {
+  for (const [name, plant] of Object.entries(plants)) {
+    if (!plant.visible) continue;
+    // The far grass and the ground are one piece each, around the cat.
+    if (name === "longe" || name === "chao") plant.scale.x *= 0.6;
+    else if (/^(mato|tufo|flor)/.test(name) && plant.position.x < -TUCK_START) {
+      plant.position.x = -TUCK_START + (plant.position.x + TUCK_START) * TUCK;
+    }
+  }
+}
+
 /** Opens the 3D cat in a drawing area. Throws if this phone cannot draw it. */
 export async function createCatStage(
   gl: DrawingArea,
@@ -203,6 +223,7 @@ export async function createCatStage(
     camera.updateMatrixWorld();
   };
   moveCamera(1);
+  let isTucked = framing.tuckGrass;
 
   /** Goes straight to the pose, without the way there. */
   const settle = (pose: CatState) => {
@@ -238,13 +259,15 @@ export async function createCatStage(
   settle(state);
 
   return {
-    setState(next, { position, target: point }) {
+    setState(next, { position, target: point, tuckGrass: tucked }) {
+      isTucked = tucked;
       rig.estado(next);
       nextPosition.set(...position);
       nextTarget.set(...point);
     },
     render(seconds) {
       rig.atualizar(seconds);
+      if (isTucked) tuckGrass(rig.objetos);
       shadow.atualizar(seconds);
       paintToys();
       moveCamera(1 - Math.exp(-seconds * CAMERA_SPEED));
