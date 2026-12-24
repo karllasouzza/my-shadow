@@ -104,15 +104,17 @@ mock.module("expo-file-system/legacy", () => ({
   makeDirectoryAsync: async () => {},
   readDirectoryAsync: async () => [],
   deleteAsync: async () => {},
+  moveAsync: async () => {},
   createDownloadResumable: (
     url: string,
-    destUri: string,
+    target: string,
     _opts: unknown,
     cb: (p: {
       totalBytesWritten: number;
       totalBytesExpectedToWrite: number;
     }) => void,
   ) => {
+    const destUri = target.replace(/\.partial$/, "");
     const modelId =
       destUri
         .split("/")
@@ -128,7 +130,7 @@ mock.module("expo-file-system/legacy", () => ({
         downloadModelCalls.push({ modelId, link: url, modelType });
         // Simulate successful download
         cb({ totalBytesWritten: 1000, totalBytesExpectedToWrite: 1000 });
-        return { uri: destUri };
+        return { uri: target, status: 200 };
       },
       pauseAsync: async () => {},
     };
