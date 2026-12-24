@@ -138,7 +138,7 @@ let _managerCache: any = null;
 function getManager(): ManagerAPI {
   if (!_managerCache) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    _managerCache = require("@/shared/ai/manager");
+    _managerCache = require("@/shared/ai/models/downloads");
   }
   return _managerCache as ManagerAPI;
 }

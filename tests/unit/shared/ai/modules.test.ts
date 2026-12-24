@@ -10,6 +10,24 @@ const read = async (pattern: string) => {
 };
 
 describe("modules", () => {
+  it("cada responsabilidade tem seu módulo", async () => {
+    // What only one module may do, and the module that does it
+    const owners: [RegExp, string][] = [
+      [/\binitLlama\(/, "shared/ai/text-generation/"],
+      [/\bcreateDownloadResumable\(/, "shared/ai/models/downloads.ts"],
+      [/\bencryptFile\(/, "shared/ai/context-cache/"],
+      [/\bgetBackendDevicesInfo\(/, "shared/device.ts"],
+      [/\bclass ToolEngine\b/, "shared/ai/tools/"],
+      [/\binitWhisper\(/, "shared/ai/stt/"],
+    ];
+    const files = await read("{app,features,shared}/**/*.{ts,tsx}");
+    for (const [action, owner] of owners) {
+      const doing = [...files].filter(([, code]) => action.test(code));
+      expect(doing.length).toBeGreaterThan(0);
+      for (const [path] of doing) expect(path).toStartWith(owner);
+    }
+  });
+
   it("há um único tipo Result", async () => {
     const files = await read("{app,features,modules,shared}/**/*.{ts,tsx}");
     const declaring = (name: RegExp) =>

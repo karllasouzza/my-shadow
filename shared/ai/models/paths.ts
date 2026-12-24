@@ -1,5 +1,5 @@
 import * as FileSystem from "expo-file-system/legacy";
-import type { ModelType } from "./types/manager";
+import type { ModelType } from "./types";
 
 const MODELS_DIR = `${FileSystem.documentDirectory}models/`;
 

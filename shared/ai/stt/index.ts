@@ -1,4 +1,3 @@
-export { findWhisperModelById, WHISPER_CATALOG } from "./catalog";
 export {
     isRealtimeTranscriptionActive, startRealtimeTranscription,
     stopRealtimeTranscription, type RealtimeOptions
@@ -9,7 +8,7 @@ export {
 export { transcribe, type TranscribeOptions } from "./transcribe";
 export type {
     SpeechSegment, TranscriptionResult,
-    TranscriptionSegment, WhisperModel
+    TranscriptionSegment
 } from "./types";
 export {
     detectSpeechSegments,

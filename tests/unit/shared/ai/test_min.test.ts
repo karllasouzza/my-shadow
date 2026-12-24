@@ -49,7 +49,7 @@ let _cache: any = null;
 function getManager(): ManagerAPI {
   if (!_cache) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    _cache = require("@/shared/ai/manager");
+    _cache = require("@/shared/ai/models/downloads");
   }
   return _cache as ManagerAPI;
 }

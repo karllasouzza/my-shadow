@@ -1,19 +1,17 @@
 import {
   downloadModelById,
+  findModelById,
+  findWhisperModelById,
+  getAllModels,
   getDownloadedModels,
   removeDownloadedModel,
-} from "@/shared/ai/manager";
-import { findWhisperModelById, WHISPER_CATALOG } from "@/shared/ai/stt/catalog";
-import { WhisperModel } from "@/shared/ai/stt/types";
-import {
-  findModelById,
-  getAllModels,
-} from "@/shared/ai/text-generation/catalog";
-import { Model } from "@/shared/ai/types/model";
+  WHISPER_CATALOG,
+  type Model,
+} from "@/shared/ai/models";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ModelItemStatus } from "./types";
 
-export type CatalogEntry = (Model | WhisperModel) & {
+export type CatalogEntry = Model & {
   modelCategory: "llm" | "whisper";
 };
 

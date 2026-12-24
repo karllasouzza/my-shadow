@@ -3,7 +3,6 @@ import { fail, ok, type Result } from "@/shared/utils/app-error";
 import { initLlama, loadLlamaModelInfo, type LlamaContext } from "llama.rn";
 import * as contextCache from "../context-cache";
 import { aiDebug, aiError, aiInfo, aiWarn } from "../log";
-import { findModelById } from "./catalog";
 import {
   buildContextConfig,
   InsufficientMemoryError,
@@ -115,9 +114,10 @@ export class TextEngine {
     modelId: string,
     path: string,
     fileSizeBytes: number,
+    supportsReasoning = false,
   ): Promise<Result<LoadedModel>> {
     const load = this.loadQueue.then(() =>
-      this.doLoad(modelId, path, fileSizeBytes),
+      this.doLoad(modelId, path, fileSizeBytes, supportsReasoning),
     );
     this.loadQueue = load.catch(() => {});
     return load;
@@ -240,6 +240,7 @@ export class TextEngine {
     modelId: string,
     path: string,
     fileSizeBytes: number,
+    supportsReasoning: boolean,
   ): Promise<Result<LoadedModel>> {
     if (this.state.modelId === modelId && this.state.config) {
       aiDebug("LOAD:skip", `model already loaded: ${modelId}`);
@@ -264,7 +265,14 @@ export class TextEngine {
       if (!validateContextConfig(config)) {
         return fail("INVALID_CONFIG", "Configuração do modelo inválida.");
       }
-      return await this.openContext(modelId, path, fileSizeBytes, config, 0);
+      return await this.openContext(
+        modelId,
+        path,
+        fileSizeBytes,
+        supportsReasoning,
+        config,
+        0,
+      );
     } catch (error) {
       if (error instanceof InsufficientMemoryError) {
         aiError("LOAD:insufficient-memory", error.message);
@@ -281,6 +289,7 @@ export class TextEngine {
     modelId: string,
     path: string,
     fileSizeBytes: number,
+    supportsReasoning: boolean,
     config: ContextConfig,
     retryCount: number,
   ): Promise<Result<LoadedModel>> {
@@ -289,7 +298,7 @@ export class TextEngine {
       await this.unloadModel();
 
       const context = await initLlama({ model: path, ...config });
-      this.detectCapabilities(modelId, context);
+      this.detectCapabilities(modelId, context, supportsReasoning);
       await this.warmup(context);
 
       // Set last, so that no request reaches a context that is warming up
@@ -317,6 +326,7 @@ export class TextEngine {
           modelId,
           path,
           fileSizeBytes,
+          supportsReasoning,
           degraded,
           retryCount + 1,
         );
@@ -343,18 +353,20 @@ export class TextEngine {
     };
   }
 
-  private detectCapabilities(modelId: string, context: LlamaContext): void {
+  private detectCapabilities(
+    modelId: string,
+    context: LlamaContext,
+    supportsReasoning: boolean,
+  ): void {
     try {
       const jinja = context.model?.chatTemplates?.jinja;
       this.state.isToolUseSupported = jinja?.defaultCaps?.tools === true;
 
-      const catalogEntry = findModelById(modelId);
       const metadata = context.model?.metadata as
         Record<string, string> | undefined;
       const templateStr = metadata?.["tokenizer.chat_template"] ?? "";
       const hasThinkInTemplate = templateStr.toLowerCase().includes("think");
-      this.state.isThinkingSupported =
-        hasThinkInTemplate || catalogEntry?.supportsReasoning === true;
+      this.state.isThinkingSupported = hasThinkInTemplate || supportsReasoning;
 
       aiInfo("LOAD:capabilities", `modelId=${modelId}`, {
         toolUse: this.state.isToolUseSupported,
@@ -446,7 +458,8 @@ export class TextEngine {
 
   /** Context size is fixed at load time, so degrading it needs a reload. */
   private async reloadWithDegradedConfig(): Promise<boolean> {
-    const { modelId, path, fileSizeBytes, config } = this.state;
+    const { modelId, path, fileSizeBytes, config, isThinkingSupported } =
+      this.state;
     if (!modelId || !path || !config) return false;
 
     aiWarn("ENGINE:oom-degraded", "OOM during generation, reloading model");
@@ -454,8 +467,16 @@ export class TextEngine {
       // Another model may have been loaded while this one waited in the queue
       if (this.state.modelId !== modelId) return false;
       const degraded = degradeConfig(config);
-      return (await this.openContext(modelId, path, fileSizeBytes, degraded, 1))
-        .success;
+      return (
+        await this.openContext(
+          modelId,
+          path,
+          fileSizeBytes,
+          isThinkingSupported,
+          degraded,
+          1,
+        )
+      ).success;
     });
     this.loadQueue = reload.catch(() => {});
     return reload;

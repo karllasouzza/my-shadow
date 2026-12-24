@@ -2,7 +2,7 @@ import { useUserPreferences } from "@/context/user-preferences/context";
 import { ChatMessage } from "@/database/chat/types";
 import { StreamingIndicator } from "@/features/chat/components/streaming-indicator";
 import { ThinkingSection } from "@/features/chat/components/thinking-section";
-import { getAllModels } from "@/shared/ai/text-generation/catalog";
+import { getAllModels } from "@/shared/ai/models";
 import { CompletionOutput } from "@/shared/ai/text-generation/types";
 import * as Clipboard from "expo-clipboard";
 import { useMemo } from "react";

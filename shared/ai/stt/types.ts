@@ -1,5 +1,3 @@
-import { ModelType } from "../types/manager";
-
 export interface TranscriptionSegment {
   text: string;
   startMs: number;
@@ -9,16 +7,6 @@ export interface TranscriptionSegment {
 export interface SpeechSegment {
   startMs: number;
   endMs: number;
-}
-
-export interface WhisperModel {
-  id: string;
-  displayName: string;
-  description: string;
-  downloadLink: string;
-  fileSizeBytes: number;
-  estimatedRamBytes: number;
-  modelType: ModelType;
 }
 
 export interface TranscriptionResult {

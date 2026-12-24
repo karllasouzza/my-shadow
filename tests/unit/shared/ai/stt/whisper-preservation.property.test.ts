@@ -316,7 +316,7 @@ describe("Property 2.4: Model downloading preservation", () => {
 
           // Lazy load manager to ensure mocks are applied
           // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const manager = require("@/shared/ai/manager");
+          const manager = require("@/shared/ai/models/downloads");
 
           const link = `https://example.com/${modelId}.${modelType}`;
           const result = await manager.downloadModelById(
@@ -370,7 +370,7 @@ describe("Property 2.5: Model detection preservation", () => {
 
           // Lazy load manager to ensure mocks are applied
           // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const manager = require("@/shared/ai/manager");
+          const manager = require("@/shared/ai/models/downloads");
 
           const isDownloaded = await manager.isModelDownloaded(modelId);
 
@@ -418,7 +418,7 @@ describe("Property 2.6: Non-Whisper operations preservation", () => {
 
           // Lazy load modules
           // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const manager = require("@/shared/ai/manager");
+          const manager = require("@/shared/ai/models/downloads");
           const {
             getTextEngine,
           } = require("@/shared/ai/text-generation");

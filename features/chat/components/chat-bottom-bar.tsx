@@ -4,7 +4,7 @@ import { formatDuration } from "@/features/chat/utils/format-duration";
 import type { UseVoiceInputResult } from "@/features/chat/view-model/hooks/useVoiceInput";
 import { useVoiceInput } from "@/features/chat/view-model/hooks/useVoiceInput";
 import { cn } from "@/lib/utils";
-import { AvailableModel } from "@/shared/ai/types/model-loader";
+import { AvailableModel } from "@/shared/ai/models";
 import React, { useMemo } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { ModelSelector } from "./model-selector";
