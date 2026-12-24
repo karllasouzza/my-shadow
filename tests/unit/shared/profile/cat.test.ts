@@ -7,9 +7,13 @@ import {
   clearProfile,
   describeCat,
   getCat,
+  LOOK_IDS,
+  LOOKS,
   saveProfile,
   withProfile,
+  type CatLook,
 } from "@/shared/profile";
+import { APARENCIAS } from "@/components/cat/rig/estilo";
 import { afterEach, describe, expect, it } from "bun:test";
 
 const NINA = { cat: { name: "Nina", sex: "female" } } as const;
@@ -24,6 +28,23 @@ describe("o gato", () => {
     expect(getCat()).toMatchObject({ the: "a Sombra", kind: "um gato preto" });
     saveProfile({ cat: { name: "   ", sex: undefined } });
     expect(getCat().name).toBe("Sombra");
+  });
+
+  it("tem as aparências que os desenhos têm", () => {
+    for (const look of LOOK_IDS) {
+      const { gato, gata } = APARENCIAS[look].nome;
+      expect(LOOKS[look]).toEqual({ male: gato, female: gata });
+    }
+  });
+
+  it("guarda a aparência e a usa ao falar de si", () => {
+    saveProfile({ cat: { sex: "female", look: "siames" } });
+    expect(getCat()).toMatchObject({
+      look: "siames",
+      kind: "uma gata siamesa",
+    });
+    saveProfile({ cat: { look: "roxo" as CatLook } });
+    expect(getCat().look).toBe("preto");
   });
 
   it("usa o artigo certo", () => {

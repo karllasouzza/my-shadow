@@ -1,6 +1,12 @@
 export { agreeWith } from "./agreement";
 export { DEFAULT_CAT_NAME, calledAsSombra, describeCat, getCat } from "./cat";
-export { answerFromProfile, startWithProfile, withProfile } from "./prompt";
+export { LOOK_IDS, LOOKS } from "./looks";
+export {
+  answerFromProfile,
+  capitalize,
+  startWithProfile,
+  withProfile,
+} from "./prompt";
 export {
   canSaveProfile,
   clearProfile,
@@ -14,4 +20,10 @@ export {
   onProfileChanged,
   saveProfile,
 } from "./store";
-export type { Cat, CatSex, Profile, Treatment } from "@/database/profile/types";
+export type {
+  Cat,
+  CatLook,
+  CatSex,
+  Profile,
+  Treatment,
+} from "@/database/profile/types";

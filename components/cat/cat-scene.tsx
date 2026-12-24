@@ -71,6 +71,7 @@ export function CatScene({
         >
           <CatCanvas
             state="natureza"
+            look={cat.look}
             camera={TALL_GRASS}
             onVisibleChange={setIsGrassVisible}
             onUnavailable={giveUpGrass}

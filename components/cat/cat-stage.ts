@@ -1,3 +1,4 @@
+import type { CatLook } from "@/shared/profile";
 import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
@@ -5,7 +6,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { CatCamera } from "./cat-framing";
-import { desenhar } from "./rig/estilo";
+import { desenhar, vestir } from "./rig/estilo";
 import { criarGato } from "./rig/gato";
 import { criarSombra } from "./rig/sombra";
 
@@ -31,6 +32,8 @@ export type CatState =
 export interface CatStage {
   /** The cat and the camera move from where they are to the new state. */
   setState(state: CatState, camera: CatCamera): void;
+  /** Changes the coat at once, with the cat in motion. */
+  setLook(look?: CatLook): void;
   render(seconds: number): void;
   dispose(): void;
 }
@@ -59,6 +62,7 @@ export interface DrawingArea {
 interface CatStageOptions {
   camera: CatCamera;
   state: CatState;
+  look?: CatLook;
   /** Color of the shadow on the wall, which only some states show. */
   shadowColor: string;
   /** Pixels of the drawing for each point of the screen. */
@@ -149,7 +153,7 @@ function isCatVisible(gl: DrawingArea, camera: THREE.Camera): boolean {
 /** Opens the 3D cat in a drawing area. Throws if this phone cannot draw it. */
 export async function createCatStage(
   gl: DrawingArea,
-  { camera: framing, state, shadowColor, pixelRatio }: CatStageOptions,
+  { camera: framing, state, look, shadowColor, pixelRatio }: CatStageOptions,
 ): Promise<CatStage> {
   const [catFile, propsFile] = await readModels();
   // three.js asks for the browser name, which React Native does not have.
@@ -180,7 +184,7 @@ export async function createCatStage(
       (part.material as THREE.MeshBasicMaterial).color.set(shadowColor);
     }
   });
-  desenhar(THREE, cat, pixelRatio);
+  desenhar(THREE, cat, pixelRatio, look);
 
   // Outlining a toy is the slowest step, so each one waits until it appears.
   const hiddenToys = new Set(Object.values(rig.objetos));
@@ -247,6 +251,9 @@ export async function createCatStage(
       rig.estado(next);
       nextPosition.set(...position);
       nextTarget.set(...point);
+    },
+    setLook(next) {
+      vestir(cat, next);
     },
     render(seconds) {
       rig.atualizar(seconds);

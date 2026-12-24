@@ -1,9 +1,10 @@
 import type { VoiceId } from "@/features/voice/model/sample-player";
-import type { CatSex } from "@/shared/profile";
+import type { CatLook, CatSex } from "@/shared/profile";
 
 export interface CatDraft {
   name: string;
   sex?: CatSex;
+  look: CatLook;
   voice: VoiceId;
   /** After that, choosing the sex does not change the voice anymore. */
   hasChosenVoice?: boolean;

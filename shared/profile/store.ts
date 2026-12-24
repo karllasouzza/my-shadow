@@ -1,5 +1,6 @@
 import profile$, { isProfilePersisted } from "@/database/profile";
 import type { Cat, Profile, Treatment } from "@/database/profile/types";
+import { LOOK_IDS } from "./looks";
 
 export const MAX_NAME_LENGTH = 30;
 export const MAX_CAT_NAME_LENGTH = 20;
@@ -54,7 +55,8 @@ const TREATMENTS: readonly Treatment[] = ["feminine", "masculine", "neutral"];
 function sanitizeCat(cat: Cat | undefined): Cat | undefined {
   const name = clean(cat?.name, MAX_CAT_NAME_LENGTH);
   const sex = (["female", "male"] as const).find((sex) => sex === cat?.sex);
-  return name || sex ? { name, sex } : undefined;
+  const look = LOOK_IDS.find((id) => id === cat?.look);
+  return name || sex || look ? { name, sex, look } : undefined;
 }
 
 function sanitize(profile: Profile): Profile {

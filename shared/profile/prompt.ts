@@ -17,7 +17,8 @@ const PERSON: Record<Treatment, { who: string; how: string }> = {
   },
 };
 
-const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
+export const capitalize = (text: string) =>
+  text[0].toUpperCase() + text.slice(1);
 
 /**
  * The start of every conversation. It carries only the name and how to speak:

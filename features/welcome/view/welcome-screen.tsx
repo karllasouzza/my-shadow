@@ -4,6 +4,7 @@ import { Text } from "@/components/ui/text";
 import { getAvailableModels } from "@/shared/ai/models";
 import {
   canSaveProfile,
+  capitalize,
   getCat,
   getProfile,
   isProfileEmpty,
@@ -147,9 +148,8 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
           }
         >
           <Text className="leading-6">
-            {cat.sex === "female" ? "Uma gata preta" : "Um gato preto"} que
-            conversa com você e te ajuda a se conhecer. Antes, quero saber com
-            quem estou falando.
+            {capitalize(cat.kind)} que conversa com você e te ajuda a se
+            conhecer. Antes, quero saber com quem estou falando.
           </Text>
           <Text className="text-sm text-muted-foreground">
             Dá para pular qualquer pergunta. As respostas ficam criptografadas
@@ -206,6 +206,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
         <Stage
           key={step}
           {...SCENES.cat}
+          look={catDraft.look}
           label={label}
           title="E eu, como vou me chamar?"
           actions={

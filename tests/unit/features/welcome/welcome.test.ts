@@ -131,7 +131,7 @@ describe("sobre você", () => {
 
 describe("o gato", () => {
   it("sugere a voz pelo sexo, sem trocar a que a pessoa escolheu", () => {
-    const start = { name: "Tom", voice: "feminina" } as const;
+    const start = { name: "Tom", look: "preto", voice: "feminina" } as const;
     const male = changeCatDraft(start, { sex: "male" });
     expect(male.voice).toBe("masculina");
     const chosen = changeCatDraft(male, { voice: "feminina" });

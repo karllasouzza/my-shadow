@@ -1,5 +1,6 @@
-import type { Cat, CatSex } from "@/database/profile/types";
+import type { Cat, CatLook, CatSex } from "@/database/profile/types";
 import { normalize } from "@/shared/memory/text";
+import { DEFAULT_LOOK, LOOKS } from "./looks";
 import { getProfile } from "./store";
 
 export const DEFAULT_CAT_NAME = "Sombra";
@@ -8,6 +9,7 @@ export const DEFAULT_CAT_NAME = "Sombra";
 export interface CatWords {
   name: string;
   sex: CatSex;
+  look: CatLook;
   /** "a Sombra", "o Tom". */
   the: string;
   /** "da Sombra", "do Tom". */
@@ -17,16 +19,21 @@ export interface CatWords {
 }
 
 /** "Sombra" is a feminine word even for a male cat. */
-export function describeCat({ name, sex }: Cat = {}): CatWords {
+export function describeCat({
+  name,
+  sex = "male",
+  look = DEFAULT_LOOK,
+}: Cat = {}): CatWords {
   const chosen = name ?? DEFAULT_CAT_NAME;
   const isFeminine =
     sex === "female" || normalize(chosen) === normalize(DEFAULT_CAT_NAME);
   return {
     name: chosen,
-    sex: sex ?? "male",
+    sex,
+    look,
     the: `${isFeminine ? "a" : "o"} ${chosen}`,
     of: `${isFeminine ? "da" : "do"} ${chosen}`,
-    kind: sex === "female" ? "uma gata preta" : "um gato preto",
+    kind: `${sex === "female" ? "uma gata" : "um gato"} ${LOOKS[look][sex]}`,
   };
 }
 

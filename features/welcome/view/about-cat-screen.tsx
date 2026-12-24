@@ -1,3 +1,4 @@
+import { CatFigure } from "@/components/cat/cat-figure";
 import { TopBar } from "@/components/top-bar";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -38,6 +39,14 @@ export function AboutCatScreen() {
             }}
             keyboardShouldPersistTaps="handled"
           >
+            <View className="mb-5 items-center overflow-hidden rounded-3xl bg-wall pt-4">
+              <CatFigure
+                pose="sitting"
+                height={170}
+                look={draft.look}
+                animated
+              />
+            </View>
             <CatFields value={draft} onChange={setDraft} />
             <View className="mt-auto pt-6">
               <Button size="lg" onPress={save}>
