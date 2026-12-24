@@ -136,8 +136,6 @@ export interface Message {
 }
 
 // ─── Config Types ───
-export type RamTier = "low" | "mid" | "high";
-
 export type ContextConfig = Omit<ContextParams, "model">;
 export interface LoadedModel {
   readonly id: ModelId;

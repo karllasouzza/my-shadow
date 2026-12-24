@@ -136,9 +136,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Funções puras cobrem KVT-08 a KVT-18
-- [ ] Limites exatos testados dos dois lados
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Funções puras cobrem KVT-08 a KVT-18
+- [x] Limites exatos testados dos dois lados
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

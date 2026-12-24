@@ -1,10 +1,12 @@
-import { initLlama, type LlamaContext } from "llama.rn";
+import { readDevice } from "@/shared/device";
+import { initLlama, loadLlamaModelInfo, type LlamaContext } from "llama.rn";
 import { aiDebug, aiError, aiInfo, aiWarn } from "../log";
 import { findModelById } from "./catalog";
 import {
   buildContextConfig,
   InsufficientMemoryError,
   validateContextConfig,
+  type ModelMetadata,
 } from "./config";
 import { canRetry, degradeConfig, isOOMError } from "./oom-recovery";
 import { runStream } from "./stream";
@@ -140,7 +142,11 @@ export class TextEngine {
     try {
       await this.unloadModel();
 
-      const config = await buildContextConfig({ fileSizeBytes });
+      const [device, metadata] = await Promise.all([
+        readDevice(),
+        loadLlamaModelInfo(path) as Promise<ModelMetadata>,
+      ]);
+      const config = buildContextConfig(device, fileSizeBytes, metadata);
       if (!validateContextConfig(config)) {
         return fail("INVALID_CONFIG", "Configuração do modelo inválida.");
       }

@@ -21,6 +21,10 @@ mock.module("react-native-device-info", () => ({
     getDeviceId: () => "iPhone15,2",
   },
 }));
+mock.module("@/modules/ai-native", () => ({
+  getAvailableMemory: () => null,
+  getCpuMaxFrequencies: () => [],
+}));
 mock.module("@/shared/ai/log", () => ({
   aiDebug: () => {},
   aiInfo: () => {},
@@ -28,6 +32,14 @@ mock.module("@/shared/ai/log", () => ({
   aiError: () => {},
 }));
 mock.module("llama.rn", () => ({
+  getBackendDevicesInfo: async () => [],
+  loadLlamaModelInfo: async () => ({
+    "general.architecture": "qwen3",
+    "qwen3.block_count": "28",
+    "qwen3.embedding_length": "1024",
+    "qwen3.attention.head_count": "16",
+    "qwen3.attention.head_count_kv": "8",
+  }),
   initLlama: async (params: (typeof loads)[number]) => {
     maxActiveLoads = Math.max(maxActiveLoads, ++activeLoads);
     await new Promise((resolve) => setTimeout(resolve, 5));
