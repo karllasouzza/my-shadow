@@ -2,7 +2,7 @@ import type { LlamaContext } from "llama.rn";
 import { aiDebug, aiInfo } from "../log";
 import { STOP_WORDS } from "./constants";
 import { ThinkTagParser } from "./think-tag-parser";
-import { detectToolCalls } from "./tool-execution";
+import { toToolCalls, type RawToolCall } from "./tool-execution";
 import {
   CompletionOutput,
   CompletionTimings,
@@ -21,7 +21,6 @@ export function createAccumulator(): StreamAccumulator {
     text: "",
     reasoning: "",
     toolCalls: [],
-    seenToolCallIds: new Set(),
     ttftMs: null,
     startTime: Date.now(),
   };
@@ -38,7 +37,13 @@ export function createStreamConfig(
       role: m.role,
       content: m.content,
       ...(m.tool_calls && m.tool_calls.length > 0
-        ? { tool_calls: m.tool_calls }
+        ? {
+            // The chat template rejects a call that has no type
+            tool_calls: m.tool_calls.map((call) => ({
+              type: "function",
+              ...call,
+            })),
+          }
         : {}),
       ...(m.tool_call_id ? { tool_call_id: m.tool_call_id } : {}),
     })),
@@ -67,10 +72,6 @@ export function createStreamConfig(
 interface TokenData {
   token: string;
   reasoning_content?: string;
-  tool_calls?: {
-    id?: string;
-    function: { name: string; arguments: string };
-  }[];
 }
 
 export function processTokenChunk(
@@ -78,6 +79,7 @@ export function processTokenChunk(
   accumulator: StreamAccumulator,
   thinkParser: ThinkTagParser,
   enableThinking: boolean,
+  toolCallParser?: ThinkTagParser,
 ): StreamEvent[] {
   const events: StreamEvent[] = [];
   const token = tokenData.token ?? "";
@@ -94,23 +96,12 @@ export function processTokenChunk(
     events.push({ type: "thinking", token: reasoningContent });
   }
 
-  // Check for tool calls in token data
-  if (tokenData.tool_calls && tokenData.tool_calls.length > 0) {
-    const newCalls = detectToolCalls(
-      tokenData.tool_calls,
-      accumulator.seenToolCallIds,
-    );
-    for (const call of newCalls) {
-      accumulator.toolCalls.push(call);
-      events.push({ type: "tool_call", call });
-    }
-  }
-
   // Split text into answer and <think> reasoning
-  if (token) {
+  const visible = toolCallParser ? toolCallParser.parse(token).token : token;
+  if (visible) {
     const parsed = enableThinking
-      ? thinkParser.parse(token)
-      : { token, reasoning: "" };
+      ? thinkParser.parse(visible)
+      : { token: visible, reasoning: "" };
     events.push(...appendParsed(parsed, accumulator));
   }
 
@@ -175,6 +166,10 @@ export async function runStream(
 ): Promise<Result<CompletionOutput>> {
   const accumulator = createAccumulator();
   const thinkParser = new ThinkTagParser();
+  // The person should not see the raw text of a call
+  const toolCallParser = toolDefinitions?.length
+    ? new ThinkTagParser("<tool_call>", "</tool_call>")
+    : undefined;
   const streamConfig = createStreamConfig(
     messages,
     options,
@@ -199,6 +194,7 @@ export async function runStream(
           accumulator,
           thinkParser,
           enableThinking,
+          toolCallParser,
         );
 
         for (const event of events) {
@@ -228,24 +224,27 @@ export async function runStream(
       return fail("ABORTED", "Generation aborted");
     }
 
-    // Release text held back while waiting for the rest of a think tag
+    // Release text held back while waiting for the rest of a tag
+    const held = toolCallParser?.flush().token;
+    if (held) {
+      const parsed = enableThinking
+        ? thinkParser.parse(held)
+        : { token: held, reasoning: "" };
+      for (const event of appendParsed(parsed, accumulator)) {
+        options.onEvent?.(event);
+      }
+    }
     for (const event of appendParsed(thinkParser.flush(), accumulator)) {
       options.onEvent?.(event);
     }
 
-    // Prefer final result tool_calls over streamed ones
-    const finalToolCalls = result.tool_calls as
-      | { id?: string; function: { name: string; arguments: string } }[]
-      | undefined;
-
-    if (finalToolCalls && finalToolCalls.length > 0) {
-      const newCalls = detectToolCalls(
-        finalToolCalls,
-        accumulator.seenToolCallIds,
-      );
-      for (const call of newCalls) {
-        accumulator.toolCalls.push(call);
-      }
+    // While the model writes, llama.rn repeats the unfinished call at every
+    // token, each time with a new id. Only the final result has the real one.
+    accumulator.toolCalls = toToolCalls(
+      result.tool_calls as RawToolCall[] | undefined,
+    );
+    for (const call of accumulator.toolCalls) {
+      options.onEvent?.({ type: "tool_call", call });
     }
 
     const output = collectOutput(
