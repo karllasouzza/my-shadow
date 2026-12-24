@@ -1,6 +1,6 @@
 # Cache KV em camadas e refatoração dos módulos de IA Specification
 
-**Approved**: aguardando a aprovação da Karlla
+**Approved**: 2026-12-23 - user: "perfeito, aprovo e sim criptografa e sim avisar tambem"
 
 ## Problem Statement
 
@@ -37,8 +37,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | --- | --- | --- | --- |
 | "Strata" | O motor Niko1221/Strata, com o artigo da OSDI 2026 como teoria | "Se não tiver para android" combina com um programa que só existe para computador | n |
 | "cv chache da deepseek" | O cache de contexto em disco da DeepSeek | É a parte que funciona com os modelos do app | n |
-| Proteção do cache em arquivo | Criptografado | O arquivo contém o texto da conversa, e o PR 181 criptografa as conversas. Pergunta 1 | n |
-| Aviso quando mensagens antigas saem do contexto | Uma linha discreta na conversa | Sem aviso, o modelo parece ter esquecido. Pergunta 2 | n |
+| Proteção do cache em arquivo | Criptografado | O arquivo contém o texto da conversa, e o PR 181 criptografa as conversas. Karlla: "sim criptografa" | y |
+| Aviso quando mensagens antigas saem do contexto | Uma linha discreta na conversa | Sem aviso, o modelo parece ter esquecido. Karlla: "sim avisar tambem" | y |
 | Espaço máximo do cache em arquivo | 512 MB | Guarda cerca de 8.800 tokens do Qwen3 0.6B. O aparelho tem 175 GB livres | n |
 | Contexto máximo | 4.096 tokens | É o teto que o código já usa | n |
 | Recusa de modelo grande demais | O limite efetivo de hoje, baseado na RAM total | Usar a memória livre real na recusa bloquearia modelos que hoje carregam | n |
@@ -46,10 +46,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | Voz, ferramentas e downloads | Reorganizar sem mudar comportamento | O pedido é a refatoração completa, com foco em performance de texto | n |
 | Versão do llama.rn | 0.12.0-rc.9 no P1; 0.13.0 no P2, medida à parte | Separa o ganho do cache do efeito da atualização | n |
 
-**Open questions:**
-
-1. **Como guardar o cache em arquivo?** (a) criptografado, com uma cópia temporária só durante a carga, recomendado; (b) sem criptografia, na pasta privada do app, um pouco mais rápido; (c) sem arquivo, só na RAM, e a primeira mensagem depois de reabrir o app relê tudo.
-2. **Mostrar uma linha quando mensagens antigas saírem do contexto?** Recomendo mostrar "Mensagens mais antigas não estão sendo lidas pelo modelo".
+**Open questions:** none - all resolved or logged above.
 
 ---
 
@@ -147,7 +144,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 
 **User Story**: Como Karlla, quero que o cache não exponha conversas que o app protege.
 
-**Why P1**: O arquivo de cache contém os tokens da conversa. Esta história segue a resposta à pergunta 1; os critérios abaixo descrevem a opção (a).
+**Why P1**: O arquivo de cache contém os tokens da conversa. A Karlla escolheu o cache criptografado.
 
 **Acceptance Criteria**:
 
