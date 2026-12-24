@@ -1,0 +1,20 @@
+/** Nobody ends a sentence with one of these, even when the text has a period. */
+const OPEN_WORDS = new Set(
+  (
+    "a o as os um uma uns umas de do da dos das em no na nos nas num numa por pelo pela " +
+    "pelos pelas para pra pro com sem sob sobre entre até desde ao aos à às " +
+    "e ou mas nem que porque pois se como quando enquanto"
+  ).split(" "),
+);
+
+/** Whether what was heard so far sounds like a whole sentence. */
+export function soundsFinished(text: string): boolean {
+  const ending = text.trim().match(/([\p{L}\p{N}-]+)[^\p{L}\p{N}]*$/u);
+  if (!ending) return false;
+  // The listening model writes "..." when a sentence stops halfway
+  const punctuation = ending[0].slice(ending[1].length);
+  if (!/^[.!?]+["”»)]*$/.test(punctuation) || /\.\./.test(punctuation)) {
+    return false;
+  }
+  return !OPEN_WORDS.has(ending[1].toLowerCase());
+}

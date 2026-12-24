@@ -5,15 +5,18 @@ const MIN_THRESHOLD = 0.01;
 const MAX_THRESHOLD = 0.08;
 /** How much louder than the room a voice has to be. */
 const NOISE_RATIO = 3;
-const QUIET_ROOM_LEVEL = 0.003;
 const NOISE_WINDOW_FRAMES = 3_000 / FRAME_MS;
 
 const START_FRAMES = 200 / FRAME_MS;
+/** A silence this long may be the end, so it is time to start transcribing. */
+const PAUSE_FRAMES = 300 / FRAME_MS;
+const FINISHED_SILENCE_FRAMES = 700 / FRAME_MS;
 const END_SILENCE_FRAMES = 1_200 / FRAME_MS;
 /** Whisper reads at most 30 seconds at a time. */
 const MAX_TURN_FRAMES = 28_000 / FRAME_MS;
 
-export type TurnEvent = "speech-start" | "speech-end" | null;
+export type TurnEvent =
+  "speech-start" | "pause" | "resume" | "speech-end" | null;
 
 /** Loudness of a frame of 16-bit audio, from 0 to 1. */
 export function frameLevel(frame: Int16Array): number {
@@ -32,19 +35,33 @@ export function frameLevel(frame: Int16Array): number {
  * fan does not.
  */
 export class TurnDetector {
-  private readonly levels: number[] = new Array(NOISE_WINDOW_FRAMES).fill(
-    QUIET_ROOM_LEVEL,
-  );
+  private readonly levels: number[] = [];
   private loudFrames = 0;
   private quietFrames = 0;
   private turnFrames = 0;
   private speaking = false;
+  private soundsFinished = false;
+
+  /** `roomNoise` is what an earlier detector heard in the same room. */
+  constructor(roomNoise?: number) {
+    if (roomNoise !== undefined) this.levels.push(roomNoise);
+  }
+
+  get roomNoise(): number {
+    return Math.min(...this.levels);
+  }
+
+  /** What was said before this pause is a whole sentence, so wait less. */
+  finishSooner(): void {
+    if (this.quietFrames >= PAUSE_FRAMES) this.soundsFinished = true;
+  }
 
   push(level: number): TurnEvent {
     this.levels.push(level);
-    this.levels.shift();
+    if (this.levels.length > NOISE_WINDOW_FRAMES) this.levels.shift();
 
     const loud = level > this.threshold();
+    const wasPaused = this.quietFrames >= PAUSE_FRAMES;
     this.loudFrames = loud ? this.loudFrames + 1 : 0;
     this.quietFrames = loud ? 0 : this.quietFrames + 1;
 
@@ -56,21 +73,22 @@ export class TurnDetector {
     }
 
     this.turnFrames += 1;
-    if (
-      this.quietFrames < END_SILENCE_FRAMES &&
-      this.turnFrames < MAX_TURN_FRAMES
-    ) {
-      return null;
+    if (loud) this.soundsFinished = false;
+    const silence = this.soundsFinished
+      ? FINISHED_SILENCE_FRAMES
+      : END_SILENCE_FRAMES;
+    if (this.quietFrames < silence && this.turnFrames < MAX_TURN_FRAMES) {
+      if (loud && wasPaused) return "resume";
+      return this.quietFrames === PAUSE_FRAMES ? "pause" : null;
     }
     this.speaking = false;
     return "speech-end";
   }
 
   private threshold(): number {
-    const noise = Math.min(...this.levels);
     return Math.min(
       MAX_THRESHOLD,
-      Math.max(MIN_THRESHOLD, noise * NOISE_RATIO),
+      Math.max(MIN_THRESHOLD, this.roomNoise * NOISE_RATIO),
     );
   }
 }

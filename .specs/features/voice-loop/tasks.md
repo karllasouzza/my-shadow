@@ -164,8 +164,8 @@ T11 → T12
 
 **Done when**:
 
-- [ ] Limites de 700 e 1.200 ms testados dos dois lados
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Limites de 700 e 1.200 ms testados dos dois lados
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

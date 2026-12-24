@@ -3,6 +3,7 @@ import {
   frameLevel,
   type TurnEvent,
 } from "@/features/voice/model/turn-detector";
+import { soundsFinished } from "@/features/voice/model/turn-end";
 import { describe, expect, it } from "bun:test";
 
 function feed(detector: TurnDetector, level: number, frames: number) {
@@ -19,9 +20,9 @@ describe("TurnDetector", () => {
     const detector = new TurnDetector();
     expect(feed(detector, 0.003, 10)).toEqual([]);
     expect(feed(detector, 0.1, 10)).toEqual(["speech-start"]);
-    expect(feed(detector, 0.003, 8)).toEqual([]);
-    expect(feed(detector, 0.1, 5)).toEqual([]);
-    expect(feed(detector, 0.003, 12)).toEqual(["speech-end"]);
+    expect(feed(detector, 0.003, 8)).toEqual(["pause"]);
+    expect(feed(detector, 0.1, 5)).toEqual(["resume"]);
+    expect(feed(detector, 0.003, 12)).toEqual(["pause", "speech-end"]);
   });
 
   it("ignores a single click", () => {
@@ -35,7 +36,7 @@ describe("TurnDetector", () => {
     feed(detector, 0.02, 60);
     expect(feed(detector, 0.02, 100)).toEqual([]);
     expect(feed(detector, 0.12, 5)).toEqual(["speech-start"]);
-    expect(feed(detector, 0.02, 12)).toEqual(["speech-end"]);
+    expect(feed(detector, 0.02, 12)).toEqual(["pause", "speech-end"]);
   });
 
   it("ends a turn before Whisper's limit of 30 seconds", () => {
@@ -50,5 +51,103 @@ describe("TurnDetector", () => {
   it("measures loudness from 0 to 1", () => {
     expect(frameLevel(new Int16Array(0))).toBe(0);
     expect(frameLevel(new Int16Array([16_384, -16_384]))).toBe(0.5);
+  });
+});
+
+describe("turn-detector", () => {
+  const QUIET = 0.003;
+  const VOICE = 0.1;
+
+  function speaking(roomNoise = QUIET) {
+    const detector = new TurnDetector(roomNoise);
+    feed(detector, VOICE, 10);
+    return detector;
+  }
+
+  it("encerra em 700 ms quando a frase terminou", () => {
+    const detector = speaking();
+    expect(feed(detector, QUIET, 3)).toEqual(["pause"]);
+    detector.finishSooner();
+    expect(feed(detector, QUIET, 3)).toEqual([]);
+    expect(feed(detector, QUIET, 1)).toEqual(["speech-end"]);
+  });
+
+  it("encerra logo quando a transcrição chega depois de 700 ms", () => {
+    const detector = speaking();
+    feed(detector, QUIET, 9);
+    detector.finishSooner();
+    expect(feed(detector, QUIET, 1)).toEqual(["speech-end"]);
+  });
+
+  it("espera 1.200 ms quando a frase não terminou", () => {
+    const detector = speaking();
+    expect(feed(detector, QUIET, 11)).toEqual(["pause"]);
+    expect(feed(detector, QUIET, 1)).toEqual(["speech-end"]);
+  });
+
+  it("volta a esperar 1.200 ms se a pessoa continua a falar", () => {
+    const detector = speaking();
+    feed(detector, QUIET, 4);
+    detector.finishSooner();
+    expect(feed(detector, VOICE, 3)).toEqual(["resume"]);
+    // Too late: it was about what came before
+    detector.finishSooner();
+    expect(feed(detector, QUIET, 11)).toEqual(["pause"]);
+  });
+
+  /** A fan: always there, never quite the same. */
+  const fan = (i: number) => 0.02 * (1 + 0.25 * Math.sin(i * 1.7));
+
+  it("ignora ruído constante", () => {
+    const detector = new TurnDetector();
+    for (let i = 0; i < 100; i++) expect(detector.push(fan(i))).toBeNull();
+  });
+
+  it("encerra a fala com ruído ao fundo", () => {
+    const detector = new TurnDetector();
+    for (let i = 0; i < 20; i++) detector.push(fan(i));
+    expect(feed(detector, VOICE + 0.02, 20)).toEqual(["speech-start"]);
+    let frames = 0;
+    while (detector.push(fan(frames)) !== "speech-end") frames += 1;
+    expect((frames + 1) * 100).toBeLessThanOrEqual(1_500);
+  });
+
+  it("encerra em 28 s", () => {
+    const detector = new TurnDetector(QUIET);
+    const events: [number, TurnEvent][] = [];
+    for (let i = 1; i <= 280; i++) {
+      // Short gaps, as in real speech, never long enough to be a pause
+      const event = detector.push(i % 5 === 0 ? QUIET : VOICE);
+      if (event) events.push([i, event]);
+    }
+    expect(events).toEqual([
+      [2, "speech-start"],
+      [280, "speech-end"],
+    ]);
+  });
+});
+
+describe("soundsFinished", () => {
+  it.each([
+    "Oi, tudo bem com você?",
+    "Não consegui estudar.",
+    "Que dia!",
+    'Ela disse "vem."',
+  ])("frase terminada: %s", (text) => {
+    expect(soundsFinished(text)).toBe(true);
+  });
+
+  it.each([
+    "",
+    "...",
+    "Acabei deixando...",
+    "Eu queria…",
+    "Falar do meu trabalho, porque.",
+    "Eu fui para.",
+    "Comprei um.",
+    "Sem pontuação",
+    "Primeiro,",
+  ])("frase aberta: %s", (text) => {
+    expect(soundsFinished(text)).toBe(false);
   });
 });
