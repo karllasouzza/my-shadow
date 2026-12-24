@@ -2,12 +2,16 @@ import chatState$ from "@/database/chat";
 import { aiError, aiInfo } from "@/shared/ai/log";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { denyPendingConsents } from "@/shared/ai/tools";
-import { documentsChangedSince } from "@/shared/documents";
 import { recall } from "@/shared/memory";
 import { checkForHelp } from "@/shared/safety";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useEffect, useMemo } from "react";
 import { toast } from "sonner-native";
+import {
+  runAppAction,
+  withLastMessage,
+  type AppAction,
+} from "../model/app-action";
 import { createChatMessage } from "../model/chat-message";
 import { chatTools, runChatTool } from "../model/chat-tools";
 import { useConversation } from "./hooks/useConversation";
@@ -27,7 +31,7 @@ export function useChat() {
 
   useEffect(() => {
     if (!model.isReady) return;
-    void getTextEngine().prepareTools(chatTools("", []));
+    void getTextEngine().prepareTools(chatTools());
   }, [model.isReady, model.selectedId]);
 
   const resolveCurrentModelId = useCallback(() => {
@@ -108,6 +112,85 @@ export function useChat() {
     [conversation],
   );
 
+  const generateAnswer = useCallback(
+    async (conversationId: string, modelId: string) => {
+      const messages = conversation.getMessages(conversationId);
+      const { messages: prompt, memoryIds } = recall(
+        messages,
+        conversationId,
+        stream.cut.conversationId === conversationId ? stream.cut.messages : 0,
+      );
+      let action: AppAction | null = null;
+
+      aiInfo(
+        "INFERENCE:start",
+        `conversationId=${conversationId} modelId=${modelId}`,
+        { conversationId, modelId },
+      );
+      await stream.generate(prompt, {
+        history: messages,
+        conversationId,
+        modelId,
+        enableThinking: reasoningEnabled,
+        tools: chatTools(),
+        onToolCall: runChatTool,
+        prepare: async () => {
+          action = await runAppAction(messages, conversationId);
+          if (!action) return { messages: prompt, tools: chatTools() };
+          if (action.kind === "answer") return { answer: action.text };
+          // What the app already found leaves no reason to offer the tools.
+          return { messages: withLastMessage(prompt, action.prompt) };
+        },
+        onComplete: (text, reasoning, messageId, timings) => {
+          const assistantMessage = createChatMessage(
+            "assistant",
+            text,
+            reasoning,
+            modelId,
+          );
+          if (messageId) {
+            assistantMessage.id = messageId;
+          }
+          if (timings) {
+            assistantMessage.timings = timings;
+          }
+          if (memoryIds.length > 0 && action?.kind !== "answer") {
+            assistantMessage.memoryIds = memoryIds;
+          }
+          const documentIds =
+            action?.kind === "answer"
+              ? action.documentIds
+              : action?.onAnswer?.(text);
+          if (documentIds?.length) {
+            assistantMessage.documentIds = documentIds;
+          }
+          aiInfo(
+            "INFERENCE:end",
+            `conversationId=${conversationId} modelId=${modelId}`,
+            { conversationId, modelId, timings },
+          );
+          conversation.addMessage(conversationId, assistantMessage);
+          stream.clearStreamingState();
+        },
+        onError: (code, partialText, partialReasoning, messageId) => {
+          aiError(
+            "INFERENCE:error",
+            `conversationId=${conversationId} modelId=${modelId} code=${code}`,
+          );
+          handleGenerationError(
+            conversationId,
+            modelId,
+            code,
+            partialText,
+            partialReasoning,
+            messageId,
+          );
+        },
+      });
+    },
+    [conversation, handleGenerationError, stream, reasoningEnabled],
+  );
+
   const sendMessage = useCallback(
     async (content: string) => {
       const validation = validateChatMessage(content);
@@ -128,83 +211,14 @@ export function useChat() {
 
       conversation.updateLastUserError(conversationId, undefined);
       if (answerWithHelp(conversationId)) return;
-
-      const messages = conversation.getMessages(conversationId);
-
-      aiInfo(
-        "INFERENCE:start",
-        `conversationId=${conversationId} modelId=${currentModelId}`,
-        { conversationId, modelId: currentModelId },
-      );
-      const { messages: prompt, memoryIds } = recall(
-        messages,
-        conversationId,
-        stream.cut.conversationId === conversationId ? stream.cut.messages : 0,
-      );
-      const startedAt = new Date().toISOString();
-      await stream.generate(prompt, {
-        history: messages,
-        conversationId,
-        modelId: currentModelId,
-        enableThinking: reasoningEnabled,
-        tools: chatTools(conversationId, messages),
-        onToolCall: (name, params) => runChatTool(conversationId, name, params),
-        onComplete: (text, reasoning, messageId, timings) => {
-          aiInfo(
-            "INFERENCE:start",
-            `conversationId=${conversationId} modelId=${currentModelId}`,
-          );
-          const assistantMessage = createChatMessage(
-            "assistant",
-            text,
-            reasoning,
-            currentModelId,
-          );
-          if (messageId) {
-            assistantMessage.id = messageId;
-          }
-          if (timings) {
-            assistantMessage.timings = timings;
-          }
-          if (memoryIds.length > 0) {
-            assistantMessage.memoryIds = memoryIds;
-          }
-          const documentIds = documentsChangedSince(startedAt);
-          if (documentIds.length > 0) {
-            assistantMessage.documentIds = documentIds;
-          }
-          aiInfo(
-            "INFERENCE:end",
-            `conversationId=${conversationId} modelId=${currentModelId}`,
-            { conversationId, modelId: currentModelId, timings },
-          );
-          conversation.addMessage(conversationId, assistantMessage);
-          stream.clearStreamingState();
-        },
-        onError: (code, partialText, partialReasoning, messageId) => {
-          aiError(
-            "INFERENCE:error",
-            `conversationId=${conversationId} modelId=${currentModelId} code=${code}`,
-          );
-          handleGenerationError(
-            conversationId,
-            currentModelId,
-            code,
-            partialText,
-            partialReasoning,
-            messageId,
-          );
-        },
-      });
+      await generateAnswer(conversationId, currentModelId);
     },
     [
       answerWithHelp,
       conversation,
-      handleGenerationError,
+      generateAnswer,
       model.isReady,
       resolveCurrentModelId,
-      stream,
-      reasoningEnabled,
     ],
   );
 
@@ -215,76 +229,12 @@ export function useChat() {
     conversation.removeLastAssistant(conversationId);
 
     const messages = conversation.getMessages(conversationId);
-    const lastUserIndex = messages.findLastIndex(
-      (message) => message.role === "user",
-    );
-    if (lastUserIndex < 0) return;
+    if (!messages.some(({ role }) => role === "user")) return;
 
     conversation.updateLastUserError(conversationId, undefined);
     if (answerWithHelp(conversationId)) return;
-
-    const currentModelId = resolveCurrentModelId();
-
-    aiInfo(
-      "INFERENCE:start",
-      `conversationId=${conversationId} modelId=${currentModelId}`,
-      { conversationId, modelId: currentModelId },
-    );
-    const { messages: prompt, memoryIds } = recall(
-      messages,
-      conversationId,
-      stream.cut.conversationId === conversationId ? stream.cut.messages : 0,
-    );
-    const startedAt = new Date().toISOString();
-    await stream.generate(prompt, {
-      history: messages,
-      conversationId,
-      modelId: currentModelId,
-      enableThinking: reasoningEnabled,
-      tools: chatTools(conversationId, messages),
-      onToolCall: (name, params) => runChatTool(conversationId, name, params),
-      onComplete: (text, reasoning, messageId, timings) => {
-        const assistantMessage = createChatMessage(
-          "assistant",
-          text,
-          reasoning,
-          currentModelId,
-        );
-        if (messageId) {
-          assistantMessage.id = messageId;
-        }
-        if (timings) {
-          assistantMessage.timings = timings;
-        }
-        if (memoryIds.length > 0) {
-          assistantMessage.memoryIds = memoryIds;
-        }
-        const documentIds = documentsChangedSince(startedAt);
-        if (documentIds.length > 0) {
-          assistantMessage.documentIds = documentIds;
-        }
-        conversation.addMessage(conversationId, assistantMessage);
-        stream.clearStreamingState();
-      },
-      onError: (code, partialText, partialReasoning, messageId) => {
-        handleGenerationError(
-          conversationId,
-          currentModelId,
-          code,
-          partialText,
-          partialReasoning,
-          messageId,
-        );
-      },
-    });
-  }, [
-    answerWithHelp,
-    conversation,
-    handleGenerationError,
-    resolveCurrentModelId,
-    stream,
-    reasoningEnabled,
-  ]);
+    await generateAnswer(conversationId, resolveCurrentModelId());
+  }, [answerWithHelp, conversation, generateAnswer, resolveCurrentModelId]);
 
   const cancelGeneration = useCallback(() => {
     denyPendingConsents();

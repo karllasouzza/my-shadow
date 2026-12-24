@@ -6,7 +6,7 @@ import { ChevronRight, FileText } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import { openDocument } from "../navigation";
 
-/** What an answer wrote. Documents already deleted are left out. */
+/** The documents of an answer. The ones already deleted are left out. */
 export function WrittenDocuments({ ids }: { ids: readonly string[] }) {
   const all = useValue(listDocuments);
   const documents = all.filter((document) => ids.includes(document.id));
@@ -24,7 +24,7 @@ export function WrittenDocuments({ ids }: { ids: readonly string[] }) {
         >
           <Icon as={FileText} className="size-4 text-foreground" />
           <Text className="flex-1 text-sm font-semibold">
-            Guardei em “{document.title}”
+            {document.title}
           </Text>
           <Icon as={ChevronRight} className="size-4 text-muted-foreground" />
         </Pressable>

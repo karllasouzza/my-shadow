@@ -50,9 +50,11 @@ describe("useStreamingGeneration", () => {
     };
 
     const first = stream.generate([], options);
+    await Bun.sleep(1);
     generations[0].send("primeira");
     stream.cancel();
     const second = stream.generate([], options);
+    await Bun.sleep(1);
     generations[1].send("segunda");
     generations[0].finish({ success: false, error: { code: "ABORTED" } });
     await first;

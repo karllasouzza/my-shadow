@@ -4,11 +4,7 @@ import documents$, {
   saveDocument,
 } from "@/database/documents";
 import type { SombraDocument } from "@/database/documents/types";
-import {
-  coverage,
-  readPart,
-  type TextPart,
-} from "@/shared/device-files/passages";
+import { readPart, type TextPart } from "@/shared/device-files/passages";
 import { keywords, normalize } from "@/shared/memory/text";
 import { generateUUID } from "@/shared/random-id";
 import { batch } from "@legendapp/state";
@@ -43,48 +39,11 @@ export function listDocuments(): SombraDocument[] {
   );
 }
 
-/** The documents that the Sombra wrote or changed since a moment. */
-export const documentsChangedSince = (moment: string): string[] =>
-  listDocuments()
-    .filter(({ updatedAt }) => updatedAt >= moment)
-    .map(({ id }) => id);
-
 export const getDocument = (id: string): SombraDocument | undefined =>
   documents$[id].get();
 
 export const listDocumentsFrom = (conversationId: string): SombraDocument[] =>
   listDocuments().filter((d) => d.conversationId === conversationId);
-
-/**
- * The model repeats titles with small mistakes, so the closest one counts.
- * Between equal titles, the one of this conversation comes first.
- */
-export function findDocument(
-  title: string,
-  conversationId?: string,
-): SombraDocument | undefined {
-  const documents = listDocuments().sort(
-    (a, b) =>
-      Number(b.conversationId === conversationId) -
-      Number(a.conversationId === conversationId),
-  );
-  const wanted = normalize(title);
-  if (!wanted) return undefined;
-  const same = documents.find((d) => normalize(d.title) === wanted);
-  if (same) return same;
-
-  const words = [...new Set(keywords(title))];
-  let closest: SombraDocument | undefined;
-  let score = 0.5;
-  for (const document of documents) {
-    const candidate = coverage(words, new Set(keywords(document.title)));
-    if (candidate > score) {
-      closest = document;
-      score = candidate;
-    }
-  }
-  return closest;
-}
 
 /** The part about a subject, or the one with that number, counted from 1. */
 export function readDocument(
@@ -145,13 +104,17 @@ export function createDocument(input: {
 }
 
 /** Adds to the end. Text that is already there, as after a retry, is not repeated. */
-export function appendToDocument(id: string, text: string): DocumentResult {
+export function appendToDocument(
+  id: string,
+  text: string,
+  separator = "\n\n",
+): DocumentResult {
   const document = documents$[id].peek();
   if (!document) return fail("not_found");
   const added = text.trim();
   if (!added) return fail("empty");
   if (document.text.endsWith(added)) return { ok: true, document };
-  return change(document, `${document.text}\n\n${added}`);
+  return change(document, `${document.text}${separator}${added}`);
 }
 
 /**
@@ -181,7 +144,7 @@ export function editDocument(
   if (!document) return fail("not_found");
   const excerpt = find.trim();
   if (!excerpt) return change(document, text.trim());
-  const at = document.text.indexOf(excerpt);
+  const at = document.text.toLowerCase().indexOf(excerpt.toLowerCase());
   if (at < 0) return fail("text_not_found");
   return change(
     document,

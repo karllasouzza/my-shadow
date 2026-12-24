@@ -12,9 +12,9 @@ Textos que a Sombra escreve e guarda dentro do app: histórias, resumos, listas 
 
 ## Quem escreve
 
-- **O modelo**, com `write_document`, `read_document` e `edit_document`. Escrever em um título que já existe na conversa acrescenta no fim; nunca substitui. As três ferramentas só entram no pedido quando a conversa fala de texto, história, lista ou resumo, ou já tem um documento, porque ocupam contexto.
+- **O app, a pedido na conversa**: `features/chat/model/chat-request.ts` reconhece frases como "escreva uma história e guarde em um documento", "acrescente arroz na lista de compras" ou "troque leite por café". Quando é preciso escrever, o modelo só escreve, e o app guarda. O que a pessoa dita é guardado palavra por palavra.
 - **A pessoa**, com o botão de guardar embaixo de uma resposta. Não depende do modelo.
-- **O app**, pelas funções de `shared/documents`:
+- **Outras partes do app**, como a voz, pelas funções de `shared/documents`:
 
 | Função | Uso |
 | --- | --- |
@@ -27,9 +27,8 @@ Textos que a Sombra escreve e guarda dentro do app: histórias, resumos, listas 
 
 As funções devolvem `{ ok: false, reason }` em vez de lançar erro.
 
-## Medir um modelo
+## Por que não são ferramentas do modelo
 
-```sh
-bun scripts/listar-ferramentas.ts > ferramentas.json
-python3 -I scripts/testar-documentos.py http://127.0.0.1:8080 ferramentas.json saida.json
-```
+Em 2026-12-24, medimos no PC três ferramentas (criar, ler e editar), com 5 tentativas em cada um de 10 casos. O Qwen3 0.6B acertou 20 de 50, e o Qwen3.5 0.8B, 9 de 50. Os dois não editaram nenhuma vez, e o 0.6B disse que guardou textos que não guardou. As ferramentas também levavam o pedido a cerca de 780 tokens, de um contexto de 2.048.
+
+Por isso, o app executa e só afirma o que fez. Uma frase que ele não reconhece segue para o modelo como conversa comum. O mesmo vale para procurar e ler arquivos do celular, mas ali as ferramentas do modelo continuam como segunda opção.
