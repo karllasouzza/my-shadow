@@ -8,7 +8,7 @@ interface DeviceFilesNative {
   hasAccess(): boolean;
   openAccessSettings(): Promise<void>;
   list(): Promise<DeviceFile[]>;
-  readText(id: string, maxChars: number): Promise<FileText>;
+  readText(id: string, maxChars: number, maxMs: number): Promise<FileText>;
 }
 
 const native = requireOptionalNativeModule<DeviceFilesNative>("DeviceFiles");

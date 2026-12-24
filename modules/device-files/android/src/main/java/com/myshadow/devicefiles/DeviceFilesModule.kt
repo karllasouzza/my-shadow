@@ -38,11 +38,11 @@ class DeviceFilesModule : Module() {
       }
     }
 
-    AsyncFunction("readText") Coroutine { id: String, maxChars: Int ->
+    AsyncFunction("readText") Coroutine { id: String, maxChars: Int, maxMs: Int ->
       withContext(Dispatchers.IO) {
         requireAccess()
         try {
-          val content = DeviceFiles(context).readText(id.toLong(), maxChars)
+          val content = DeviceFiles(context).readText(id.toLong(), maxChars, maxMs.toLong())
           mapOf("text" to content.text, "truncated" to content.truncated)
         } catch (error: InvalidPasswordException) {
           throw ProtectedFileException()

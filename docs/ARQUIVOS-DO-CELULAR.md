@@ -11,7 +11,7 @@ busca na web. Tudo acontece no aparelho: nenhum nome, trecho ou texto de arquivo
 | Lista os documentos e tira o texto deles | `modules/device-files` (Kotlin) |
 | Contrato e acesso aos ajustes do Android | `shared/device-files/index.ts` |
 | Busca por nome e conteúdo, leitura em partes | `shared/device-files/search.ts` |
-| Ferramentas `search_files` e `read_file` do modelo | `shared/ai/tools/handlers/device-files.ts` |
+| `search_files` e `read_file`, que o app chama | `shared/ai/tools/handlers/device-files.ts` |
 | Pedido de acesso na conversa | `features/chat/components/file-access-consent.tsx` |
 
 - Lê PDF, DOCX, ODT, PPTX, XLSX, TXT, MD, CSV e HTML. O PDF usa o PdfBox, dentro
@@ -46,8 +46,10 @@ citados, então há risco de recusa. Decidir isso antes de publicar.
   imagem. Também não abre `.doc`, `.xls` e `.ppt` antigos, nem arquivos com senha.
 - Em planilhas, datas podem aparecer como números, que é como o Excel as guarda.
 - Arquivos privados de outros apps não são acessíveis em nenhum caso.
-- As ferramentas só funcionam com modelos que aceitam ferramentas, e na conversa
-  por texto. A conversa por voz ainda não usa ferramentas.
+- O modelo não recebe as ferramentas de arquivo: o app reconhece o pedido
+  (`features/chat/model/chat-request.ts`) e lê sozinho. Pedidos com outras
+  palavras seguem como conversa comum. A voz ainda não faz isso.
+- Em perguntas de saúde, o app mostra o trecho do arquivo sem passar pelo modelo.
 
 ## Testes
 

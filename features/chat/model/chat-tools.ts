@@ -11,7 +11,6 @@ import {
 } from "@/shared/ai/tools";
 import { deviceFiles, hasFileAccess } from "@/shared/device-files";
 import { getNetworkStateAsync } from "expo-network";
-import { wantsFiles } from "./wants-files";
 import { wantsWeb } from "./wants-web";
 
 /** Without internet there is nothing to ask the person about. */
@@ -33,14 +32,17 @@ if (deviceFiles) {
 
 export const canReadFiles = deviceFiles !== null;
 
+/**
+ * What the model may call. The files are not here: the app runs those requests
+ * by itself, and a model that sees the tools asks for access to tell a story.
+ */
 export function chatTools(
   messages: readonly ChatMessage[],
 ): ToolDefinitionForEngine[] {
-  const web = wantsWeb(messages);
-  const files = wantsFiles(messages);
+  if (!wantsWeb(messages)) return [];
   return toolEngine
     .getEnabled()
-    .filter(({ name }) => (name === webSearchDefinition.name ? web : files))
+    .filter(({ name }) => name === webSearchDefinition.name)
     .map(({ name, description, inputSchema }) => ({
       name,
       description,

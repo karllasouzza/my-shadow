@@ -20,5 +20,6 @@ export interface FileText {
 export interface FileSource {
   /** Readable documents, the most recent first. */
   list(): Promise<DeviceFile[]>;
-  readText(id: string, maxChars: number): Promise<FileText>;
+  /** After `maxMs`, gives what it already read. */
+  readText(id: string, maxChars: number, maxMs: number): Promise<FileText>;
 }

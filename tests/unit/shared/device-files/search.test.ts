@@ -67,7 +67,7 @@ describe("busca nos arquivos", () => {
       { name: "contrato.pdf", text: "O vencimento é todo dia 5." },
     ]);
     const result = await createFileSearch(source).search("vencimento contrato");
-    expect(names(result)).toEqual(["contrato.pdf", "notas.txt"]);
+    expect(names(result)).toEqual(["contrato.pdf"]);
   });
 
   it("usa o tipo pedido como filtro e lista os recentes sem assunto", async () => {
@@ -96,6 +96,8 @@ describe("busca nos arquivos", () => {
     ]);
     const search = createFileSearch(source);
     expect(names(await search.search("dermatologista"))).toEqual(["b.txt"]);
+    // Half of the words is a coincidence.
+    expect(names(await search.search("consulta astronomia"))).toEqual([]);
     const nothing = await search.search("astronomia");
     expect(nothing).toEqual({ matches: [], opened: 3, total: 3 });
   });
