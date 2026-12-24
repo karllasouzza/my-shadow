@@ -145,9 +145,12 @@ function isCatVisible(gl: DrawingArea, camera: THREE.Camera): boolean {
 const TUCK_START = 0.9;
 /** How much of the distance beyond `TUCK_START` is left. */
 const TUCK = 0.1;
+/** How far the plants on the right move out, so they do not hide the cat. */
+const SPREAD = 0.4;
 
 /**
- * Keeps the grass clear of text on the left of the cat. The rig places each
+ * Keeps the grass clear of text on the left of the cat, and the cat clear of
+ * grass on its right. The rig places each
  * plant again in every frame, so this goes after it.
  */
 function tuckGrass(plants: Record<string, THREE.Object3D>) {
@@ -157,6 +160,8 @@ function tuckGrass(plants: Record<string, THREE.Object3D>) {
     if (name === "longe" || name === "chao") plant.scale.x *= 0.6;
     else if (/^(mato|tufo|flor)/.test(name) && plant.position.x < -TUCK_START) {
       plant.position.x = -TUCK_START + (plant.position.x + TUCK_START) * TUCK;
+    } else if (/^(mato|tufo)/.test(name) && plant.position.x > 0) {
+      plant.position.x += SPREAD;
     }
   }
 }
