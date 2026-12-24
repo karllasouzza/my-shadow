@@ -38,11 +38,11 @@ export function ConversationErrorState({
           onPress={onBackToHistory}
           className="w-full flex-row items-center justify-center gap-2 py-3 bg-primary rounded-xl active:opacity-90"
           accessibilityRole="button"
-          accessibilityLabel="Voltar ao histórico"
+          accessibilityLabel="Ver conversas"
         >
           <Icon as={Clock} size={18} className="text-primary-foreground" />
           <Text className="text-primary-foreground text-base font-medium">
-            Voltar ao Histórico
+            Ver conversas
           </Text>
         </TouchableOpacity>
       </View>

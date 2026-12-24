@@ -10,13 +10,16 @@ import {
 } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
+/** The tabs on the bar. Any other route here fills the screen without it. */
 const ICONS: Record<string, LucideIcon> = {
   index: Sun,
-  conversar: MessageCircle,
+  conversas: MessageCircle,
   espelho: MirrorRound,
 };
 
 export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  if (!ICONS[state.routes[state.index].name]) return null;
+
   return (
     <View className="bg-background px-3 pb-3 pt-2">
       <View
@@ -24,6 +27,8 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         className="flex-row gap-1 rounded-3xl border border-border bg-card p-1.5"
       >
         {state.routes.map((route, index) => {
+          if (!ICONS[route.name]) return null;
+
           const focused = state.index === index;
           const label = descriptors[route.key].options.title ?? route.name;
 

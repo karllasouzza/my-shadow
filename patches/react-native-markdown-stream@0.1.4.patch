@@ -1,0 +1,172 @@
+diff --git a/lib/module/renderers/MarkdownRenderer.js b/lib/module/renderers/MarkdownRenderer.js
+index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d5b08545d 100644
+--- a/lib/module/renderers/MarkdownRenderer.js
++++ b/lib/module/renderers/MarkdownRenderer.js
+@@ -1,7 +1,7 @@
+ "use strict";
+ 
+ import { Fragment, cloneElement, isValidElement, useMemo, useState } from 'react';
+-import { Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
++import { Platform, Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+ import { CodeBlock } from "./CodeBlock.js";
+ import { MathBlock } from "./MathBlock.js";
+ import { ImageBlock } from "./ImageBlock.js";
+@@ -55,28 +55,28 @@ export function MarkdownRenderer({
+     switch (node.type) {
+       case 'text':
+         return /*#__PURE__*/_jsx(Text, {
+-          style: [styles.paragraphText, {
++          style: [styles.inlineText, {
+             color: resolvedTheme.textColor
+           }],
+           children: node.value
+         }, key);
+       case 'strong':
+         return /*#__PURE__*/_jsx(Text, {
+-          style: [styles.paragraphText, styles.bold, {
++          style: [styles.inlineText, styles.bold, {
+             color: resolvedTheme.textColor
+           }],
+           children: renderInlineChildren(node, key)
+         }, key);
+       case 'emphasis':
+         return /*#__PURE__*/_jsx(Text, {
+-          style: [styles.paragraphText, styles.italic, {
++          style: [styles.inlineText, styles.italic, {
+             color: resolvedTheme.textColor
+           }],
+           children: renderInlineChildren(node, key)
+         }, key);
+       case 'delete':
+         return /*#__PURE__*/_jsx(Text, {
+-          style: [styles.paragraphText, styles.strikethrough, {
++          style: [styles.inlineText, styles.strikethrough, {
+             color: resolvedTheme.textColor
+           }],
+           children: renderInlineChildren(node, key)
+@@ -106,14 +106,14 @@ export function MarkdownRenderer({
+           const isIncompleteLink = linkNode.url === INCOMPLETE_LINK_PLACEHOLDER;
+           if (isIncompleteLink) {
+             return /*#__PURE__*/_jsx(Text, {
+-              style: [styles.paragraphText, {
++              style: [styles.inlineText, {
+                 color: resolvedTheme.textColor
+               }],
+               children: renderInlineChildren(linkNode, key)
+             }, key);
+           }
+           return /*#__PURE__*/_jsx(Text, {
+-            style: [styles.paragraphText, styles.link, {
++            style: [styles.inlineText, styles.link, {
+               color: resolvedTheme.linkColor
+             }],
+             onPress: () => {
+@@ -124,7 +124,7 @@ export function MarkdownRenderer({
+         }
+       case 'break':
+         return /*#__PURE__*/_jsx(Text, {
+-          style: [styles.paragraphText, {
++          style: [styles.inlineText, {
+             color: resolvedTheme.textColor
+           }],
+           children: '\n'
+@@ -153,16 +153,21 @@ export function MarkdownRenderer({
+   };
+   const renderParagraph = (paragraph, key, context) => {
+     const children = renderInlineChildren(paragraph, key).filter(child => child != null && child !== false);
+-    const element = /*#__PURE__*/_jsx(View, {
++    // Only a formula needs separate boxes; the rest has to flow as one text.
++    const hasMath = paragraph.children.some(child => child.type === 'inlineMath');
++    const element = hasMath ? /*#__PURE__*/_jsx(View, {
+       style: [styles.paragraphContainer, context?.inList ? styles.paragraphInList : null],
+-      children: children.map((child, index) => /*#__PURE__*/isValidElement(child) ? (/*#__PURE__*/cloneElement(child, {
+-        key: `${key}-${index}`
+-      })) : /*#__PURE__*/_jsx(Text, {
+-        style: {
++      children: paragraph.children.map((child, index) => child.type === 'inlineMath' ? renderInlineNode(child, `${key}-${index}`) : /*#__PURE__*/_jsx(Text, {
++        style: [styles.paragraphText, {
+           color: resolvedTheme.textColor
+-        },
+-        children: child
++        }],
++        children: renderInlineNode(child, `${key}-${index}`)
+       }, `${key}-${index}`))
++    }) : /*#__PURE__*/_jsx(Text, {
++      style: [styles.paragraph, context?.inList ? styles.paragraphInList : null, {
++        color: resolvedTheme.textColor
++      }],
++      children: children
+     });
+     return wrapBlock(paragraph, key, element);
+   };
+@@ -520,11 +525,14 @@ const styles = StyleSheet.create({
+     flexWrap: 'wrap',
+     alignItems: 'flex-start'
+   },
++  inlineText: {},
+   paragraphText: {
++    fontFamily: 'Instrument Sans',
+     fontSize: 16,
+     lineHeight: 22
+   },
+   paragraph: {
++    fontFamily: 'Instrument Sans',
+     marginBottom: 12,
+     fontSize: 16,
+     lineHeight: 22
+@@ -533,6 +541,7 @@ const styles = StyleSheet.create({
+     marginBottom: 6
+   },
+   headingBase: {
++    fontFamily: 'Gabarito',
+     marginVertical: 12,
+     fontWeight: '700'
+   },
+@@ -574,7 +583,7 @@ const styles = StyleSheet.create({
+     textDecorationLine: 'line-through'
+   },
+   inlineCode: {
+-    fontFamily: 'Courier',
++    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+     fontSize: 14,
+     paddingHorizontal: 4,
+     paddingVertical: 2,
+@@ -600,11 +609,13 @@ const styles = StyleSheet.create({
+     marginBottom: 6
+   },
+   listMarker: {
++    fontFamily: 'Instrument Sans',
+     fontSize: 16,
+     lineHeight: 22,
+     textAlign: 'left'
+   },
+   listOrderedMarker: {
++    fontFamily: 'Instrument Sans',
+     marginRight: 6,
+     fontSize: 16,
+     lineHeight: 22,
+diff --git a/lib/module/renderers/TableBlock.js b/lib/module/renderers/TableBlock.js
+index 4b131d47967c6ddbdca1108f036803a05778fe08..318d115fabed00b763fde9ed7f2381ceb3aa99b4 100644
+--- a/lib/module/renderers/TableBlock.js
++++ b/lib/module/renderers/TableBlock.js
+@@ -187,7 +187,7 @@ function TableCell({
+         paddingLeft: isFirstColumn ? 0 : CELL_HORIZONTAL_PADDING
+       }],
+       children: /*#__PURE__*/_jsx(Text, {
+-        style: [isHeader ? styles.headerText : null, isNumericCell ? styles.numericText : null, {
++        style: [styles.cellText, isHeader ? styles.headerText : null, isNumericCell ? styles.numericText : null, {
+           color: theme.textColor
+         }],
+         children: children.map((child, index) => /*#__PURE__*/isValidElement(child) ? (/*#__PURE__*/cloneElement(child, {
+@@ -363,6 +363,11 @@ const styles = StyleSheet.create({
+     fontVariant: ['tabular-nums'],
+     letterSpacing: -0.35
+   },
++  cellText: {
++    fontFamily: 'Instrument Sans',
++    fontSize: 15,
++    lineHeight: 21
++  },
+   headerText: {
+     fontWeight: '600'
+   }

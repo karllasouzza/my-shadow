@@ -19,9 +19,9 @@ import { describe, expect, it } from "bun:test";
 
 const ACCESSIBILITY_LABELS: Record<VoiceInputStatus, string> = {
   idle: "Gravar mensagem de voz",
-  recording: "Parar gravação",
-  preparing: "Preparando o microfone",
-  processing: "Processando gravação",
+  preparing: "Preparando a escuta",
+  recording: "Terminar gravação",
+  processing: "Entendendo a gravação",
 };
 
 function getAccessibilityLabel(status: VoiceInputStatus): string {
@@ -41,12 +41,12 @@ describe("VoiceInputButton — accessibilityLabel per state (Req 11.1)", () => {
     expect(getAccessibilityLabel("idle")).toBe("Gravar mensagem de voz");
   });
 
-  it('recording state has label "Parar gravação"', () => {
-    expect(getAccessibilityLabel("recording")).toBe("Parar gravação");
+  it('recording state has label "Terminar gravação"', () => {
+    expect(getAccessibilityLabel("recording")).toBe("Terminar gravação");
   });
 
-  it('processing state has label "Processando gravação"', () => {
-    expect(getAccessibilityLabel("processing")).toBe("Processando gravação");
+  it('processing state has label "Entendendo a gravação"', () => {
+    expect(getAccessibilityLabel("processing")).toBe("Entendendo a gravação");
   });
 });
 

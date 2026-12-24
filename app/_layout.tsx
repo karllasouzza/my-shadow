@@ -45,12 +45,6 @@ export default function RootLayout() {
               initialRouteName="(tabs)"
             >
               <Stack.Screen
-                name="history"
-                options={{
-                  animation: "slide_from_left",
-                }}
-              />
-              <Stack.Screen
                 name="(tabs)"
                 options={{
                   animation: "fade",
