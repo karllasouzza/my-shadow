@@ -13,6 +13,7 @@ import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FileAccessConsent } from "../components/file-access-consent";
 import { MessagesList } from "../components/messages-list";
 import { WebSearchConsent } from "../components/web-search-consent";
 
@@ -172,6 +173,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         />
       </ScreenContainer>
       <WebSearchConsent />
+      <FileAccessConsent />
     </View>
   );
 });

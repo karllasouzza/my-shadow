@@ -6,10 +6,16 @@ import type {
 } from "@/shared/ai/text-generation";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import type { ToolDefinition } from "@/shared/ai/tools";
-import { getToolEngine, webSearchDefinition } from "@/shared/ai/tools";
+import {
+  createFileTools,
+  getToolEngine,
+  webSearchDefinition,
+} from "@/shared/ai/tools";
 import { denyPendingConsents, requestConsent } from "@/shared/ai/tools/consent";
+import { deviceFiles, hasFileAccess } from "@/shared/device-files";
 import { recall } from "@/shared/memory";
 import { useValue } from "@legendapp/state/react";
+import { getNetworkStateAsync } from "expo-network";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner-native";
 import { createChatMessage } from "../model/chat-message";
@@ -17,9 +23,23 @@ import { useConversation } from "./hooks/useConversation";
 import { useModelManager } from "./hooks/useModelManager";
 import { useStreamingGeneration } from "./hooks/useStreamingGeneration";
 
-/** Global tool engine with web search tool pre-registered. */
+/** Without internet there is nothing to ask the person about. */
+async function isOnline(): Promise<boolean> {
+  try {
+    return (await getNetworkStateAsync()).isConnected !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Global tool engine with the web and file tools pre-registered. */
 const toolEngine = getToolEngine();
-toolEngine.register(webSearchDefinition);
+toolEngine.register({ ...webSearchDefinition, isAvailable: isOnline });
+if (deviceFiles) {
+  for (const tool of createFileTools(deviceFiles, hasFileAccess)) {
+    toolEngine.register(tool);
+  }
+}
 
 /** Simple message validation */
 function validateChatMessage(content: string) {

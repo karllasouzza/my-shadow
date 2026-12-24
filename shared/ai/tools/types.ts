@@ -12,6 +12,7 @@ export type ToolErrorCode =
   | "INVALID_URL"
   | "NOT_FOUND"
   | "DISABLED"
+  | "UNAVAILABLE"
   | "EXECUTION_FAILED"
   | "USER_DECLINED"
   | "UNKNOWN";
@@ -62,8 +63,10 @@ export interface ToolRegistration {
   readonly inputSchema: JSONSchemaObject;
   readonly handler: ToolHandler;
   readonly enabled?: boolean;
-  /** The user must allow each execution. For tools that send data out. */
-  readonly requiresConsent?: boolean;
+  /** The user must allow each execution, always or while the function says so. */
+  readonly requiresConsent?: boolean | (() => boolean);
+  /** Checked before asking for consent. False fails the execution. */
+  readonly isAvailable?: () => Promise<boolean>;
 }
 
 export interface ToolDefinition {
@@ -72,7 +75,8 @@ export interface ToolDefinition {
   readonly inputSchema: JSONSchemaObject;
   readonly handler: ToolHandler;
   readonly enabled: boolean;
-  readonly requiresConsent?: boolean;
+  readonly requiresConsent?: boolean | (() => boolean);
+  readonly isAvailable?: () => Promise<boolean>;
 }
 
 // ─── Tool Handler ───
