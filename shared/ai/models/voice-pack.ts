@@ -23,7 +23,7 @@ const SOURCES: Record<Part, string> = {
     "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
 };
 
-const FILES: readonly VoiceFile[] = [
+export const VOICE_PACK_FILES: readonly VoiceFile[] = [
   {
     part: "listening",
     name: "encoder.int8.onnx",
@@ -92,7 +92,7 @@ const FILES: readonly VoiceFile[] = [
   },
 ];
 
-export const VOICE_PACK_BYTES = totalBytes(FILES);
+export const VOICE_PACK_BYTES = totalBytes(VOICE_PACK_FILES);
 
 function totalBytes(files: readonly VoiceFile[]): number {
   return files.reduce((sum, file) => sum + file.sizeBytes, 0);
@@ -114,7 +114,7 @@ export function getVoicePath(part: Part): string {
 }
 
 export function isVoicePackDownloaded(): boolean {
-  return FILES.every(isReady);
+  return VOICE_PACK_FILES.every(isReady);
 }
 
 let activeDownload: Promise<Result<void>> | null = null;
@@ -132,7 +132,7 @@ export function downloadVoicePack(
 async function downloadMissing(
   onProgress?: (percent: number) => void,
 ): Promise<Result<void>> {
-  const missing = FILES.filter((file) => !isReady(file));
+  const missing = VOICE_PACK_FILES.filter((file) => !isReady(file));
   const missingBytes = totalBytes(missing);
   const lackingBytes = missingBytes + MIN_FREE_BYTES - Paths.availableDiskSpace;
   if (missing.length > 0 && lackingBytes > 0) {

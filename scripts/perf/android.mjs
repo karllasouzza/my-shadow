@@ -30,6 +30,10 @@ const { values: options } = parseArgs({
   },
 });
 const rounds = Number(options.rounds);
+const reference = options.reference
+  ? JSON.parse(readFileSync(options.reference, "utf8"))
+  : { said: {} };
+const recordings = encodeURIComponent(Object.keys(reference.said).join());
 const measurements = [];
 const checks = {};
 const loads = [];
@@ -83,7 +87,7 @@ async function run(step, onEvent) {
   );
   const timeout = setTimeout(() => log.kill(), STEP_TIMEOUT_MS);
   try {
-    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}&folder=${encodeURIComponent(PHONE_FOLDER)}&cat=${options.cat ? 1 : 0}`;
+    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}&folder=${encodeURIComponent(PHONE_FOLDER)}&cat=${options.cat ? 1 : 0}&recordings=${recordings}`;
     shell(`am start -a android.intent.action.VIEW -d '${link}' ${PACKAGE}`);
     for await (const line of createInterface({ input: log.stdout })) {
       const json = line.match(/PERF (\{.*\})/)?.[1];
@@ -146,7 +150,6 @@ if (options.voice) {
     results.push({ ...event, ...memory(), temperature: temperature() });
     console.log(JSON.stringify(event));
   });
-  const reference = JSON.parse(readFileSync(options.reference, "utf8"));
   const report = voiceReport(results, reference);
   finished = true;
   writeFileSync(options.out, `${JSON.stringify(report, null, 2)}\n`);

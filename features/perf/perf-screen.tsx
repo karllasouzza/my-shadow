@@ -22,10 +22,12 @@ const reportCat = (isVisible: boolean) => {
 
 /** Opened by scripts/perf/android.mjs, which reads the events in the log. */
 export function PerfScreen() {
-  const { step, model, folder, cat } = useLocalSearchParams<{
+  const { step, model, folder, recordings, cat } = useLocalSearchParams<{
     step: "session" | "reopened" | "checks" | "voice";
     model: string;
     folder?: string;
+    /** Names of the files, separated by commas. */
+    recordings?: string;
     /** "1" to have the animated cat on the screen during the measurement. */
     cat?: string;
   }>();
@@ -54,7 +56,13 @@ export function PerfScreen() {
       const pause = () =>
         new Promise<void>((resolve) => setTimeout(resolve, PAUSE_MS));
       if (step === "voice") {
-        await runVoice({ engine, emit, folder: folder!, pause });
+        await runVoice({
+          engine,
+          emit,
+          folder: folder!,
+          recordings: recordings!.split(","),
+          pause,
+        });
       } else {
         const tools = [webSearchDefinition];
         await steps[step]({ engine, emit, tools, pause });
@@ -64,7 +72,7 @@ export function PerfScreen() {
     run().catch((error: Error) =>
       emit({ event: "error", message: error.message }),
     );
-  }, [step, model, folder]);
+  }, [step, model, folder, recordings]);
 
   return (
     <View className="flex-1 bg-background p-6 justify-center">
