@@ -35,7 +35,7 @@ describe("SentenceReader", () => {
     const reader = new SentenceReader();
     expect(reader.finish("Oi. Tudo bem? Custa 3.5 reais por dia.")).toEqual([
       "Oi. Tudo bem?",
-      "Custa 3.5 reais por dia.",
+      "Custa três vírgula cinco reais por dia.",
     ]);
   });
 
@@ -60,5 +60,27 @@ describe("cleanTranscript", () => {
 
   it("keeps real speech", () => {
     expect(cleanTranscript(" Tchau, até amanhã. ")).toBe("Tchau, até amanhã.");
+  });
+});
+
+describe("speech-text", () => {
+  it("começa a falar no primeiro trecho", () => {
+    const reader = new SentenceReader();
+    expect(reader.read("Que dia difícil, ")).toEqual(["Que dia difícil,"]);
+    // Only the first one is cut at a comma
+    expect(reader.read("Que dia difícil, mas você conseguiu, viu? ")).toEqual([
+      "mas você conseguiu, viu?",
+    ]);
+  });
+
+  it("não começa com um trecho curto demais", () => {
+    const reader = new SentenceReader();
+    expect(reader.read("Entendi, ")).toEqual([]);
+    expect(reader.read("Entendi, vamos lá: ")).toEqual(["Entendi, vamos lá:"]);
+  });
+
+  it("pula o que não tem palavras", () => {
+    const reader = new SentenceReader();
+    expect(reader.finish("🎉🎉 ```let a = 1``` *** ")).toEqual([]);
   });
 });

@@ -195,6 +195,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-48: IF o motor de texto estiver respondendo no chat THEN a conversa por voz SHALL esperar essa resposta terminar antes de responder.
 - VOZ-49: WHEN a resposta só tem emoji, código ou símbolos THEN o app SHALL pular o trecho sem som e voltar a ouvir.
 - VOZ-50: WHEN a pessoa volta ao chat depois de falar na mesma conversa THEN o motor SHALL reaproveitar o cache do chat, sem que a voz o substitua.
+- VOZ-51: WHEN a transcrição indica risco de vida THEN o app SHALL mostrar e falar a mensagem de ajuda, sem enviar a fala ao modelo de texto.
+- VOZ-52: WHEN a pessoa pede uma história por voz THEN o app SHALL permitir uma resposta de até 700 tokens e orientar o modelo a contá-la por inteiro.
 
 ### Dimensões implícitas
 
@@ -266,5 +268,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-48 | Edge Cases | Tasks | In Tasks |
 | VOZ-49 | Edge Cases | Tasks | In Tasks |
 | VOZ-50 | Edge Cases | Tasks | In Tasks |
+| VOZ-51 | Edge Cases | Tasks | In Tasks |
+| VOZ-52 | Edge Cases | Tasks | In Tasks |
 
-**Coverage:** 50 no total, 50 em tarefas, 0 sem tarefa.
+**Coverage:** 52 no total, 52 em tarefas, 0 sem tarefa.

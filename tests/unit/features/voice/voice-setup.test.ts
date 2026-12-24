@@ -83,3 +83,11 @@ describe("toVoiceMessages", () => {
     expect(system.content).toContain("O que você vem adiando?");
   });
 });
+
+describe("voice-messages", () => {
+  it("conta histórias por inteiro", () => {
+    const [system] = toVoiceMessages([]);
+    expect(system.content).toContain("uma a três frases curtas");
+    expect(system.content).toMatch(/história[^.]*conte por inteiro/);
+  });
+});

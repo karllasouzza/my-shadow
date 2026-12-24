@@ -1,3 +1,5 @@
+import { spellOut } from "./spoken-numbers";
+
 /** Below this, a sentence waits for the next one, so the voice does not chop. */
 const MIN_SENTENCE_LENGTH = 12;
 /** Text without punctuation is cut here, so the voice does not wait forever. */
@@ -5,7 +7,7 @@ const MAX_SENTENCE_LENGTH = 220;
 
 /** Turns written text into something that sounds right when read aloud. */
 export function toSpeakable(text: string): string {
-  return text
+  const plain = text
     .replace(/```[\s\S]*?(```|$)/g, " ")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, " ")
@@ -15,10 +17,15 @@ export function toSpeakable(text: string): string {
     .replace(/[\p{Extended_Pictographic}\u200D\uFE0F]/gu, "")
     .replace(/\s+/g, " ")
     .trim();
+  return spellOut(plain);
 }
 
+const SENTENCE_END = /[.!?…]+["”»)]*(?=\s)|\n+/g;
+/** The first words can be said before the sentence ends. */
+const FIRST_END = /[.!?…:;,]+["”»)]*(?=\s)|\n+/g;
+
 function findSentenceEnd(text: string, from: number): number {
-  const boundary = /[.!?…]+["”»)]*(?=\s)|\n+/g;
+  const boundary = from === 0 ? FIRST_END : SENTENCE_END;
   boundary.lastIndex = from;
 
   for (let match = boundary.exec(text); match; match = boundary.exec(text)) {
