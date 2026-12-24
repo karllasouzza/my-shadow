@@ -4,6 +4,7 @@ import {
   type VoiceId,
 } from "@/features/voice/model/sample-player";
 import {
+  MACHINE_VOICE_NOTICE,
   VOICE_CREDITS,
   VOICE_RULES,
 } from "@/features/voice/model/voice-credits";
@@ -85,6 +86,18 @@ describe("voice-settings", () => {
       expect(credit.author).not.toBe("");
       expect(credit.licenseUrl).toStartWith("https://");
     }
-    expect(VOICE_RULES.length).toBeGreaterThan(0);
+  });
+
+  it("passes on what the voice license asks for", () => {
+    const [voice] = VOICE_CREDITS;
+    expect(voice.licenseText).toStartWith("BigScience Open RAIL-M License");
+    expect(voice.licenseText).toContain("Attachment A");
+    expect(voice.changes).toContain("modificados");
+    expect(MACHINE_VOICE_NOTICE).toContain("gerada por computador");
+
+    const restrictions = voice
+      .licenseText!.split("You agree not to use the Model")[1]
+      .match(/^\([a-z]\)/gm);
+    expect(VOICE_RULES).toHaveLength(restrictions!.length);
   });
 });
