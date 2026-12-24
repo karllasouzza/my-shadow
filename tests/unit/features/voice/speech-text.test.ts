@@ -73,7 +73,7 @@ describe("speech-text", () => {
     expect(pieces.slice(0, 3)).toEqual([
       "Havia um gato chamado Pompom",
       "que vivia num lindo jardim florido.",
-      "Todos os dias, ele saía para brincar com o cachorro",
+      "Todos os dias, ele saía para brincar",
     ]);
     expect(pieces.join(" ")).toBe(STORY);
     const sizes = pieces.map((piece) => piece.split(" ").length);

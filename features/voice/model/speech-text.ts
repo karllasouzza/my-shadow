@@ -6,7 +6,7 @@ import { canEndWith } from "./turn-end";
  * starts early, and they grow because making a sound has a fixed cost: with
  * three words at a time, it takes longer to make than to hear.
  */
-const PIECE_WORDS = [5, 5, 8, 12];
+const PIECE_WORDS = [5, 5, 6, 8, 10, 12];
 /** A sentence this short is said together with the next one. */
 const MIN_SENTENCE_WORDS = 3;
 /** One or two words are not left alone at the end of a sentence. */
@@ -48,7 +48,7 @@ function findPieceEnd(text: string, from: number, wanted: number): number {
       if (count >= MIN_SENTENCE_WORDS) return end;
       continue;
     }
-    const enough = PAUSE.test(word) ? wanted - Math.floor(wanted / 4) : wanted;
+    const enough = PAUSE.test(word) ? wanted - Math.ceil(wanted / 3) : wanted;
     if (count < enough || !canEndWith(word)) continue;
     for (let ahead = index + 1; ahead <= index + LOOK_AHEAD; ahead++) {
       if (ahead >= words.length) return -1;

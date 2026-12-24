@@ -37,8 +37,9 @@ const ROUNDS = 3;
 const SCREEN_OPEN_MS = 20_000;
 const MANY_TURNS = 20;
 const TURN_TIMEOUT_MS = 90_000;
-/** The sound of a sentence is ready in 2 seconds, and lasts for 6. */
-const INTERRUPT_AFTER_MS = 4_000;
+/** Making the sound takes less than the first, and it lasts for more than the second. */
+const SOUND_READY_MS = 8_000;
+const INTERRUPT_AFTER_MS = 2_000;
 
 interface VoiceRun {
   engine: TextEngine;
@@ -352,6 +353,9 @@ async function measureInterruption({ emit }: VoiceRun) {
   const speaker = createSpeaker(() => {});
   for (let round = 1; round <= ROUNDS; round++) {
     const sentence = `Esta é a frase número ${round}, comprida o bastante para ser interrompida no meio, bem antes de chegar ao fim.`;
+    // Only the sound counts, not the time to make it
+    speaker.prepare(sentence);
+    await wait(SOUND_READY_MS);
     const speech = speaker.speak(sentence);
     await wait(INTERRUPT_AFTER_MS);
     const start = Date.now();

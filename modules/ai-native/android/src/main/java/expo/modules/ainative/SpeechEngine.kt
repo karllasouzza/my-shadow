@@ -30,6 +30,7 @@ private const val MICROPHONE_RATE = 16_000
 /** With fewer steps the first word of a sentence can go missing. */
 private const val SPEECH_STEPS = 5
 private const val SILENCE_LEVEL = 0.01f
+private const val EARLY_MS = 80
 
 /**
  * Turns speech into text and text into speech, all on the phone. Audio stays in
@@ -52,6 +53,7 @@ class SpeechEngine(private val audio: AudioManager) {
 
   private var recognizer: OfflineRecognizer? = null
   private var voice: OfflineTts? = null
+  private var output: SpeechOutput? = null
 
   private val sounds = ConcurrentHashMap<Int, GeneratedAudio>()
   private val nextSound = AtomicInteger(1)
@@ -148,7 +150,16 @@ class SpeechEngine(private val audio: AudioManager) {
       val sound = sounds.remove(id)
       if (sound == null || stops.get() != asked) return@withContext outcome(null, false)
       if (!takeFocus(isFirst)) return@withContext outcome(null, true)
-      val startMs = playToEnd(sound) { stops.get() == asked && !focusLost }
+      val mayPlay = { stops.get() == asked && !focusLost }
+      if (isFirst || output?.rate != sound.sampleRate) closeOutput()
+      val speaker = output ?: SpeechOutput(sound.sampleRate).also { output = it }
+      val startMs = try {
+        speaker.play(sound.samples, mayPlay)
+      } catch (error: IllegalStateException) {
+        closeOutput()
+        throw error
+      }
+      if (!mayPlay()) closeOutput()
       outcome(startMs, focusLost)
     }
   }
@@ -160,6 +171,7 @@ class SpeechEngine(private val audio: AudioManager) {
 
   /** Gives the audio back to the other apps. */
   suspend fun endSpeaking() = withContext(playing) {
+    closeOutput()
     if (hasFocus) audio.abandonAudioFocusRequest(focus)
     hasFocus = false
   }
@@ -175,6 +187,11 @@ class SpeechEngine(private val audio: AudioManager) {
       recognizer?.release()
       recognizer = null
     }
+  }
+
+  private fun closeOutput() {
+    output?.close()
+    output = null
   }
 
   private fun takeFocus(isFirst: Boolean): Boolean {
@@ -223,54 +240,64 @@ private fun speechAttributes() = AudioAttributes.Builder()
   .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
   .build()
 
-/** Returns how long the sound took to start, or null if it never did. */
-private fun playToEnd(sound: GeneratedAudio, mayPlay: () -> Boolean): Long? {
-  val asked = SystemClock.elapsedRealtime()
-  val rate = sound.sampleRate
-  val format = AudioFormat.Builder()
-    .setSampleRate(rate)
-    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-    .build()
+/** One output for all the pieces of an answer: opening it again would be heard. */
+private class SpeechOutput(val rate: Int) {
   // Short pieces, so that a stop is heard at once
-  val piece = rate / 20
-  val smallest =
-    AudioTrack.getMinBufferSize(rate, format.channelMask, AudioFormat.ENCODING_PCM_FLOAT)
-  val track = AudioTrack.Builder()
-    .setAudioAttributes(speechAttributes())
-    .setAudioFormat(format)
-    .setBufferSizeInBytes(maxOf(smallest, piece * 2 * Float.SIZE_BYTES))
-    .build()
+  private val piece = rate / 20
+  private var written = 0
+  private val track: AudioTrack
 
-  var startMs: Long? = null
-  fun noticeStart() {
-    if (startMs == null && track.playbackHeadPosition > 0) {
-      startMs = SystemClock.elapsedRealtime() - asked
-    }
-  }
-  try {
+  init {
+    val format = AudioFormat.Builder()
+      .setSampleRate(rate)
+      .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+      .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+      .build()
+    val smallest =
+      AudioTrack.getMinBufferSize(rate, format.channelMask, AudioFormat.ENCODING_PCM_FLOAT)
+    track = AudioTrack.Builder()
+      .setAudioAttributes(speechAttributes())
+      .setAudioFormat(format)
+      .setBufferSizeInBytes(maxOf(smallest, piece * 2 * Float.SIZE_BYTES))
+      .build()
     track.play()
-    var written = 0
-    while (written < sound.samples.size && mayPlay()) {
-      val size = minOf(piece, sound.samples.size - written)
-      val count = track.write(sound.samples, written, size, AudioTrack.WRITE_BLOCKING)
+  }
+
+  /**
+   * Returns how long the sound took to start, or null if it never did. It returns
+   * a moment before the end, so that the next piece arrives in time.
+   */
+  fun play(samples: FloatArray, mayPlay: () -> Boolean): Long? {
+    val asked = SystemClock.elapsedRealtime()
+    val first = written
+    var startMs: Long? = null
+    fun noticeStart() {
+      if (startMs == null && track.playbackHeadPosition > first) {
+        startMs = SystemClock.elapsedRealtime() - asked
+      }
+    }
+    var position = 0
+    while (position < samples.size && mayPlay()) {
+      val size = minOf(piece, samples.size - position)
+      val count = track.write(samples, position, size, AudioTrack.WRITE_BLOCKING)
       check(count > 0) { "The audio output failed: $count" }
+      position += count
       written += count
       noticeStart()
     }
-    // Plays what is still in the buffer
-    track.stop()
     val deadline = SystemClock.elapsedRealtime() + 1_000
     while (
       mayPlay() &&
-      track.playbackHeadPosition < written &&
+      track.playbackHeadPosition < written - rate * EARLY_MS / 1_000 &&
       SystemClock.elapsedRealtime() < deadline
     ) {
       Thread.sleep(10)
       noticeStart()
     }
     return startMs
-  } finally {
+  }
+
+  fun close() {
     track.pause()
     track.flush()
     track.release()
