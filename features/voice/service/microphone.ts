@@ -29,7 +29,7 @@ function decodeFrame(base64: string): Int16Array {
   return new Int16Array(bytes.buffer);
 }
 
-function joinFrames(frames: readonly Int16Array[]): Int16Array {
+export function joinFrames(frames: readonly Int16Array[]): Int16Array {
   const total = frames.reduce((sum, frame) => sum + frame.length, 0);
   const joined = new Int16Array(total);
   let offset = 0;
@@ -40,7 +40,7 @@ function joinFrames(frames: readonly Int16Array[]): Int16Array {
   return joined;
 }
 
-async function openMicrophone(onFrame: (frame: Int16Array) => void) {
+export async function openMicrophone(onFrame: (frame: Int16Array) => void) {
   await released;
   await AudioStream.init({
     sampleRate: SAMPLE_RATE,

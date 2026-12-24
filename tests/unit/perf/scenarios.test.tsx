@@ -31,7 +31,10 @@ mock.module("@/shared/ai/text-generation", () => ({ getTextEngine() {} }));
 mock.module("@/shared/ai/tools", () => ({ webSearchDefinition: {} }));
 mock.module("@/components/cat/cat-canvas", () => ({ CatCanvas() {} }));
 // The voice step needs the native models of the phone
-mock.module("@/features/perf/voice-scenarios", () => ({ runVoice() {} }));
+mock.module("@/features/perf/voice-scenarios", () => ({
+  runStories() {},
+  runVoice() {},
+}));
 
 const { runChecks, runReopened, runSession } =
   await import("@/features/perf/scenarios");

@@ -69,10 +69,7 @@ function ChatBottomBar({
   onNavigateToModelDownload,
 }: ChatBottomBarProps) {
   const internalVoiceInput = useVoiceInput({
-    onTranscriptReady: (text) => {
-      onChangeText(text);
-      onSend();
-    },
+    onTranscriptReady: onChangeText,
     onNavigateToModelDownload: onNavigateToModelDownload ?? (() => {}),
   });
 

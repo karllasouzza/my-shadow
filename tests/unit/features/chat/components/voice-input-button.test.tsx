@@ -20,6 +20,7 @@ import { describe, expect, it } from "bun:test";
 const ACCESSIBILITY_LABELS: Record<VoiceInputStatus, string> = {
   idle: "Gravar mensagem de voz",
   recording: "Parar gravação",
+  preparing: "Preparando o microfone",
   processing: "Processando gravação",
 };
 

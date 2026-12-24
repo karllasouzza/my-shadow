@@ -6,6 +6,7 @@ import { Mic } from "lucide-react-native";
 
 const ACCESSIBILITY_LABELS: Record<VoiceInputStatus, string> = {
   idle: "Gravar mensagem de voz",
+  preparing: "Preparando o microfone",
   recording: "Parar gravação",
   processing: "Processando gravação",
 };
@@ -25,7 +26,7 @@ export function VoiceInputButton({
   isCancelPreview,
   onTap,
 }: VoiceInputButtonProps) {
-  const isDisabled = status === "processing";
+  const isDisabled = status === "processing" || status === "preparing";
   const isRecording = status === "recording";
 
   return (
