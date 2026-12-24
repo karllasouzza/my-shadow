@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  packageNames começa em um pacote que não existe: sem essa lista o Android
+  entregaria eventos de todos os apps. O serviço troca a lista pelos apps
+  escolhidos assim que conecta (ver FeedWatchService.applyChosenApps).
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+  android:accessibilityEventTypes="typeViewScrolled|typeWindowStateChanged"
+  android:accessibilityFeedbackType="feedbackGeneric"
+  android:accessibilityFlags="flagReportViewIds"
+  android:canRetrieveWindowContent="true"
+  android:description="@string/app_usage_service_description"
+  android:notificationTimeout="150"
+  android:packageNames="com.myshadow.appusage.nenhum" />
