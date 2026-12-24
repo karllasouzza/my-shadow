@@ -6,7 +6,12 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const GB = 1024 ** 3;
 let totalRAM = 16 * GB;
-let loads: { model: string; n_ctx: number; flash_attn: boolean }[] = [];
+let loads: {
+  model: string;
+  n_ctx: number;
+  n_batch: number;
+  flash_attn: boolean;
+}[] = [];
 let activeLoads = 0;
 let maxActiveLoads = 0;
 let completions: (() => Promise<unknown>)[] = [];

@@ -25,6 +25,10 @@ mock.module("@/shared/ai/log", () => ({
   aiError() {},
 }));
 mock.module("@/shared/memory", () => ({ forgetConversation() {} }));
+mock.module("@/shared/documents", () => ({
+  deleteDocument() {},
+  deleteDocumentsFrom() {},
+}));
 mock.module("@/shared/random-id", () => ({ generateUUID: () => "0" }));
 mock.module("@/shared/device", () => ({
   readDevice: async () => ({
@@ -75,6 +79,8 @@ mock.module("llama.rn", () => ({
 const { getTextEngine } = await import("@/shared/ai/text-generation");
 const { useHistory } =
   await import("@/features/history/view-model/use-history");
+const { removeDocument } =
+  await import("@/features/documents/utils/remove-document");
 const { removeDownloadedModel } = await import("@/shared/ai/models/downloads");
 
 const engine = getTextEngine();
@@ -124,6 +130,22 @@ describe("context-cache", () => {
 
     await engine.unloadModel();
     expect(saved()).toEqual([]);
+  });
+
+  it("apaga com um documento, que qualquer conversa pode ter lido", async () => {
+    await ask("a");
+    await ask("b");
+    await engine.persistCache();
+    expect(saved()).toEqual(["m1", "m1"]);
+
+    removeDocument("d");
+    await engine.persistCache(); // waits for the deletion
+    expect(saved()).toEqual([]);
+
+    // The conversations go on, and are saved again
+    await ask("a");
+    await engine.persistCache();
+    expect(saved()).toEqual(["m1"]);
   });
 
   it("apaga a conversa que está usando uma ferramenta", async () => {

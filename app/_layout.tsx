@@ -75,6 +75,18 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="documentos/index"
+                options={{
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
+                name="documentos/[id]"
+                options={{
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
                 name="falar"
                 options={{
                   animation: "fade_from_bottom",

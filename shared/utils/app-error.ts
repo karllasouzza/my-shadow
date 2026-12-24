@@ -21,6 +21,7 @@ export type AppErrorCode =
   | "PARSE_ERROR"
   | "INVALID_URL"
   | "DISABLED"
+  | "UNAVAILABLE"
   | "EXECUTION_FAILED"
   | "USER_DECLINED"
   // Shared

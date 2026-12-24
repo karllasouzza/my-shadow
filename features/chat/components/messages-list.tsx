@@ -154,6 +154,7 @@ export const MessagesList = observer(function MessagesList({
           ) : (
             <AIBubble
               message={msg}
+              conversationId={chat.conversationId}
               onRetry={() => chat.retryLastUserMessage?.()}
               isReasonEnabled={chat.reasoningEnabled}
             />
