@@ -9,7 +9,12 @@ import {
 import type { AppErrorCode } from "@/shared/utils/app-error";
 import { AudioModule } from "expo-audio";
 
-export type VoiceInputStatus = "idle" | "recording" | "processing";
+export type VoiceInputStatus =
+  | "idle"
+  /** Opening the model that listens. */
+  | "preparing"
+  | "recording"
+  | "processing";
 
 export interface UseVoiceInputOptions {
   onTranscriptReady: (text: string) => void;

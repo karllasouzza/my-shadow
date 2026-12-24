@@ -1,9 +1,10 @@
+import { Text } from "@/components/ui/text";
 import { TopBar } from "@/components/top-bar";
 import { ModelCatalog } from "@/features/model-management/components/model-catalog";
 import { useModels } from "@/features/model-management/view-model/use-models";
 import { useRouter } from "expo-router";
 import React, { useCallback } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 function ModelsScreenInner() {
   const router = useRouter();
@@ -43,7 +44,7 @@ function ModelsScreenInner() {
     <View className="flex-1 bg-background">
       {/* Header */}
       <TopBar
-        title="Gerenciamento de Modelos"
+        title="Modelos de IA"
         showBack
         onBack={() => router.back()}
         showSearch

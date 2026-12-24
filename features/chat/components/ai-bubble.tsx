@@ -1,12 +1,11 @@
 import { useUserPreferences } from "@/context/user-preferences/context";
 import { ChatMessage } from "@/database/chat/types";
-import { StreamingIndicator } from "@/features/chat/components/streaming-indicator";
 import { ThinkingSection } from "@/features/chat/components/thinking-section";
+import { splitLiveMarkdown } from "@/features/chat/utils/split-live-markdown";
 import { getAllModels } from "@/shared/ai/text-generation/catalog";
 import { CompletionOutput } from "@/shared/ai/text-generation/types";
 import * as Clipboard from "expo-clipboard";
-import { useMemo } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { MarkdownStream } from "react-native-markdown-stream";
 import { AIBubbleFooter } from "./ai-bubble-footer";
 
@@ -27,16 +26,11 @@ export function AIBubble({
   const content = message.content ?? "";
   const reasoning = message.reasoning_content ?? "";
 
-  const lines = useMemo(() => {
-    if (!isStreaming) return { completed: content, current: "" };
-    const allLines = content.split("\n");
-    const current = allLines.pop() ?? "";
-    const completed = allLines.join("\n");
-    return { completed, current };
-  }, [content, isStreaming]);
+  const { done, live } = isStreaming
+    ? splitLiveMarkdown(content)
+    : { done: content, live: "" };
 
   const hasReasoning = !!reasoning || (isStreaming && isReasonEnabled);
-  const hasContent = !!content || isStreaming;
 
   const modelDisplayName = message.modelId
     ? (getAllModels().find((m) => m.id === message.modelId)?.displayName ??
@@ -45,8 +39,8 @@ export function AIBubble({
 
   const timings = message.timings as CompletionOutput["timings"] | undefined;
 
-  const textColor = colorScheme === "dark" ? "#e4e4e7" : "#18181b";
-  const mutedColor = colorScheme === "dark" ? "#71717a" : "#52525b";
+  const textColor = colorScheme === "dark" ? "#F2F0FB" : "#15131C";
+  const mutedColor = colorScheme === "dark" ? "#ABA6C2" : "#5C5870";
 
   const theme = {
     base: colorScheme as "light" | "dark",
@@ -68,37 +62,23 @@ export function AIBubble({
         />
       )}
 
-      {hasContent && (
+      {!!content && (
         <View className="my-3 mb-0">
-          {!content && isStreaming ? (
-            <StreamingIndicator />
-          ) : isStreaming ? (
-            <View>
-              {lines.completed.length > 0 && (
-                <MarkdownStream
-                  content={lines.completed}
-                  textColor={textColor}
-                  mutedTextColor={mutedColor}
-                  theme={theme}
-                  enableCodeCopy={false}
-                />
-              )}
-              <Text
-                className="text-base leading-relaxed"
-                style={{ color: textColor }}
-              >
-                {lines.current}
-                <Text className="opacity-50">▊</Text>
-              </Text>
-            </View>
-          ) : (
+          <MarkdownStream
+            content={done}
+            textColor={textColor}
+            mutedTextColor={mutedColor}
+            theme={theme}
+            enableCodeCopy={!isStreaming}
+            codeCopyLabel="Copiar"
+          />
+          {isStreaming && (
             <MarkdownStream
-              content={content}
+              content={live}
               textColor={textColor}
               mutedTextColor={mutedColor}
               theme={theme}
-              enableCodeCopy
-              codeCopyLabel="Copiar"
+              enableCodeCopy={false}
             />
           )}
         </View>
