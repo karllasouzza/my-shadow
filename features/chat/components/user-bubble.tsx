@@ -2,12 +2,14 @@ import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { ChatMessage } from "@/database/chat/types";
+import { RememberAction } from "@/features/memory/components/remember-action";
 import { AlertCircle } from "lucide-react-native";
 import React from "react";
 import { View } from "react-native";
 
 interface UserBubbleProps {
   message: ChatMessage;
+  conversationId: string | null;
   onRetry?: () => void;
 }
 
@@ -20,7 +22,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   GENERATION_FAILED: "Falha ao gerar resposta.",
 };
 
-export function UserBubble({ message, onRetry }: UserBubbleProps) {
+export function UserBubble({
+  message,
+  conversationId,
+  onRetry,
+}: UserBubbleProps) {
   const errorMsg = message.errorCode
     ? ERROR_MESSAGES[message.errorCode] || "Erro ao processar mensagem."
     : null;
@@ -55,9 +61,14 @@ export function UserBubble({ message, onRetry }: UserBubbleProps) {
         </View>
       )}
 
-      <Text className="text-muted-foreground text-xs mt-1 self-end px-1">
-        {formatTime(message.createdAt ?? new Date().toISOString())}
-      </Text>
+      <View className="mt-1 flex-row items-center gap-1 self-end">
+        {conversationId && (
+          <RememberAction message={message} conversationId={conversationId} />
+        )}
+        <Text className="text-muted-foreground text-xs px-1">
+          {formatTime(message.createdAt ?? new Date().toISOString())}
+        </Text>
+      </View>
     </View>
   );
 }

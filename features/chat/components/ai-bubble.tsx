@@ -3,6 +3,7 @@ import { useUserPreferences } from "@/context/user-preferences/context";
 import { ChatMessage } from "@/database/chat/types";
 import { StreamingIndicator } from "@/features/chat/components/streaming-indicator";
 import { ThinkingSection } from "@/features/chat/components/thinking-section";
+import { RecalledMemories } from "@/features/memory/components/recalled-memories";
 import { getAllModels } from "@/shared/ai/models";
 import { CompletionOutput } from "@/shared/ai/text-generation";
 import * as Clipboard from "expo-clipboard";
@@ -103,6 +104,10 @@ export function AIBubble({
             />
           )}
         </View>
+      )}
+
+      {!isStreaming && message.memoryIds && (
+        <RecalledMemories ids={message.memoryIds} />
       )}
 
       {!isStreaming && (

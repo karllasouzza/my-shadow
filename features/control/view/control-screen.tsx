@@ -1,9 +1,11 @@
 import { TopBar } from "@/components/top-bar";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { memorySummary } from "@/features/memory/utils/memory-labels";
 import { useHistory } from "@/features/history/view-model/use-history";
 import { addWidget, canAddWidgets } from "@/features/widgets/widget-task";
 import { QUESTION_WIDGET, VOICE_WIDGET } from "@/features/widgets/widgets";
+import { getMemoryStatus, listMemories } from "@/shared/memory";
 import { observer } from "@legendapp/state/react";
 import { router } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
@@ -63,6 +65,11 @@ export const ControlScreen = observer(function ControlScreen() {
           title="Conversas"
           description={conversationCount(conversations.length)}
           onPress={() => router.push("/history")}
+        />
+        <Row
+          title="Lembranças"
+          description={memorySummary(listMemories().length, getMemoryStatus())}
+          onPress={() => router.push("/lembrancas")}
         />
         <Row
           title="Modelos de IA"
