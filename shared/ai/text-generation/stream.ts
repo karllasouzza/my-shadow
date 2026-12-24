@@ -37,7 +37,12 @@ export function createStreamConfig(
       role: m.role,
       content: m.content,
       ...(m.tool_calls && m.tool_calls.length > 0
-        ? { tool_calls: m.tool_calls }
+        ? {
+            tool_calls: m.tool_calls.map((call) => ({
+              type: "function",
+              ...call,
+            })),
+          }
         : {}),
       ...(m.tool_call_id ? { tool_call_id: m.tool_call_id } : {}),
     })),
