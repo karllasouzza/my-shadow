@@ -543,5 +543,6 @@ Proof: run unit | (pass) microphone > espera o silêncio inteiro quando o ponto 
 
 **Dispatched:** nada em andamento; o Verifier já respondeu em `verification.md`
 **Medido no celular em 24/12/2026:** `evidence/voice-after.json`. Duas metas não batidas, à espera da Karlla: VOZ-24 na conversa longa (8,6 s; a meta é 5 s) e VOZ-29 (pico de 2.344 MB; uma medição igual, minutos antes, deu 2.297 MB; a meta é 2.300 MB).
+**Medido com a escuta em teste e o Tucano 2:** `evidence/voice-light-tucano.json`. Pico de 1.497 MB (meta 2.300), primeiro som em 3,4 s, 3,1 s e 5,7 s (meta 5 s), 5 palavras erradas contra 8 do Parakeet. O texto ao vivo aparece de 0,4 a 1 s depois do início da fala. Falta testar o texto ao vivo com o microfone de verdade.
 **Falta ouvir:** a Karlla testar com a própria voz (conversa, ditado e pedidos de documentos) e confirmar o texto da gravação 2, usado na contagem do C11.
 **Settled mid-build:** "sim teremos a parte paga" (Karlla, 24/12/2026): só entram modelos e bibliotecas com uso comercial permitido, então a escuta é o Parakeet
