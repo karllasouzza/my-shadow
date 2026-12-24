@@ -1,5 +1,42 @@
+diff --git a/lib/module/index.js b/lib/module/index.js
+index 9d5bd6a19bec49f3f1bb061f754e9b3cd4bfa489..f58b52c5725006f4eb32ee4b712872f50ed387cf 100644
+--- a/lib/module/index.js
++++ b/lib/module/index.js
+@@ -26,7 +26,7 @@ export function MarkdownStream({
+ }) {
+   const stream = useMarkdownStream({
+     source,
+-    initialValue: initialValue ?? content ?? '',
++    initialValue: initialValue ?? '',
+     autoStart,
+     onChunk,
+     onEnd,
+@@ -34,11 +34,6 @@ export function MarkdownStream({
+     revealMode,
+     revealDelay
+   });
+-  useEffect(() => {
+-    if (typeof content === 'string') {
+-      stream.setContent(content);
+-    }
+-  }, [content, stream]);
+   const hasNotifiedReadyRef = useRef(false);
+   useEffect(() => {
+     if (onReady && !hasNotifiedReadyRef.current) {
+@@ -59,7 +54,10 @@ export function MarkdownStream({
+       stream.stop();
+     }
+   }, [shouldStop, stream]);
+-  const ast = useMemo(() => parseMarkdown(stream.content), [stream.content]);
++  // Drawn straight from the prop: a copy in the state is set in an effect, and
++  // React closes the app when words arrive faster than those effects run
++  const text = content ?? stream.content;
++  const ast = useMemo(() => parseMarkdown(text), [text]);
+   const themePreference = useMemo(() => {
+     if (!textColor && !mutedTextColor) {
+       return theme;
 diff --git a/lib/module/renderers/MarkdownRenderer.js b/lib/module/renderers/MarkdownRenderer.js
-index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d5b08545d 100644
+index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..70946c31112886309d68565a766e544fab84138e 100644
 --- a/lib/module/renderers/MarkdownRenderer.js
 +++ b/lib/module/renderers/MarkdownRenderer.js
 @@ -1,7 +1,7 @@
@@ -11,7 +48,19 @@ index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d
  import { CodeBlock } from "./CodeBlock.js";
  import { MathBlock } from "./MathBlock.js";
  import { ImageBlock } from "./ImageBlock.js";
-@@ -55,28 +55,28 @@ export function MarkdownRenderer({
+@@ -11,6 +11,11 @@ import { resolveTheme } from "../core/themes.js";
+ import { INCOMPLETE_LINK_PLACEHOLDER } from "../core/incomplete-markdown.js";
+ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+ const INLINE_NODE_TYPES = new Set(['text', 'strong', 'emphasis', 'delete', 'inlineCode', 'link', 'break', 'inlineMath']);
++// Small models often close bold and italic badly, and the marks reach the text
++// as written. Code keeps them, and so do words like user_name.
++function withoutStrayMarks(text) {
++  return text.replace(/\*{2,}/g, (marks, at) => /\d/.test(text[at - 1]) && /\d/.test(text[at + marks.length]) ? marks : '').replace(/(^|[^A-Za-z0-9\u00C0-\u024F_])_+(?![_])/g, '$1').replace(/_+(?![A-Za-z0-9\u00C0-\u024F_])/g, '');
++}
+ export function MarkdownRenderer({
+   ast,
+   theme,
+@@ -55,28 +60,28 @@ export function MarkdownRenderer({
      switch (node.type) {
        case 'text':
          return /*#__PURE__*/_jsx(Text, {
@@ -19,7 +68,8 @@ index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d
 +          style: [styles.inlineText, {
              color: resolvedTheme.textColor
            }],
-           children: node.value
+-          children: node.value
++          children: withoutStrayMarks(node.value)
          }, key);
        case 'strong':
          return /*#__PURE__*/_jsx(Text, {
@@ -44,7 +94,7 @@ index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d
              color: resolvedTheme.textColor
            }],
            children: renderInlineChildren(node, key)
-@@ -106,14 +106,14 @@ export function MarkdownRenderer({
+@@ -106,14 +111,14 @@ export function MarkdownRenderer({
            const isIncompleteLink = linkNode.url === INCOMPLETE_LINK_PLACEHOLDER;
            if (isIncompleteLink) {
              return /*#__PURE__*/_jsx(Text, {
@@ -61,7 +111,7 @@ index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d
                color: resolvedTheme.linkColor
              }],
              onPress: () => {
-@@ -124,7 +124,7 @@ export function MarkdownRenderer({
+@@ -124,7 +129,7 @@ export function MarkdownRenderer({
          }
        case 'break':
          return /*#__PURE__*/_jsx(Text, {
@@ -70,7 +120,7 @@ index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d
              color: resolvedTheme.textColor
            }],
            children: '\n'
-@@ -153,16 +153,21 @@ export function MarkdownRenderer({
+@@ -153,16 +158,21 @@ export function MarkdownRenderer({
    };
    const renderParagraph = (paragraph, key, context) => {
      const children = renderInlineChildren(paragraph, key).filter(child => child != null && child !== false);
@@ -99,7 +149,7 @@ index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d
      });
      return wrapBlock(paragraph, key, element);
    };
-@@ -520,11 +525,14 @@ const styles = StyleSheet.create({
+@@ -520,11 +530,14 @@ const styles = StyleSheet.create({
      flexWrap: 'wrap',
      alignItems: 'flex-start'
    },
@@ -114,7 +164,7 @@ index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d
      marginBottom: 12,
      fontSize: 16,
      lineHeight: 22
-@@ -533,6 +541,7 @@ const styles = StyleSheet.create({
+@@ -533,6 +546,7 @@ const styles = StyleSheet.create({
      marginBottom: 6
    },
    headingBase: {
@@ -122,7 +172,7 @@ index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d
      marginVertical: 12,
      fontWeight: '700'
    },
-@@ -574,7 +583,7 @@ const styles = StyleSheet.create({
+@@ -574,7 +588,7 @@ const styles = StyleSheet.create({
      textDecorationLine: 'line-through'
    },
    inlineCode: {
@@ -131,7 +181,7 @@ index 5b9287066bc5078adb8b2bad8b93b84db13acbd3..b542539101e6d5fdb2200cd20616174d
      fontSize: 14,
      paddingHorizontal: 4,
      paddingVertical: 2,
-@@ -600,11 +609,13 @@ const styles = StyleSheet.create({
+@@ -600,11 +614,13 @@ const styles = StyleSheet.create({
      marginBottom: 6
    },
    listMarker: {
@@ -170,40 +220,3 @@ index 4b131d47967c6ddbdca1108f036803a05778fe08..318d115fabed00b763fde9ed7f2381ce
    headerText: {
      fontWeight: '600'
    }
-diff --git a/lib/module/index.js b/lib/module/index.js
-index 9d5bd6a..f58b52c 100644
---- a/lib/module/index.js
-+++ b/lib/module/index.js
-@@ -26,7 +26,7 @@ export function MarkdownStream({
- }) {
-   const stream = useMarkdownStream({
-     source,
--    initialValue: initialValue ?? content ?? '',
-+    initialValue: initialValue ?? '',
-     autoStart,
-     onChunk,
-     onEnd,
-@@ -34,11 +34,6 @@ export function MarkdownStream({
-     revealMode,
-     revealDelay
-   });
--  useEffect(() => {
--    if (typeof content === 'string') {
--      stream.setContent(content);
--    }
--  }, [content, stream]);
-   const hasNotifiedReadyRef = useRef(false);
-   useEffect(() => {
-     if (onReady && !hasNotifiedReadyRef.current) {
-@@ -59,7 +54,10 @@ export function MarkdownStream({
-       stream.stop();
-     }
-   }, [shouldStop, stream]);
--  const ast = useMemo(() => parseMarkdown(stream.content), [stream.content]);
-+  // Drawn straight from the prop: a copy in the state is set in an effect, and
-+  // React closes the app when words arrive faster than those effects run
-+  const text = content ?? stream.content;
-+  const ast = useMemo(() => parseMarkdown(text), [text]);
-   const themePreference = useMemo(() => {
-     if (!textColor && !mutedTextColor) {
-       return theme;
