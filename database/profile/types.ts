@@ -5,7 +5,16 @@ export type CatSex = "female" | "male";
 
 /** Saved on the phone, so an id never changes. The drawings use the same ids. */
 export type CatLook =
-  "preto" | "frajola" | "tigrado" | "laranja" | "branco" | "siames" | "pintado";
+  | "preto"
+  | "frajola"
+  | "cinza"
+  | "tigrado"
+  | "laranja"
+  | "branco"
+  | "tricolor"
+  | "siames"
+  | "pintado"
+  | "chocolate";
 
 /** What the person chose for the cat. Without a choice it is the Sombra. */
 export interface Cat {
