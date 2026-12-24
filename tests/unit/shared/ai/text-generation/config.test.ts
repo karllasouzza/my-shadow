@@ -122,6 +122,11 @@ describe("config", () => {
     });
   });
 
+  it("não mapeia o arquivo quando os pesos são copiados", () => {
+    expect(plan({ availableMemory: 6 * GB }).use_mmap).toBe(false);
+    expect(plan({ availableMemory: null }).use_mmap).toBe(true);
+  });
+
   it("lê em blocos de 64 tokens na CPU", () => {
     expect(plan({})).toMatchObject({ n_batch: 64, n_ubatch: 64 });
   });

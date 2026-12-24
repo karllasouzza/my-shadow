@@ -119,6 +119,14 @@ describe("perf report", () => {
         "metas de tempo e velocidade",
         (r) => (r.scenarios[next].firstTokenMs = 4001),
       ],
+      [
+        "metas de tempo e velocidade",
+        (r) => (r.scenarios["volta após reabrir"].firstTokenMs = 5001),
+      ],
+      [
+        "metas de tempo e velocidade",
+        (r) => (r.scenarios["primeira mensagem"].tokensPerSecond = 19.9),
+      ],
     ];
     for (const [name, damage] of cases) {
       const report = goodReport();
