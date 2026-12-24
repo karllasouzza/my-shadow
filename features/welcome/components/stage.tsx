@@ -18,6 +18,8 @@ export interface Scene {
   look?: CatLook;
   /** The whole cat, on the floor. */
   isBig?: boolean;
+  /** Room above the cat for a jump. */
+  headroom?: number;
 }
 
 interface StageProps extends Scene {
@@ -36,6 +38,7 @@ export function Stage({
   catHeight,
   look,
   isBig = false,
+  headroom = 24,
   label,
   skip,
   title,
@@ -55,7 +58,7 @@ export function Stage({
         <View
           className="items-center justify-end overflow-hidden bg-wall"
           style={{
-            height: insets.top + 24 + catHeight - hidden + PANEL_OVERLAP,
+            height: insets.top + headroom + catHeight - hidden + PANEL_OVERLAP,
             paddingBottom: PANEL_OVERLAP,
           }}
         >

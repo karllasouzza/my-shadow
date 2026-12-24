@@ -22,7 +22,7 @@ import {
   MessageCircle,
   SlidersHorizontal,
 } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 /** How often the app opens with the cat in the tall grass. */
@@ -48,9 +48,13 @@ export function TodayScreen() {
       return () => {
         active = false;
       };
-      // Asks again when the first download ends
-    }, [downloadStatus]),
+    }, []),
   );
+
+  // The first download may end with this screen already in front
+  useEffect(() => {
+    if (downloadStatus === "done") setNeedsModel(false);
+  }, [downloadStatus]);
 
   return (
     <ScrollView className="flex-1 bg-background">
