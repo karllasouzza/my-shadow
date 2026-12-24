@@ -21,7 +21,12 @@ export type CatState =
   | "refletindo"
   | "falando"
   | "enrolado"
-  | "natureza";
+  | "natureza"
+  | "chegada"
+  | "cabecada"
+  | "coleira"
+  | "acorda"
+  | "pronto";
 
 export interface CatStage {
   /** The cat and the camera move from where they are to the new state. */
