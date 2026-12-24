@@ -5,9 +5,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { CatCamera } from "./cat-framing";
-import { ESTADOS_CONVERSA } from "./rig/estados-conversa";
 import { desenhar } from "./rig/estilo";
-import { criarGato, ESTADOS } from "./rig/gato";
+import { criarGato } from "./rig/gato";
 import { criarSombra } from "./rig/sombra";
 
 /** What the cat is doing. The names are the ones of the animation files. */
@@ -18,14 +17,14 @@ export type CatState =
   | "pesquisando"
   | "dormindo"
   | "espelho"
-  | "atento"
   | "escutando"
-  | "matutando"
+  | "refletindo"
   | "falando"
-  | "cochilando";
+  | "enrolado";
 
 export interface CatStage {
-  setState(state: CatState): void;
+  /** The cat and the camera move from where they are to the new state. */
+  setState(state: CatState, camera: CatCamera): void;
   render(seconds: number): void;
   dispose(): void;
 }
@@ -60,6 +59,8 @@ interface CatStageOptions {
   pixelRatio: number;
 }
 
+/** How fast the camera follows a change, per second. */
+const CAMERA_SPEED = 5;
 const CHEST = new THREE.Vector3(0, 1.1, 0.3);
 
 async function readModel(module: number): Promise<ArrayBuffer> {
@@ -175,15 +176,25 @@ export async function createCatStage(
     0.1,
     100,
   );
-  camera.position.set(...framing.position);
-  camera.lookAt(...framing.target);
-  camera.updateMatrixWorld();
+  const target = new THREE.Vector3(...framing.target);
+  const nextPosition = new THREE.Vector3(...framing.position);
+  const nextTarget = target.clone();
+  /** From 0, no movement, to 1, all the way. */
+  const moveCamera = (amount: number) => {
+    camera.position.lerp(nextPosition, amount);
+    camera.lookAt(target.lerp(nextTarget, amount));
+    camera.updateMatrixWorld();
+  };
+  moveCamera(1);
 
-  const setState = (next: CatState) =>
-    rig.estado(ESTADOS[next] ?? ESTADOS_CONVERSA[next]);
   /** Goes straight to the pose, without the way there. */
-  const settle = () => {
+  const settle = (pose: CatState) => {
+    rig.estado(pose);
     for (let i = 0; i < 60; i++) rig.atualizar(0.05, false);
+    // The tail and the ears arrive late, so they need the cat in motion.
+    for (let i = 0; i < 45; i++) rig.atualizar(1 / 30);
+    rig.estado(pose);
+    for (let i = 0; i < 10; i++) rig.atualizar(0.05, false);
   };
 
   const dispose = () => {
@@ -195,22 +206,25 @@ export async function createCatStage(
     renderer.dispose();
   };
 
-  setState("presente");
-  settle();
+  settle("presente");
   renderer.render(scene, camera);
   if (shaderFailed || !isCatVisible(gl, camera)) {
     dispose();
     throw new Error("The 3D cat was not drawn");
   }
 
-  setState(state);
-  settle();
+  settle(state);
 
   return {
-    setState,
+    setState(next, { position, target: point }) {
+      rig.estado(next);
+      nextPosition.set(...position);
+      nextTarget.set(...point);
+    },
     render(seconds) {
       rig.atualizar(seconds);
       shadow.atualizar(seconds);
+      moveCamera(1 - Math.exp(-seconds * CAMERA_SPEED));
       renderer.render(scene, camera);
       gl.endFrameEXP();
     },

@@ -1,4 +1,3 @@
-import { ESTADOS_CONVERSA } from "@/components/cat/rig/estados-conversa";
 import { ESTADOS } from "@/components/cat/rig/gato";
 import type { CatState } from "@/components/cat/cat-stage";
 import { describe, expect, it } from "bun:test";
@@ -12,11 +11,10 @@ const USED: Record<CatState, true> = {
   pesquisando: true,
   dormindo: true,
   espelho: true,
-  atento: true,
   escutando: true,
-  matutando: true,
+  refletindo: true,
   falando: true,
-  cochilando: true,
+  enrolado: true,
 };
 
 type Tracks = Record<string, unknown>;
@@ -30,10 +28,7 @@ interface FullState extends Movement {
   movimentos: Movement[];
 }
 
-const states = { ...ESTADOS, ...ESTADOS_CONVERSA } as Record<
-  string,
-  FullState
->;
+const states = ESTADOS as Record<string, FullState>;
 
 function readGltf(name: string) {
   const file = readFileSync(`${process.cwd()}/assets/models/${name}`);

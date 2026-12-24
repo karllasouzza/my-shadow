@@ -17,7 +17,7 @@ export function StreamingIndicator() {
             ? require("@/assets/images/cat/thinking.webp")
             : require("@/assets/images/cat/thinking-loop.webp")
         }
-        style={{ height: 104, aspectRatio: 326 / 298 }}
+        style={{ height: 104, aspectRatio: 345 / 297 }}
         contentFit="contain"
         accessible
         accessibilityRole="image"
