@@ -210,7 +210,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       if (written.trim()) {
         const { documentIds, problem } = keep(written.trim());
         // Where the answer came from is only for reading
-        const ending = action?.ending ?? "";
+        const ending = action?.ending?.(written) ?? "";
         addMessage(id, {
           ...createChatMessage(
             "assistant",

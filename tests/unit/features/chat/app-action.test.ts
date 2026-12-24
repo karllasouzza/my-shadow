@@ -49,6 +49,9 @@ test("uma conversa comum segue para o modelo", async () => {
   expect(await ask("oi, tudo bem?")).toBeNull();
 });
 
+const endingOf = (action: unknown, written: string) =>
+  (action as { ending: (answer: string) => string }).ending(written);
+
 describe("arquivos", () => {
   test("o modelo recebe o trecho achado e o pedido", async () => {
     toolResult = {
@@ -71,9 +74,11 @@ describe("arquivos", () => {
     expect(prompt).toContain("Multa: 7%");
     expect(prompt).toEndWith("Pedido: a multa do contrato");
     // The person can check the answer, even when the model changes a number.
-    expect((action as { ending: string }).ending).toBe(
+    expect(endingOf(action, "Achei.")).toBe(
       "\n\n> Multa: 7%\n\n_Arquivo: contrato.docx_",
     );
+    // The model only copied the excerpt.
+    expect(endingOf(action, "Multa: 7%.")).toBe("\n\n_Arquivo: contrato.docx_");
   });
 
   test("em uma planilha, o trecho é a linha certa, com o cabeçalho", async () => {
@@ -88,7 +93,7 @@ describe("arquivos", () => {
     const action = await ask(
       "leia gastos.xlsx e diga quanto gastei no mercado em fevereiro",
     );
-    expect((action as { ending: string }).ending).toBe(
+    expect(endingOf(action, "Achei.")).toBe(
       "\n\n> Mês | Mercado  \n> fevereiro | 933\n\n_Arquivo: gastos.xlsx_",
     );
   });
