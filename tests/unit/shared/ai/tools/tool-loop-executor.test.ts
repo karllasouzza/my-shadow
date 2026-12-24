@@ -153,6 +153,26 @@ describe("runToolPipeline", () => {
     expect(mockOnToolCall).toHaveBeenCalledTimes(2);
   });
 
+  it("answers with the results of the last tool round", async () => {
+    let callCount = 0;
+    const complete = mock(async () => ({
+      ok: true as const,
+      data:
+        ++callCount <= 2
+          ? makeCompletionOutput("", [makeToolCall("search", {})])
+          : makeCompletionOutput("Final answer"),
+    })) as CompletionFunction;
+
+    const result = await runToolPipeline(
+      [],
+      makeOptions({ onToolCall: mockOnToolCall, maxToolIterations: 2 }),
+      complete,
+    );
+
+    expect((result as any).data.text).toBe("Final answer");
+    expect(mockOnToolCall).toHaveBeenCalledTimes(2);
+  });
+
   // ============ ERROR HANDLING ============
 
   it("continues execution when a tool fails", async () => {

@@ -34,7 +34,7 @@ export function createFileTools(
     {
       name: "search_files",
       description:
-        "Search documents saved on the user's phone (PDF, Word, Excel, PowerPoint, text) by name and content. Returns names and excerpts.",
+        "Search the user's own files saved on this phone (PDF, Word, Excel, PowerPoint, text) by name and content. Use it when the user mentions their files or documents. Returns names and excerpts.",
       inputSchema: {
         type: "object",
         properties: {

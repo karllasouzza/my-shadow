@@ -151,7 +151,6 @@ export interface StreamAccumulator {
   text: string;
   reasoning: string;
   toolCalls: ToolCall[];
-  seenToolCallIds: Set<string>;
   ttftMs: number | null;
   startTime: number;
 }
