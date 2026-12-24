@@ -1,7 +1,9 @@
 export {
+  loadListening,
   loadSpeaking,
   loadSpeech,
   play,
+  releaseListening,
   releaseSpeech,
   stopSpeaking,
   synthesize,

@@ -16,6 +16,11 @@ import {
 } from "@/features/voice/model/live-voice-session";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
 import { createEars } from "@/features/voice/service/microphone";
+import {
+  askForMicrophone,
+  setRecordingMode,
+  type MicrophoneBlocker,
+} from "@/features/voice/service/microphone-access";
 import { createSpeaker } from "@/features/voice/service/speaker";
 import { transcribeTurn } from "@/features/voice/service/transcriber";
 import {
@@ -26,35 +31,15 @@ import { releaseSpeech } from "@/shared/ai/speech";
 import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
 import { recall } from "@/shared/memory";
 import { checkForHelp, type Risk } from "@/shared/safety";
-import { AudioModule } from "expo-audio";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
-export type VoiceBlocker =
-  MissingModel | "microphone-denied" | "microphone-blocked";
+export type VoiceBlocker = MissingModel | MicrophoneBlocker;
 
 const KEEP_AWAKE_TAG = "live-voice";
 const ENGINE_POLL_MS = 200;
-
-async function askForMicrophone(): Promise<VoiceBlocker | null> {
-  const current = await AudioModule.getRecordingPermissionsAsync();
-  if (current.granted) return null;
-  if (!current.canAskAgain) return "microphone-blocked";
-  const answer = await AudioModule.requestRecordingPermissionsAsync();
-  if (answer.granted) return null;
-  return answer.canAskAgain ? "microphone-denied" : "microphone-blocked";
-}
-
-/** On iPhone, an open microphone sends the sound to the quiet ear speaker. */
-async function setRecordingMode(allowsRecording: boolean): Promise<void> {
-  if (Platform.OS !== "ios") return;
-  await AudioModule.setAudioModeAsync({
-    allowsRecording,
-    playsInSilentMode: true,
-  });
-}
 
 /** The chat tab may still be writing an answer with the same engine. */
 async function waitForEngine(signal: AbortSignal): Promise<void> {

@@ -66,8 +66,14 @@ mock.module("@/shared/ai/stt", () => ({
   }),
 }));
 
-const { loadSpeaking, loadSpeech, releaseSpeech, transcribe } =
-  await import("@/shared/ai/speech");
+const {
+  loadListening,
+  releaseListening,
+  loadSpeaking,
+  loadSpeech,
+  releaseSpeech,
+  transcribe,
+} = await import("@/shared/ai/speech");
 
 const audio = new Int16Array(8);
 const heard = () => transcribe(audio, new AbortController().signal);
@@ -113,7 +119,7 @@ describe("speech", () => {
       error: {
         code: "INSUFFICIENT_MEMORY",
         message:
-          "Não há memória livre para conversar por voz. Feche outros apps e tente de novo.",
+          "Não há memória livre para ouvir você. Feche outros apps e tente de novo.",
       },
     });
     expect(calls).toEqual([]);
@@ -173,5 +179,31 @@ describe("speech", () => {
     // The conversation does not open it twice
     await loadSpeech();
     expect(calls).toEqual(["load speaking", "load listening"]);
+  });
+
+  it("para ditar, abre só a escuta e libera no fim", async () => {
+    phone.memory = NEEDED - 280 * MB;
+    expect(await loadListening()).toMatchObject({ data: "full" });
+    expect(calls).toEqual(["load listening"]);
+    await releaseListening();
+    expect(calls).toEqual(["load listening", "release"]);
+  });
+
+  it("o fim do ditado não fecha uma conversa por voz", async () => {
+    await loadListening();
+    await loadSpeech();
+    await releaseListening();
+    expect(calls).toEqual(["load listening", "load speaking"]);
+  });
+
+  it("para ditar sem o pacote de voz, usa o Whisper ou pede o download", async () => {
+    phone.hasPack = false;
+    expect(await loadListening()).toMatchObject({ data: "light" });
+    await releaseSpeech();
+    phone.whisper = [];
+    expect(await loadListening()).toMatchObject({
+      success: false,
+      error: { code: "NOT_READY" },
+    });
   });
 });

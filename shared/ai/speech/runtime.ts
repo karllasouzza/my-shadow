@@ -30,6 +30,7 @@ const THREADS = 2;
 let listening: Listening | null = null;
 let ownsWhisper = false;
 let canSpeak = false;
+let isConversationOpen = false;
 
 /** Loading and releasing run one at a time, in the order they were asked. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -60,6 +61,7 @@ async function loadWhisper(): Promise<boolean> {
 async function free(): Promise<void> {
   listening = null;
   canSpeak = false;
+  isConversationOpen = false;
   await nativeSpeech?.releaseSpeech();
   if (ownsWhisper) await getWhisperRuntime().unloadModel();
   ownsWhisper = false;
@@ -87,34 +89,72 @@ export function loadSpeaking(): Promise<Result<void>> {
   });
 }
 
+/** Returns null when nothing downloaded fits in the free memory. */
+async function openListening(neededLater: number): Promise<Listening | null> {
+  if (listening) return listening;
+  const available = getAvailableMemory() ?? 0;
+  const isFull =
+    isVoicePackDownloaded() &&
+    available >= LISTENING_BYTES + neededLater + SPARE_BYTES;
+  aiInfo("SPEECH:load", `full=${isFull}`, { available });
+  if (isFull) {
+    await native().loadListening(getVoicePath("listening"), THREADS);
+  } else if (!(await loadWhisper())) {
+    return null;
+  }
+  listening = isFull ? "full" : "light";
+  return listening;
+}
+
+const notEnoughMemory = () =>
+  fail(
+    "INSUFFICIENT_MEMORY",
+    "Não há memória livre para ouvir você. Feche outros apps e tente de novo.",
+  );
+
+async function loadFailed(error: unknown): Promise<Result<never>> {
+  aiError("SPEECH:load-failed", (error as Error)?.message);
+  await free();
+  return fail("LOAD_FAILED", "Falha ao abrir a voz.", error);
+}
+
 /** Opens the models that listen and speak, choosing by the free memory. */
 export function loadSpeech(): Promise<Result<Listening>> {
   return inOrder(async () => {
-    if (listening) return ok(listening);
     if (!nativeSpeech || !isVoicePackDownloaded()) {
       return fail("NOT_READY", "A voz ainda não foi baixada.");
     }
-
-    const available = getAvailableMemory() ?? 0;
-    const isFull = available >= LISTENING_BYTES + SPEAKING_BYTES + SPARE_BYTES;
-    aiInfo("SPEECH:load", `full=${isFull}`, { available });
     try {
-      if (isFull) {
-        await nativeSpeech.loadListening(getVoicePath("listening"), THREADS);
-      } else if (!(await loadWhisper())) {
-        return fail(
-          "INSUFFICIENT_MEMORY",
-          "Não há memória livre para conversar por voz. Feche outros apps e tente de novo.",
-        );
-      }
+      const opened = await openListening(canSpeak ? 0 : SPEAKING_BYTES);
+      if (!opened) return notEnoughMemory();
       await openSpeaking();
+      isConversationOpen = true;
+      return ok(opened);
     } catch (error) {
-      aiError("SPEECH:load-failed", (error as Error)?.message);
-      await free();
-      return fail("LOAD_FAILED", "Falha ao abrir a voz.", error);
+      return loadFailed(error);
     }
-    listening = isFull ? "full" : "light";
-    return ok(listening);
+  });
+}
+
+/** Opens only what is needed to write down what the person says. */
+export function loadListening(): Promise<Result<Listening>> {
+  return inOrder(async () => {
+    try {
+      const opened = await openListening(0);
+      if (opened) return ok(opened);
+      return isVoicePackDownloaded()
+        ? notEnoughMemory()
+        : fail("NOT_READY", "A escuta ainda não foi baixada.");
+    } catch (error) {
+      return loadFailed(error);
+    }
+  });
+}
+
+/** Does nothing when a voice conversation opened meanwhile and is listening. */
+export function releaseListening(): Promise<void> {
+  return inOrder(async () => {
+    if (!isConversationOpen) await free();
   });
 }
 
