@@ -16,6 +16,12 @@ class DeviceInfoTest {
     assertEquals(1857568.0 * 1024, readAvailableMemory(meminfo)!!, 0.0)
   }
 
+  @Test fun hashesAFileLargerThanTheBuffer() {
+    val file = folder.newFile("voice")
+    file.writeBytes(ByteArray(1024 * 1024 + 1) { 'a'.code.toByte() })
+    assertEquals("4a3f0c0c213adea174f9a3d4c13177315b588bdb2e9c1012d3d0bf0453ca0f6a", sha256Of(file))
+  }
+
   @Test fun reportsNothingWhenUnreadable() {
     assertNull(readAvailableMemory(File(folder.root, "missing")))
     assertEquals(emptyList<Int>(), readCpuMaxFrequencies(File(folder.root, "missing")))

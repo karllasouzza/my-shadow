@@ -6,6 +6,7 @@ interface AiNativeModule {
   encryptFile(source: string, target: string, header: string): Promise<void>;
   decryptFile(source: string, target: string): Promise<string>;
   readFileHeader(source: string): Promise<string>;
+  sha256OfFile(source: string): Promise<string>;
   loadListening(directory: string, threads: number): Promise<void>;
   loadSpeaking(directory: string, threads: number): Promise<void>;
   /** Takes 16-bit mono audio at 16 kHz. */
@@ -49,6 +50,12 @@ export const fileVault: Pick<
   AiNativeModule,
   "encryptFile" | "decryptFile" | "readFileHeader"
 > | null = native;
+
+/** SHA-256 in lowercase hexadecimal. The path has no `file://`. */
+export async function sha256OfFile(path: string): Promise<string> {
+  if (!native) throw new Error("The native module is not available");
+  return native.sha256OfFile(path);
+}
 
 /** Listens and speaks on the phone. Null where the module does not exist. */
 export const nativeSpeech: Pick<

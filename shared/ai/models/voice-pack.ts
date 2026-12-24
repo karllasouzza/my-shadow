@@ -1,0 +1,193 @@
+import { sha256OfFile } from "@/modules/ai-native";
+import { aiError, aiInfo } from "@/shared/ai/log";
+import { fail, ok, type Result } from "@/shared/utils/app-error";
+import { Directory, File, Paths } from "expo-file-system";
+import { downloadFile } from "./downloads";
+
+type Part = "listening" | "speaking";
+
+interface VoiceFile {
+  part: Part;
+  name: string;
+  sizeBytes: number;
+  sha256: string;
+}
+
+const MIN_FREE_BYTES = 1024 ** 3;
+
+// The revisions are fixed, because newer ones have other files
+const SOURCES: Record<Part, string> = {
+  listening:
+    "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78",
+  speaking:
+    "https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4",
+};
+
+const FILES: readonly VoiceFile[] = [
+  {
+    part: "listening",
+    name: "encoder.int8.onnx",
+    sizeBytes: 652184281,
+    sha256: "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247",
+  },
+  {
+    part: "listening",
+    name: "decoder.int8.onnx",
+    sizeBytes: 11845275,
+    sha256: "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e",
+  },
+  {
+    part: "listening",
+    name: "joiner.int8.onnx",
+    sizeBytes: 6355277,
+    sha256: "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3",
+  },
+  {
+    part: "listening",
+    name: "tokens.txt",
+    sizeBytes: 93939,
+    sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+  },
+  {
+    part: "speaking",
+    name: "duration_predictor.int8.onnx",
+    sizeBytes: 3700147,
+    sha256: "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db",
+  },
+  {
+    part: "speaking",
+    name: "text_encoder.int8.onnx",
+    sizeBytes: 36416150,
+    sha256: "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff",
+  },
+  {
+    part: "speaking",
+    name: "vector_estimator.int8.onnx",
+    sizeBytes: 78400833,
+    sha256: "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd",
+  },
+  {
+    part: "speaking",
+    name: "vocoder.int8.onnx",
+    sizeBytes: 25991073,
+    sha256: "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152",
+  },
+  {
+    part: "speaking",
+    name: "tts.json",
+    sizeBytes: 8253,
+    sha256: "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09",
+  },
+  {
+    part: "speaking",
+    name: "unicode_indexer.bin",
+    sizeBytes: 262144,
+    sha256: "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30",
+  },
+  {
+    part: "speaking",
+    name: "voice.bin",
+    sizeBytes: 517168,
+    sha256: "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8",
+  },
+];
+
+export const VOICE_PACK_BYTES = totalBytes(FILES);
+
+function totalBytes(files: readonly VoiceFile[]): number {
+  return files.reduce((sum, file) => sum + file.sizeBytes, 0);
+}
+
+const root = () => new Directory(Paths.document, "voice");
+const directoryOf = (part: Part) => new Directory(root(), part);
+
+/** A file has its final name only after its content was checked. */
+const isReady = ({ part, name }: VoiceFile) =>
+  new File(directoryOf(part), name).exists;
+
+const nativePath = (uri: string) =>
+  decodeURI(uri.replace("file://", "")).replace(/\/$/, "");
+
+/** Where the native side reads the models from. */
+export function getVoicePath(part: Part): string {
+  return nativePath(directoryOf(part).uri);
+}
+
+export function isVoicePackDownloaded(): boolean {
+  return FILES.every(isReady);
+}
+
+let activeDownload: Promise<Result<void>> | null = null;
+
+/** Gets listening and speaking together. Progress goes from 0 to 100. */
+export function downloadVoicePack(
+  onProgress?: (percent: number) => void,
+): Promise<Result<void>> {
+  activeDownload ??= downloadMissing(onProgress).finally(() => {
+    activeDownload = null;
+  });
+  return activeDownload;
+}
+
+async function downloadMissing(
+  onProgress?: (percent: number) => void,
+): Promise<Result<void>> {
+  const missing = FILES.filter((file) => !isReady(file));
+  const missingBytes = totalBytes(missing);
+  const lackingBytes = missingBytes + MIN_FREE_BYTES - Paths.availableDiskSpace;
+  if (missing.length > 0 && lackingBytes > 0) {
+    const megabytes = Math.ceil(lackingBytes / 1024 ** 2);
+    return fail(
+      "STORAGE_ERROR",
+      `Falta espaço no celular. Libere ${megabytes} MB e tente de novo.`,
+    );
+  }
+
+  let doneBytes = VOICE_PACK_BYTES - missingBytes;
+  const report = (bytes: number) =>
+    onProgress?.(Math.floor((bytes / VOICE_PACK_BYTES) * 100));
+  report(doneBytes);
+
+  for (const file of missing) {
+    const result = await getFile(file, (bytes) =>
+      report(doneBytes + Math.min(bytes, file.sizeBytes)),
+    );
+    if (!result.success) return result;
+    doneBytes += file.sizeBytes;
+    report(doneBytes);
+  }
+  return ok(undefined);
+}
+
+async function getFile(
+  { part, name, sha256 }: VoiceFile,
+  onBytes: (bytes: number) => void,
+): Promise<Result<void>> {
+  const directory = directoryOf(part);
+  const partial = new File(directory, `${name}.partial`);
+  try {
+    directory.create({ intermediates: true, idempotent: true });
+    await downloadFile(`${SOURCES[part]}/${name}`, partial.uri, onBytes);
+
+    if ((await sha256OfFile(nativePath(partial.uri))) !== sha256) {
+      partial.delete();
+      aiError("VOICE_PACK:wrong-file", name);
+      return fail("STORAGE_ERROR", "O download veio com erro. Tente de novo.");
+    }
+    partial.move(new File(directory, name));
+    aiInfo("VOICE_PACK:file-ready", name);
+    return ok(undefined);
+  } catch (error) {
+    if (partial.exists) partial.delete();
+    aiError("VOICE_PACK:download-failed", (error as Error)?.message);
+    return fail(
+      "NETWORK_ERROR",
+      "Falha ao baixar a voz. Verifique sua conexão.",
+      error,
+    );
+  }
+}
+
+export function removeVoicePack(): void {
+  if (root().exists) root().delete();
+}

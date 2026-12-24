@@ -10,6 +10,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.security.KeyStore
+import java.security.MessageDigest
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import kotlinx.coroutines.runBlocking
@@ -35,6 +36,8 @@ class AiNativeModule : Module() {
       vault.decrypt(File(source), File(target))
     }
     AsyncFunction("readFileHeader") { source: String -> vault.readHeader(File(source)) }
+
+    AsyncFunction("sha256OfFile") { source: String -> sha256Of(File(source)) }
 
     AsyncFunction("loadListening") Coroutine { directory: String, threads: Int ->
       speech.loadListening(directory, threads)
@@ -72,6 +75,20 @@ private fun keystoreKey(): SecretKey {
     )
     generateKey()
   }
+}
+
+/** Lowercase hexadecimal. Reads in pieces, because voice files are large. */
+internal fun sha256Of(file: File): String {
+  val digest = MessageDigest.getInstance("SHA-256")
+  file.inputStream().use { input ->
+    val buffer = ByteArray(1024 * 1024)
+    while (true) {
+      val count = input.read(buffer)
+      if (count < 0) break
+      digest.update(buffer, 0, count)
+    }
+  }
+  return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
 /** Bytes the system can hand out without swapping, or null when unreadable. */

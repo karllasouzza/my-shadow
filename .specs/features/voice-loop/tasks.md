@@ -123,8 +123,8 @@ T11 → T12
 
 **Done when**:
 
-- [ ] Um download só para os arquivos de escuta e fala, com SHA-256
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Um download só para os arquivos de escuta e fala, com SHA-256
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
