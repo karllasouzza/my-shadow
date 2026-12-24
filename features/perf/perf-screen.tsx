@@ -1,0 +1,58 @@
+import { Text } from "@/components/ui/text";
+import { getTextEngine } from "@/shared/ai/text-generation";
+import { webSearchDefinition } from "@/shared/ai/tools";
+import { File } from "expo-file-system";
+import { useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import { runChecks, runReopened, runSession, type Emit } from "./scenarios";
+
+const PAUSE_MS = 2500;
+
+/** Opened by scripts/perf/android.mjs, which reads the events in the log. */
+export function PerfScreen() {
+  const { step, model } = useLocalSearchParams<{
+    step: "session" | "reopened" | "checks";
+    model: string;
+  }>();
+  const [status, setStatus] = useState("Medindo…");
+
+  useEffect(() => {
+    const emit: Emit = (event) => {
+      console.log(`PERF ${JSON.stringify(event)}`);
+      if (event.event !== "check") setStatus(JSON.stringify(event, null, 2));
+    };
+    const steps = {
+      session: runSession,
+      reopened: runReopened,
+      checks: runChecks,
+    };
+
+    const run = async () => {
+      const engine = getTextEngine();
+      const start = Date.now();
+      const size = new File(`file://${model}`).size;
+      const loaded = await engine.loadModel("perf-model", model, size);
+      if (!loaded.ok) throw new Error(loaded.error.message);
+      const ms = Date.now() - start;
+      emit({ event: "loaded", ms, config: loaded.data.config });
+
+      await steps[step]({
+        engine,
+        emit,
+        tools: [webSearchDefinition],
+        pause: () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS)),
+      });
+      emit({ event: "done" });
+    };
+    run().catch((error: Error) =>
+      emit({ event: "error", message: error.message }),
+    );
+  }, [step, model]);
+
+  return (
+    <View className="flex-1 bg-background p-6 justify-center">
+      <Text>{status}</Text>
+    </View>
+  );
+}
