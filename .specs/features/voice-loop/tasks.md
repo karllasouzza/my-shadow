@@ -505,6 +505,6 @@ Proof: run unit | (pass) use-live-voice > fala quando a história não pôde ser
 ## Handoff
 
 **Dispatched:** nada em andamento; o Verifier já respondeu em `verification.md`
-**Medido no celular em 24/12/2026:** `evidence/voice-after.json`. Duas metas não batidas, à espera da Karlla: VOZ-24 na conversa longa (9,0 s na evidência e 8,4 s em uma rodada depois de encurtar a primeira frase; a meta é 5 s) e VOZ-29 (2.425 MB; a meta é 2.300 MB, com o contexto em 4.096 tokens).
-**Falta ouvir:** a Karlla testar com a própria voz e confirmar o texto da gravação 2, usado na contagem do C11.
+**Medido no celular em 24/12/2026:** `evidence/voice-after.json`. Duas metas não batidas, à espera da Karlla: VOZ-24 na conversa longa (8,6 s; a meta é 5 s) e VOZ-29 (pico de 2.344 MB; uma medição igual, minutos antes, deu 2.297 MB; a meta é 2.300 MB).
+**Falta ouvir:** a Karlla testar com a própria voz (conversa, ditado e pedidos de documentos) e confirmar o texto da gravação 2, usado na contagem do C11.
 **Settled mid-build:** "sim teremos a parte paga" (Karlla, 24/12/2026): só entram modelos e bibliotecas com uso comercial permitido, então a escuta é o Parakeet
