@@ -103,6 +103,43 @@ describe("turn-detector", () => {
     for (let i = 0; i < 100; i++) expect(detector.push(fan(i))).toBeNull();
   });
 
+  it("não abre um turno de novo com um ruído alto que não para", () => {
+    const detector = new TurnDetector();
+    const loud = (i: number) => 0.081 * (1 + 0.1 * Math.sin(i * 1.7));
+    const events: TurnEvent[] = [];
+    for (let i = 0; i < 100; i++) events.push(detector.push(loud(i)));
+    expect(events.filter(Boolean)).toEqual(["speech-start", "noise"]);
+    // A voice over it is still heard, also in the next turn
+    expect(feed(detector, 0.2, 5)).toEqual(["speech-start"]);
+    expect(feed(new TurnDetector(0.081), 0.081, 100)).toEqual([]);
+  });
+
+  it("descarta o ventilador ligado em uma sala quieta", () => {
+    const detector = new TurnDetector(QUIET);
+    feed(detector, QUIET, 30);
+    const events: TurnEvent[] = [];
+    for (let i = 0; i < 100; i++) events.push(detector.push(fan(i)));
+    expect(events.filter(Boolean)).toEqual(["speech-start", "noise"]);
+  });
+
+  it("guarda o que foi dito antes de um ruído que não para", () => {
+    const detector = new TurnDetector(QUIET);
+    const events: TurnEvent[] = [];
+    for (let i = 0; i < 20; i++) {
+      events.push(detector.push(i % 4 === 0 ? QUIET : VOICE));
+    }
+    for (let i = 0; i < 40; i++) events.push(detector.push(0.09));
+    expect(events.filter(Boolean)).toEqual(["speech-start", "speech-end"]);
+  });
+
+  it("não toma uma fala longa por ruído", () => {
+    const detector = new TurnDetector(QUIET);
+    const voice = (i: number) => 0.06 + 0.05 * Math.sin(i * 1.3);
+    const events: TurnEvent[] = [];
+    for (let i = 0; i < 100; i++) events.push(detector.push(voice(i)));
+    expect(events).not.toContain("noise");
+  });
+
   it("encerra a fala com ruído ao fundo", () => {
     const detector = new TurnDetector();
     for (let i = 0; i < 20; i++) detector.push(fan(i));
@@ -144,6 +181,9 @@ describe("soundsFinished", () => {
     "Eu queria…",
     "Falar do meu trabalho, porque.",
     "Eu fui para.",
+    "Eu saí após.",
+    "Aconteceu durante.",
+    "Eu moro neste.",
     "Comprei um.",
     "Sem pontuação",
     "Primeiro,",

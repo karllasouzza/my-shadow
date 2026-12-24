@@ -11,6 +11,11 @@ const CASES: Record<string, string> = {
   "É em 24/12/2026.":
     "É em vinte e quatro de dezembro de dois mil e vinte e seis.",
   "Dia 01/03 começa.": "Dia primeiro de março começa.",
+  "É em 24/12/26.":
+    "É em vinte e quatro de dezembro de dois mil e vinte e seis.",
+  "Foi em 5/3/2026.": "Foi em cinco de março de dois mil e vinte e seis.",
+  "É dia 5/3.": "É dia cinco de março.",
+  "Chego às 12:30h.": "Chego às doze e trinta.",
   // Percentages
   "São 25% do total.": "São vinte e cinco por cento do total.",
   "Subiu 2,5%.": "Subiu dois vírgula cinco por cento.",
@@ -33,6 +38,11 @@ const CASES: Record<string, string> = {
   "Corra 5 km em 30 min.": "Corra cinco quilômetros em trinta minutos.",
   "Chegou em 1º, na 3ª vez.": "Chegou em primeiro, na terceira vez.",
   "A Dra. Ana usa IA.": "A doutora Ana usa inteligência artificial.",
+  "Faz 1 mês, com 3 médicos.": "Faz um mês, com três médicos.",
+  "São 2 lápis e 5 gêmeos.": "São dois lápis e cinco gêmeos.",
+  "Foi 1 vez, com 2 mulheres.": "Foi uma vez, com duas mulheres.",
+  "Fiz 2 lições em 1 noite.": "Fiz duas lições em uma noite.",
+  "São 2 corações.": "São dois corações.",
   // Left as they are
   "Em 2 de 10.000 casos.": "Em dois de 10.000 casos.",
   "O modelo B12 é novo.": "O modelo B12 é novo.",

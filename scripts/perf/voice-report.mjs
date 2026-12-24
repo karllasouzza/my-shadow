@@ -63,9 +63,13 @@ export function evaluateVoice({ errors, whisperBaseErrors, events }) {
   const heard = named(HEARD).map((e) => e.value.ms);
   const turns = SCENARIOS.map((name) => named(TURN + name).map((e) => e.value));
   const sounds = turns.map((runs) => median(runs.map((v) => v.firstSoundMs)));
-  const next = turns[1].map((v) => v.promptTokens - v.newTokens);
+  const extra = turns.flat().map((v) => v.promptTokens - v.newTokens);
+  const STEPS = ["understoodMs", "firstTextMs", "firstSoundMs"];
+  const [close] = named("fechar");
+  const [closed] = named("depois de fechar");
   const pss = events.map((/** @type {any} */ e) => e.pssMb).filter(Boolean);
   const many = named(MANY);
+  const open = many.at(-1);
   const growth = many.at(-1)?.pssMb - many[4]?.pssMb;
 
   return [
@@ -81,8 +85,8 @@ export function evaluateVoice({ errors, whisperBaseErrors, events }) {
     ],
     [
       "turno por voz avalia só o que é novo",
-      next.length > 0 && Math.max(...next) <= 64,
-      `${next.join(", ")} tokens além dos novos`,
+      extra.length > 0 && Math.max(...extra) <= 64,
+      `até ${Math.max(...extra)} tokens além dos novos`,
     ],
     [
       "começa a falar em até 5 s",
@@ -100,8 +104,17 @@ export function evaluateVoice({ errors, whisperBaseErrors, events }) {
       `${growth} MB do turno 5 ao 20`,
     ],
     [
+      "fecha em até 2 s e devolve a memória",
+      close?.value.ms <= 2000 && open?.pssMb - closed?.pssMb >= 700,
+      `${close?.value.ms} ms, de ${open?.pssMb} para ${closed?.pssMb} MB`,
+    ],
+    [
       "mede os três cenários em 3 rodadas",
-      turns.every((runs) => runs.length >= 3),
+      turns.every(
+        (runs) =>
+          runs.length >= 3 &&
+          runs.every((v) => STEPS.every((step) => v[step] > 0)),
+      ),
       turns.map((runs) => runs.length).join(", "),
     ],
     [

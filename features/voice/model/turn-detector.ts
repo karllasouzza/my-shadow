@@ -12,11 +12,22 @@ const START_FRAMES = 200 / FRAME_MS;
 const PAUSE_FRAMES = 300 / FRAME_MS;
 const FINISHED_SILENCE_FRAMES = 700 / FRAME_MS;
 const END_SILENCE_FRAMES = 1_200 / FRAME_MS;
+/** A sound this long without a gap or a change is a machine, not a voice. */
+const STEADY_FRAMES = 2_500 / FRAME_MS;
+const STEADY_RATIO = 0.5;
+/** How much louder than a noise like that a voice has to be. */
+const STEADY_NOISE_RATIO = 1.5;
 /** Whisper reads at most 30 seconds at a time. */
 const MAX_TURN_FRAMES = 28_000 / FRAME_MS;
 
 export type TurnEvent =
-  "speech-start" | "pause" | "resume" | "speech-end" | null;
+  | "speech-start"
+  | "pause"
+  | "resume"
+  | "speech-end"
+  /** The turn was only noise, and there is nothing to understand. */
+  | "noise"
+  | null;
 
 /** Loudness of a frame of 16-bit audio, from 0 to 1. */
 export function frameLevel(frame: Int16Array): number {
@@ -41,10 +52,14 @@ export class TurnDetector {
   private turnFrames = 0;
   private speaking = false;
   private soundsFinished = false;
+  /** A loud noise that never stops, such as a hair dryer. */
+  private steadyNoise = 0;
 
   /** `roomNoise` is what an earlier detector heard in the same room. */
   constructor(roomNoise?: number) {
-    if (roomNoise !== undefined) this.levels.push(roomNoise);
+    if (roomNoise === undefined) return;
+    this.levels.push(roomNoise);
+    this.steadyNoise = roomNoise;
   }
 
   get roomNoise(): number {
@@ -60,6 +75,8 @@ export class TurnDetector {
     this.levels.push(level);
     if (this.levels.length > NOISE_WINDOW_FRAMES) this.levels.shift();
 
+    if (level < this.steadyNoise * STEADY_RATIO) this.steadyNoise = 0;
+
     const loud = level > this.threshold();
     const wasPaused = this.quietFrames >= PAUSE_FRAMES;
     this.loudFrames = loud ? this.loudFrames + 1 : 0;
@@ -73,6 +90,14 @@ export class TurnDetector {
     }
 
     this.turnFrames += 1;
+    if (this.isSteady()) {
+      this.levels.splice(0, this.levels.length - STEADY_FRAMES);
+      this.steadyNoise = Math.max(...this.levels);
+      this.speaking = false;
+      this.loudFrames = 0;
+      // A machine that started after the person spoke only ends the turn
+      return this.turnFrames > STEADY_FRAMES * 1.2 ? "speech-end" : "noise";
+    }
     if (loud) this.soundsFinished = false;
     const silence = this.soundsFinished
       ? FINISHED_SILENCE_FRAMES
@@ -85,10 +110,19 @@ export class TurnDetector {
     return "speech-end";
   }
 
+  private isSteady(): boolean {
+    if (this.turnFrames < STEADY_FRAMES) return false;
+    const sound = this.levels.slice(-STEADY_FRAMES);
+    return Math.min(...sound) > Math.max(...sound) * STEADY_RATIO;
+  }
+
   private threshold(): number {
-    return Math.min(
-      MAX_THRESHOLD,
-      Math.max(MIN_THRESHOLD, this.roomNoise * NOISE_RATIO),
+    return Math.max(
+      this.steadyNoise * STEADY_NOISE_RATIO,
+      Math.min(
+        MAX_THRESHOLD,
+        Math.max(MIN_THRESHOLD, this.roomNoise * NOISE_RATIO),
+      ),
     );
   }
 }

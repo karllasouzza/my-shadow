@@ -33,10 +33,14 @@ async function loadTextModel(): Promise<MissingModel | null> {
 /** What stops the conversation, or how well the cat will listen. */
 export type VoiceModels = { missing: MissingModel } | { listening: Listening };
 
-export async function loadVoiceModels(): Promise<VoiceModels> {
+/** `isWanted` is false after the screen closed, so the voice does not open. */
+export async function loadVoiceModels(
+  isWanted: () => boolean = () => true,
+): Promise<VoiceModels | null> {
   const textProblem = await loadTextModel();
   if (textProblem) return { missing: textProblem };
 
+  if (!isWanted()) return null;
   const speech = await loadSpeech();
   if (speech.success) return { listening: speech.data };
   return { missing: SPEECH_PROBLEMS[speech.error.code] ?? "load-failed" };

@@ -363,7 +363,7 @@ Proof: run voz | ✓ transcreve em até 2 s
 Proof: run unit | (pass) live-voice-session > pede para repetir quando não entende
 
 **C14** - O nativo não grava áudio em arquivo (VOZ-14)
-Proof: `! grep -nE "OutputStream|FileWriter|RandomAccessFile|writeBytes|writeText|appendBytes|\.save\(" modules/ai-native/android/src/main/java/expo/modules/ainative/SpeechEngine.kt`
+Proof: `! grep -rnE "OutputStream|FileWriter|RandomAccessFile|writeBytes|writeText|appendBytes" modules/ai-native/android/src/main --include=*.kt --exclude=FileVault.kt`
 
 **C15** - Uma pausa de 300 ms começa a transcrição com o microfone aberto (VOZ-15)
 Proof: run unit | (pass) microphone > começa a transcrever em 300 ms de pausa
@@ -386,7 +386,7 @@ Proof: run unit | (pass) engine > lê a conversa antes da primeira fala
 **C21** - Depois da leitura, avalia só o que é novo mais 64 tokens (VOZ-21)
 Proof: run voz | ✓ turno por voz avalia só o que é novo
 
-**C22** - A primeira frase aceita vírgula a partir de 12 letras (VOZ-22)
+**C22** - A primeira frase aceita vírgula a partir de 12 caracteres (VOZ-22)
 Proof: run unit | (pass) speech-text > começa a falar no primeiro trecho
 
 **C23** - A voz é carregada antes de mostrar que ouve (VOZ-23)
@@ -402,10 +402,10 @@ Proof: run unit | (pass) speech > exige 400 MB de folga
 Proof: run unit | (pass) speech > usa o Whisper quando a memória não basta
 
 **C27** - Sem memória e sem Whisper, mostra o bloqueio (VOZ-27)
-Proof: run unit | (pass) voice-models > bloqueia sem memória e sem Whisper
+Proof: run unit | (pass) voice-screens > explica o bloqueio por falta de memória
 
 **C28** - Fechar a tela libera escuta e fala em até 2 s (VOZ-28)
-Proof: run unit | (pass) speech > libera os modelos ao fechar
+Proof: run voz | ✓ fecha em até 2 s e devolve a memória
 
 **C29** - PSS de até 2.300 MB com os três modelos (VOZ-29)
 Proof: run voz | ✓ usa até 2.300 MB com os três modelos
@@ -414,7 +414,7 @@ Proof: run voz | ✓ usa até 2.300 MB com os três modelos
 Proof: run voz | ✓ não acumula memória em 20 turnos
 
 **C31** - Um único download mostra o tamanho total antes (VOZ-31)
-Proof: run unit | (pass) voice-pack > soma o tamanho dos arquivos
+Proof: run unit | (pass) voice-screens > mostra o tamanho do download antes de começar
 
 **C32** - O arquivo só é usado depois do SHA-256 (VOZ-32)
 Proof: run unit | (pass) voice-pack > confere o SHA-256 antes de usar
@@ -432,13 +432,13 @@ Proof: run unit | (pass) voice-pack > avisa quando falta espaço
 Proof: run unit | (pass) voice-pack > apaga todos os arquivos
 
 **C37** - Os créditos e as regras de uso aparecem no app (VOZ-37)
-Proof: run unit | (pass) voice-settings > credits both models with their licenses and the rules of use
+Proof: run unit | (pass) voice-screens > mostra os créditos e as regras de uso
 
 **C38** - A biblioteca é o sherpa-onnx 2, sem espeak-ng (VOZ-38)
 Proof: `grep -q "sherpa-onnx-static-link-onnxruntime-2\." modules/ai-native/expo-module.config.json`
 
 **C39** - 10 s de ruído constante não abrem um turno (VOZ-39)
-Proof: run unit | (pass) turn-detector > ignora ruído constante
+Proof: run unit | (pass) turn-detector > descarta o ventilador ligado em uma sala quieta
 
 **C40** - Com ruído, encerra em até 1.500 ms depois da última palavra (VOZ-40)
 Proof: run unit | (pass) turn-detector > encerra a fala com ruído ao fundo
@@ -456,10 +456,10 @@ Proof: `test -z "$(git ls-files | grep -iE "\.(wav|ogg)$")" && ! grep -rhE '"tex
 Proof: run unit | (pass) use-live-voice > para ao ir para segundo plano
 
 **C45** - Perder o áudio para outro app para a fala e pausa (VOZ-45)
-Proof: run unit | (pass) speaker > pausa quando outro app toma o áudio
+Proof: run unit | (pass) use-live-voice > pausa a conversa quando outro app toma o áudio
 
 **C46** - Sair da tela cancela antes de liberar (VOZ-46)
-Proof: run unit | (pass) use-live-voice > cancela o trabalho antes de liberar os modelos ao sair
+Proof: run unit | (pass) use-live-voice > cancela a transcrição antes de liberar os modelos ao sair
 
 **C47** - Com 28 s, o turno se encerra (VOZ-47)
 Proof: run unit | (pass) turn-detector > encerra em 28 s
@@ -468,7 +468,7 @@ Proof: run unit | (pass) turn-detector > encerra em 28 s
 Proof: run unit | (pass) use-live-voice > espera a resposta do chat
 
 **C49** - Trecho só com símbolos é pulado (VOZ-49)
-Proof: run unit | (pass) speech-text > pula o que não tem palavras
+Proof: run unit | (pass) speech-text > não lê código, mesmo com várias linhas e ainda sendo escrito
 
 **C50** - Falar numa conversa não apaga o cache do chat dela (VOZ-50)
 Proof: run unit | (pass) engine > a voz não substitui o cache do chat
@@ -477,7 +477,7 @@ Proof: run unit | (pass) engine > a voz não substitui o cache do chat
 Proof: run unit | (pass) use-live-voice > fala e mostra a ajuda sem chamar o modelo
 
 **C52** - A história é gerada sem limite próprio e com metade do contexto livre (VOZ-52)
-Proof: run unit | (pass) use-live-voice > conta uma história sem limite de tamanho
+Proof: run unit | (pass) TextEngine > deixa metade do contexto para uma resposta longa
 
 **C53** - A Sombra avisa, escreve a história inteira e só então lê (VOZ-53)
 Proof: run unit | (pass) live-voice-session > avisa, escreve a história inteira e só então começa a ler
@@ -491,16 +491,20 @@ Proof: run unit | (pass) useVoiceInput > volta ao início quando nada foi entend
 **C56** - O texto espera enquanto a frase vira som (VOZ-56)
 Proof: `grep -q "if (text_paused)" patches/llama.rn@0.13.0.patch && grep -q "TextPause.during { model.generateWithConfig" modules/ai-native/android/src/main/java/expo/modules/ainative/SpeechEngine.kt`
 **C57** - A história fica guardada, e a continuação vai para o mesmo documento (VOZ-57)
-Proof: run unit | (pass) keep-story > guarda a história e junta a continuação
+Proof: run unit | (pass) use-live-voice > continua a história mesmo depois de outro assunto
 
-**C58** - A voz só oferece as ferramentas de documentos (VOZ-58)
-Proof: run unit | (pass) use-live-voice > só oferece as ferramentas de documentos
+
+**C58** - O app executa o pedido sobre documentos e fala o que fez (VOZ-58)
+Proof: run unit | (pass) use-live-voice > o app executa o pedido e fala o que fez, sem o modelo
+
+**C59** - Uma história que não coube é avisada em voz alta (VOZ-59)
+Proof: run unit | (pass) use-live-voice > fala quando a história não pôde ser guardada
 
 ---
 
 ## Handoff
 
-**Dispatched:** Verifier, sobre fb3f9cf, em 24/12/2026
+**Dispatched:** nada em andamento; o Verifier já respondeu em `verification.md`
 **Medido no celular em 24/12/2026:** `evidence/voice-after.json`. Duas metas não batidas, à espera da Karlla: VOZ-24 na conversa longa (9,0 s na evidência e 8,4 s em uma rodada depois de encurtar a primeira frase; a meta é 5 s) e VOZ-29 (2.425 MB; a meta é 2.300 MB, com o contexto em 4.096 tokens).
 **Falta ouvir:** a Karlla testar com a própria voz e confirmar o texto da gravação 2, usado na contagem do C11.
 **Settled mid-build:** "sim teremos a parte paga" (Karlla, 24/12/2026): só entram modelos e bibliotecas com uso comercial permitido, então a escuta é o Parakeet

@@ -5,20 +5,51 @@ export const STORY_OPENING =
   "Estou formulando a história primeiro. Já começo a contar.";
 
 const STORY =
-  /\b(historia|historinha|conto|continho|fabula|lenda|causo|aventura)s?\b/;
-const REQUEST =
-  /\b(cont[ae]r?|continu[ae]r?|invent[ae]r?|invente|cri[ae]r?|escrev[ae]r?|escreve|narr[ae]r?|fa[zc]a?|fazer|le|leia|ler|quero ouvir)\b/;
-const ANOTHER = /\b(cont[ae]|invent[ae]) (mais uma|(uma )?outra)\b/;
-/** The person wants to tell theirs, not to hear one. */
-const THEIR_OWN = /\b(te|lhe) (contar|falar)\b|\bcontar (pra|para) (voce|ti)\b/;
+  "(historia|historinha|conto|continho|fabula|lenda|causo|aventura)s?";
+/** What may come between the verb and the story: "me conta, por favor, uma". */
+const BETWEEN =
+  "((me|pra|para|mim|gente|voce|eu|nos|a|o|as|os|ai|la|agora|por|favor|mais|so|entao|essa|esse|aquela|aquele|minha|sua|nossa|de|da) )*((uma?|umas|uns|outr[ao]s?|algum|alguma) )?(\\w+ )?";
+const ORDER =
+  "(cont[ae]|continu[ae]|invent[ae]|cri[ae]|escrev[ae]|narr[ae]|faz|faca|leia|le)";
+const ASK =
+  "(pode(ria)?|consegue|sabe|vamos|da pra|da para|bora) (me |nos |voce )*(contar|continuar|inventar|criar|escrever|narrar|fazer|ler)";
+const WANT = "(quero|queria|gostaria de) ((ouvir|escutar|que) )?";
 
-export function asksForStory(text: string): boolean {
-  const clean = text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+const REQUESTS = [
+  // Not "ela conta uma história", about someone else
+  new RegExp(`(?<!\\b(ela|ele|que|quem) )\\b${ORDER} ${BETWEEN}${STORY}\\b`),
+  new RegExp(`\\b${ASK} ${BETWEEN}${STORY}\\b`),
+  new RegExp(`\\b${WANT}(mais )?(uma?|outr[ao]) (\\w+ )?${STORY}\\b`),
+  /\b(cont[ae]|invent[ae]) (mais uma|(uma )?outra)\b/,
+];
+/** Enough only right after a story. */
+const MORE =
+  /^((entao|ai|por favor|sombra|sim|isso|e) )*((pode )?continu(a|e|ar)|(me )?cont[ae] mais|mais|quero mais|e depois|o que aconteceu depois)( (por favor|ai|sombra|vai|um pouco|a contar|contando))*$/;
+/** The person wants to tell theirs, not to hear one. */
+const THEIR_OWN =
+  /\b(te|lhe) (contar|falar)\b|\bcontar ((uma?|minha) (\w+ )?)?(\w+ )?(pra|para) (voce|ti)\b/;
+
+export function asksForStory(text: string, isAfterStory = false): boolean {
+  const clean = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
   if (THEIR_OWN.test(clean)) return false;
-  return ANOTHER.test(clean) || (STORY.test(clean) && REQUEST.test(clean));
+  return (
+    REQUESTS.some((request) => request.test(clean)) ||
+    (isAfterStory && MORE.test(clean))
+  );
 }
 
-export const continuesStory = (request: string) => /\bcontinu/i.test(request);
+export const continuesStory = (request: string, isAfterStory = false) =>
+  /\bcontinu/i.test(request) ||
+  (isAfterStory && !/\b(uma?|outra)\b/i.test(request));
+
+/** Whether a document holds a story, by the title that `storyTitle` gives. */
+export const isStoryTitle = (title: string) =>
+  /^(hist[oó]ri|cont(o|inho)\b|f[aá]bula|lenda|causo|aventura)/i.test(title);
 
 /** "Me conta uma história de um gato." becomes "História de um gato". */
 export function storyTitle(request: string): string {
@@ -40,9 +71,9 @@ const STORY_STYLE =
  */
 export function toStoryMessages(
   request: string,
-  lastAnswer?: string,
+  /** The end of the story to continue. */
+  previous?: string,
 ): Message[] {
-  const previous = continuesStory(request) && lastAnswer;
   return [
     { role: "system", content: STORY_STYLE },
     ...(previous

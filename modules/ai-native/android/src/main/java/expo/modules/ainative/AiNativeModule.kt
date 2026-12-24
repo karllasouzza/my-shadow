@@ -49,7 +49,9 @@ class AiNativeModule : Module() {
     AsyncFunction("synthesize") Coroutine { text: String, speaker: Int ->
       speech.synthesize(text, speaker)
     }
-    AsyncFunction("play") Coroutine { id: Int -> speech.play(id) }
+    AsyncFunction("play") Coroutine { id: Int, isFirst: Boolean ->
+      speech.play(id, isFirst)
+    }
     Function("stopSpeaking") { speech.stopSpeaking() }
     AsyncFunction("endSpeaking") Coroutine { -> speech.endSpeaking() }
     AsyncFunction("releaseSpeech") Coroutine { -> speech.release() }

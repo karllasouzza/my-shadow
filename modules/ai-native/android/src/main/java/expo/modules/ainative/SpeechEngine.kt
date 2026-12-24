@@ -136,14 +136,15 @@ class SpeechEngine(private val audio: AudioManager) {
 
   /**
    * Resolves when the sound ends or is stopped. `startMs` is how long it took to
-   * begin, and `lostAudio` is true when another app took the audio.
+   * begin, and `lostAudio` is true when another app took the audio. Only the
+   * first sentence of an answer may take it back.
    */
-  suspend fun play(id: Int): Map<String, Any?> {
+  suspend fun play(id: Int, isFirst: Boolean): Map<String, Any?> {
     val asked = stops.get()
     return withContext(playing) {
       val sound = sounds.remove(id)
       if (sound == null || stops.get() != asked) return@withContext outcome(null, false)
-      if (!takeFocus()) return@withContext outcome(null, true)
+      if (!takeFocus(isFirst)) return@withContext outcome(null, true)
       val startMs = playToEnd(sound) { stops.get() == asked && !focusLost }
       outcome(startMs, focusLost)
     }
@@ -173,8 +174,8 @@ class SpeechEngine(private val audio: AudioManager) {
     }
   }
 
-  private fun takeFocus(): Boolean {
-    if (hasFocus && !focusLost) return true
+  private fun takeFocus(isFirst: Boolean): Boolean {
+    if (hasFocus && (!focusLost || !isFirst)) return !focusLost
     focusLost = false
     hasFocus = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     return hasFocus

@@ -14,7 +14,7 @@ interface AiNativeModule {
   /** Resolves with null when speech was stopped meanwhile. */
   synthesize(text: string, speaker: number): Promise<number | null>;
   /** Resolves when the sound ends or is stopped. */
-  play(sound: number): Promise<Playback>;
+  play(sound: number, isFirst: boolean): Promise<Playback>;
   stopSpeaking(): void;
   /** Gives the audio back to the other apps. Call it after `stopSpeaking`. */
   endSpeaking(): Promise<void>;

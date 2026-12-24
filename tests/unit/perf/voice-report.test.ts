@@ -14,6 +14,8 @@ const event = (name: string, value: object, pssMb = 2000) => ({
 });
 const turn = (scenario: string, values: object = {}) =>
   event(`turno: ${scenario}`, {
+    understoodMs: 1000,
+    firstTextMs: 2000,
     firstSoundMs: 4000,
     promptTokens: 60,
     newTokens: 20,
@@ -30,6 +32,8 @@ const goodEvents = () => [
   ...Array.from({ length: 20 }, (_, i) =>
     event(`vinte turnos: ${i + 1}`, {}, 2000 + i),
   ),
+  event("fechar", { ms: 130 }),
+  event("depois de fechar", {}, 1100),
 ];
 const reference = { said: { "a.wav": "Oi, tudo bem?" }, whisperBaseErrors: 3 };
 const failures = (events: object[]) =>
@@ -63,17 +67,31 @@ describe("voice report", () => {
 
     const reread = [
       ...goodEvents(),
-      turn("turno seguinte", { promptTokens: 85 }),
+      turn("conversa longa", { promptTokens: 85 }),
     ];
     expect(failures(reread)).toEqual(["turno por voz avalia só o que é novo"]);
 
-    const heavy = [...goodEvents(), event("fechar", {}, 2301)];
+    const heavy = [...goodEvents(), event("abrir", {}, 2301)];
     expect(failures(heavy)).toEqual(["usa até 2.300 MB com os três modelos"]);
 
     const leaking = goodEvents().map((e) =>
       e.name === "vinte turnos: 20" ? { ...e, pssMb: 2055 } : e,
     );
     expect(failures(leaking)).toEqual(["não acumula memória em 20 turnos"]);
+
+    const kept = goodEvents().map((e) =>
+      e.name === "depois de fechar" ? { ...e, pssMb: 1900 } : e,
+    );
+    expect(failures(kept)).toEqual(["fecha em até 2 s e devolve a memória"]);
+
+    const unmeasured = goodEvents().map((e) =>
+      e.name === "turno: conversa nova"
+        ? { ...e, value: { ...e.value, understoodMs: undefined } }
+        : e,
+    );
+    expect(failures(unmeasured)).toEqual([
+      "mede os três cenários em 3 rodadas",
+    ]);
 
     const wrong = goodEvents();
     wrong[0] = event("transcrição a.wav", {
