@@ -1,5 +1,7 @@
 # Interromper a Sombra falando por cima Specification
 
+**Approved**: 2026-12-24 - user: "sim a opção de pauysar e desligar/encerrar"
+
 ## Problem Statement
 
 Na conversa por voz, só um botão interrompe a Sombra, porque o microfone fica fechado enquanto ela fala. E o botão "Pensar em voz alta comigo" abre o chat escrito.
@@ -24,12 +26,12 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 
 ## Assumptions & Open Questions
 
-| Assumption / decision            | Chosen default                                                     | Rationale                                                                              | Confirmed? |
-| -------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------- |
-| Interromper                      | Sem botão: a Sombra para quando ouve a pessoa                      | Karlla: "não tem que ser um botão e sim interromper se ouvir o usuário falar por cima" | y          |
-| Botão enquanto ela fala ou pensa | "Pausar", que para a conversa até a pessoa continuar               | É o botão que a tela já tem nas outras fases, e serve para quem não pode falar na hora | n          |
-| Barulho ou "aham"                | A Sombra se cala, e retoma de onde parou se não entender um pedido | Parar de vez a cada barulho perderia a resposta                                        | n          |
-| Aparelho sem cancelamento de eco | Continua com o botão "Interromper"                                 | Sem o cancelamento ela se interromperia sozinha                                        | n          |
+| Assumption / decision             | Chosen default                                                     | Rationale                                                                              | Confirmed? |
+| --------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------- |
+| Interromper                       | Sem botão: a Sombra para quando ouve a pessoa                      | Karlla: "não tem que ser um botão e sim interromper se ouvir o usuário falar por cima" | y          |
+| Botões enquanto ela fala ou pensa | "Pausar", que para a conversa até a pessoa continuar, e "Encerrar" | Karlla: "sim a opção de pauysar e desligar/encerrar"                                   | y          |
+| Barulho ou "aham"                 | A Sombra se cala, e retoma de onde parou se não entender um pedido | Parar de vez a cada barulho perderia a resposta                                        | y          |
+| Aparelho sem cancelamento de eco  | Continua com o botão "Interromper"                                 | Sem o cancelamento ela se interromperia sozinha                                        | y          |
 
 **Open questions:** none - all resolved or logged above.
 
@@ -54,6 +56,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 7. INT-07: WHILE a Sombra pensa ou fala the app SHALL mostrar o botão "Pausar" no lugar de "Interromper".
 8. INT-08: IF o aparelho não tem cancelamento de eco THEN o app SHALL fechar o microfone enquanto a Sombra fala e manter o botão "Interromper".
 9. INT-09: WHEN a conversa é pausada ou a tela fecha THEN o app SHALL fechar o microfone.
+10. INT-11: WHEN a pessoa toca em "Encerrar", ao lado de "Pausar", THEN o app SHALL parar a voz e a escuta e abrir a conversa por escrito.
 
 **Independent Test**: Pedir uma história por voz, falar por cima e ouvir a resposta ao que foi dito.
 
@@ -87,6 +90,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 | INT-07 | Interromper falando | Pending |
 | INT-08 | Interromper falando | Pending |
 | INT-09 | Interromper falando | Pending |
+| INT-11 | Interromper falando | Pending |
 | INT-10 | Abrir direto na voz | Pending |
 
 ## Success Criteria
