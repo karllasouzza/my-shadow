@@ -70,6 +70,9 @@ async function readModel(module: number): Promise<ArrayBuffer> {
   return new File(uri).arrayBuffer();
 }
 
+/** This phone has drawn the cat since the app opened. */
+let isProven = false;
+
 let models: Promise<ArrayBuffer[]> | null = null;
 
 /** The files stay in memory, so going back to a screen does not read them again. */
@@ -146,6 +149,7 @@ export async function createCatStage(
   // three.js asks for the browser name, which React Native does not have.
   const browser = globalThis.navigator as { userAgent?: string } | undefined;
   if (browser && browser.userAgent === undefined) browser.userAgent = "";
+
   const loader = new GLTFLoader();
   const [{ scene: cat }, { scene: props }] = await Promise.all([
     loader.parseAsync(catFile, ""),
@@ -171,7 +175,16 @@ export async function createCatStage(
     }
   });
   desenhar(THREE, cat, pixelRatio);
-  desenhar(THREE, props, pixelRatio);
+
+  // Outlining a toy is the slowest step, so each one waits until it appears.
+  const hiddenToys = new Set(Object.values(rig.objetos));
+  const paintToys = () => {
+    for (const toy of hiddenToys) {
+      if (!toy.visible) continue;
+      desenhar(THREE, toy, pixelRatio);
+      hiddenToys.delete(toy);
+    }
+  };
 
   const camera = new THREE.PerspectiveCamera(
     framing.fov,
@@ -209,11 +222,14 @@ export async function createCatStage(
     renderer.dispose();
   };
 
-  settle("presente");
-  renderer.render(scene, camera);
-  if (shaderFailed || !isCatVisible(gl, camera)) {
-    dispose();
-    throw new Error("The 3D cat was not drawn");
+  if (!isProven) {
+    settle("presente");
+    renderer.render(scene, camera);
+    if (shaderFailed || !isCatVisible(gl, camera)) {
+      dispose();
+      throw new Error("The 3D cat was not drawn");
+    }
+    isProven = true;
   }
 
   settle(state);
@@ -227,6 +243,7 @@ export async function createCatStage(
     render(seconds) {
       rig.atualizar(seconds);
       shadow.atualizar(seconds);
+      paintToys();
       moveCamera(1 - Math.exp(-seconds * CAMERA_SPEED));
       renderer.render(scene, camera);
       gl.endFrameEXP();
