@@ -2,7 +2,7 @@ import {
   downloadModelById,
   findModelById,
   findWhisperModelById,
-  getAllModels,
+  getOfferedModels,
   getDownloadedModels,
   removeDownloadedModel,
   WHISPER_CATALOG,
@@ -28,10 +28,12 @@ export function useModels() {
 
   const catalog = useMemo((): CatalogEntry[] => {
     try {
-      const llm: CatalogEntry[] = getAllModels().map((m) => ({
-        ...m,
-        modelCategory: "llm" as const,
-      }));
+      const llm: CatalogEntry[] = getOfferedModels(downloadedModelIds).map(
+        (m) => ({
+          ...m,
+          modelCategory: "llm" as const,
+        }),
+      );
       const whisper: CatalogEntry[] = WHISPER_CATALOG.map((m) => ({
         ...m,
         modelCategory: "whisper" as const,
@@ -41,7 +43,7 @@ export function useModels() {
       console.error("Failed to load model catalog", error);
       return [];
     }
-  }, []);
+  }, [downloadedModelIds]);
 
   useEffect(() => {
     let isMounted = true;
