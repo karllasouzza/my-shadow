@@ -1,61 +1,33 @@
 import { ThinkTagParser } from "@/shared/ai/text-generation/think-tag-parser";
 import { describe, expect, it } from "bun:test";
 
-function parseAll(tokens: string[]) {
+function run(tokens: string[]) {
   const parser = new ThinkTagParser();
-  const parts = [...tokens.map((t) => parser.parse(t)), parser.flush()];
-  return {
-    token: parts.map((p) => p.token).join(""),
-    reasoning: parts.map((p) => p.reasoning).join(""),
-  };
+  const out = { token: "", reasoning: "" };
+  for (const part of [...tokens.map((t) => parser.parse(t)), parser.flush()]) {
+    out.token += part.token;
+    out.reasoning += part.reasoning;
+  }
+  return out;
 }
 
 describe("ThinkTagParser", () => {
-  it("separa raciocínio e resposta", () => {
-    expect(parseAll(["<think>", "pensando", "</think>", "resposta"])).toEqual({
-      token: "resposta",
-      reasoning: "pensando",
-    });
+  const text = "Oi <think>pensando < muito</think>resposta";
+  const expected = { token: "Oi resposta", reasoning: "pensando < muito" };
+
+  it("splits the text the same way wherever the tokens break", () => {
+    for (let size = 1; size <= text.length; size++) {
+      const tokens = text.match(new RegExp(`.{1,${size}}`, "g"))!;
+      expect(run(tokens)).toEqual(expected);
+    }
   });
 
-  it("aceita tudo em um único token", () => {
-    expect(parseAll(["antes<think>meio</think>depois"])).toEqual({
-      token: "antesdepois",
-      reasoning: "meio",
-    });
+  it("keeps a short answer and a trailing partial tag", () => {
+    expect(run(["Sim"])).toEqual({ token: "Sim", reasoning: "" });
+    expect(run(["a <th"])).toEqual({ token: "a <th", reasoning: "" });
   });
 
-  it("junta a tag de abertura dividida no começo do texto", () => {
-    expect(parseAll(["<th", "ink>", "a", "</think>", "b"])).toEqual({
-      token: "b",
-      reasoning: "a",
-    });
-  });
-
-  it("entrega no flush o texto curto que ficou retido", () => {
-    expect(parseAll(["oi"])).toEqual({ token: "oi", reasoning: "" });
-  });
-
-  it("reset descarta o estado anterior", () => {
-    const parser = new ThinkTagParser();
-    parser.parse("<think>a");
-    parser.reset();
-    expect(parser.parse("resposta")).toEqual({ token: "resposta", reasoning: "" });
-  });
-
-  // FALHA CONHECIDA: a tag aparece no texto quando chega dividida depois dele.
-  it.failing("junta a tag de abertura dividida no meio do texto", () => {
-    expect(parseAll(["resposta <thi", "nk>a</think>b"])).toEqual({
-      token: "resposta b",
-      reasoning: "a",
-    });
-  });
-
-  // FALHA CONHECIDA: sem reconhecer o fim, a resposta inteira vira raciocínio.
-  it.failing("junta a tag de fechamento dividida", () => {
-    expect(parseAll(["<think>a</thi", "nk>resposta"])).toEqual({
-      token: "resposta",
-      reasoning: "a",
-    });
+  it("emits text right away when it can't be a tag", () => {
+    expect(new ThinkTagParser().parse("Oi").token).toBe("Oi");
   });
 });

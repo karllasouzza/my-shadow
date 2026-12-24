@@ -23,6 +23,16 @@ describe("detectDevice", () => {
     });
   });
 
+  it("usa OpenCL em Android de marca com GPU conhecida", async () => {
+    setDevice("android", 12, 2);
+    native.device.brand = "samsung";
+    expect(await detectDevice()).toMatchObject({
+      hasGPU: true,
+      gpuBackend: "OpenCL",
+      tier: "high",
+    });
+  });
+
   it("identifica Android sem GPU, no máximo tier mid", async () => {
     setDevice("android", 12, 2);
     expect(await detectDevice()).toMatchObject({

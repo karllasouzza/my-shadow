@@ -2,8 +2,8 @@
  * Preload do `bun test` (ver bunfig.toml).
  *
  * Só os módulos nativos são simulados, e só aqui. `mock.module` do Bun vale para
- * o processo inteiro: simular um módulo do próprio app dentro de um teste
- * troca esse módulo para todos os outros arquivos de teste.
+ * o processo inteiro; `bun run test` usa --isolate para que a simulação feita
+ * em um arquivo não afete os outros.
  */
 import { mock } from "bun:test";
 import { native } from "./helpers/native";
@@ -21,12 +21,19 @@ mock.module("react-native-device-info", () => ({
   default: {
     getTotalMemory: async () => native.device.totalMemory,
     getUsedMemory: async () => native.device.usedMemory,
+    supportedAbis: async () => ["arm64-v8a"],
+    getDeviceId: () => "iPhone15,2",
+    getBrand: async () => native.device.brand,
+    getModel: async () => native.device.model,
+    getSystemVersion: async () => "14",
   },
 }));
 
 mock.module("expo-file-system/legacy", () => native.fileSystem);
 
 mock.module("llama.rn", () => ({ initLlama: native.llama.initLlama }));
+
+mock.module("whisper.rn", () => ({ initWhisper: native.whisper.initWhisper }));
 
 mock.module("react-native-mmkv", () => ({
   createMMKV: () => {

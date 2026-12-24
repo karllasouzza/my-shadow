@@ -25,12 +25,11 @@ describe("useModels", () => {
     await hook.unmount();
   });
 
-  // FALHA CONHECIDA: o hook lê as chaves do Result ("success", "data") em vez
-  // dos modelos, então nenhum modelo aparece como baixado nesta tela.
-  it.failing("mostra como baixado o modelo que está no disco", async () => {
+  it("mostra como baixado o modelo que está no disco", async () => {
     native.files.add(`${MODELS_DIR}${ID}.gguf`);
     const hook = await renderHook(useModels);
     expect(hook.result.current.downloadedModelIds).toEqual([ID]);
     expect(hook.result.current.statuses[ID].status).toBe("downloaded");
+    await hook.unmount();
   });
 });

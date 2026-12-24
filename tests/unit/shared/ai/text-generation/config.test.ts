@@ -1,81 +1,83 @@
 import {
-  buildConfig,
-  validateRuntimeConfig,
+  buildContextConfig,
+  calculateRamTier,
+  InsufficientMemoryError,
+  validateContextConfig,
 } from "@/shared/ai/text-generation/config";
-import { ConfigBuilder } from "@/shared/ai/text-generation/config-builder";
-import { deviceProfile } from "@/tests/helpers/device-profile";
-import { describe, expect, it } from "bun:test";
+import { GB, native } from "@/tests/helpers/native";
+import { beforeEach, describe, expect, it } from "bun:test";
 
-const PATH = "/data/models/model.gguf";
+function setMemory(totalGB: number, usedGB: number) {
+  native.device.totalMemory = totalGB * GB;
+  native.device.usedMemory = usedGB * GB;
+}
 
-describe("buildConfig", () => {
+describe("buildContextConfig", () => {
+  beforeEach(native.reset);
+
   it.each([
-    ["low", 1024, 128, 2, 0],
-    ["mid", 2048, 256, 4, 99],
-    ["high", 4096, 512, 8, 99],
+    [4, 1024, 128, "q4_0"],
+    [7, 2048, 256, "q8_0"],
+    [16, 4096, 512, "q8_0"],
   ] as const)(
-    "tier %s usa a configuração recomendada",
-    (tier, n_ctx, n_batch, n_threads, n_gpu_layers) => {
-      const config = buildConfig(deviceProfile(tier), PATH);
-      expect(config).toEqual({
-        model: PATH,
+    "aparelho com %d GB livres usa n_ctx %d",
+    async (totalGB, n_ctx, n_batch, cache) => {
+      setMemory(totalGB, 0);
+      const config = await buildContextConfig({ fileSizeBytes: 0.3 * GB });
+      expect(config).toMatchObject({
         n_ctx,
         n_batch,
-        n_threads,
-        n_gpu_layers,
+        cache_type_k: cache,
+        cache_type_v: cache,
+        n_gpu_layers: 0,
         use_mmap: true,
         use_mlock: false,
       });
-      expect(validateRuntimeConfig(config)).toBe(true);
+      expect(validateContextConfig(config)).toBe(true);
     },
   );
 
-  it("dá prioridade aos overrides e preserva o resto", () => {
-    const config = buildConfig(deviceProfile("low"), PATH, { n_ctx: 512 });
-    expect(config).toMatchObject({ n_ctx: 512, n_batch: 128, model: PATH });
+  it("respeita o n_ctx pedido", async () => {
+    const config = await buildContextConfig({
+      fileSizeBytes: GB,
+      overrideNCtx: 512,
+    });
+    expect(config.n_ctx).toBe(512);
+  });
+
+  it("recusa modelo que não cabe na memória livre", async () => {
+    setMemory(8, 7);
+    await expect(
+      buildContextConfig({ fileSizeBytes: 4 * GB }),
+    ).rejects.toBeInstanceOf(InsufficientMemoryError);
   });
 });
 
-describe("ConfigBuilder", () => {
-  it("exige o caminho do modelo", () => {
-    expect(() =>
-      ConfigBuilder.fromDeviceProfile(deviceProfile("low")).build(),
-    ).toThrow("Model path is required");
-  });
-
-  it("recusa contexto inválido", () => {
-    expect(() =>
-      ConfigBuilder.fromDeviceProfile(deviceProfile("low"))
-        .withModel(PATH)
-        .withContextSize(0)
-        .build(),
-    ).toThrow("Invalid context size");
+describe("calculateRamTier", () => {
+  it.each([
+    [3.9, "low"],
+    [4, "mid"],
+    [6.9, "mid"],
+    [7, "high"],
+  ] as const)("%d GB livres é %s", (gb, tier) => {
+    expect(calculateRamTier(gb)).toBe(tier);
   });
 });
 
-describe("validateRuntimeConfig", () => {
-  const valid = buildConfig(deviceProfile("low"), PATH);
+describe("validateContextConfig", () => {
+  const valid = { n_ctx: 1024, n_batch: 128, n_ubatch: 64, n_threads: 4, n_gpu_layers: 0 };
 
-  it.each(["f16", "q8_0", "q4_0"])("aceita cache %s", (type) => {
-    expect(
-      validateRuntimeConfig({ ...valid, cache_type_k: type, cache_type_v: type }),
-    ).toBe(true);
+  it("aceita uma configuração completa", () => {
+    expect(validateContextConfig(valid)).toBe(true);
   });
 
   it.each([
-    { model: undefined },
     { n_ctx: 0 },
-    { n_batch: 0 },
+    { n_batch: undefined },
+    { n_ubatch: NaN },
     { n_threads: 0 },
-    { use_mmap: "sim" },
-    { cache_type_k: "q2" },
-    { cache_type_v: "" },
-  ])("recusa %j", (invalid) => {
-    expect(validateRuntimeConfig({ ...valid, ...invalid })).toBe(false);
-  });
-
-  it("recusa o que não é objeto", () => {
-    expect(validateRuntimeConfig(null)).toBe(false);
-    expect(validateRuntimeConfig("config")).toBe(false);
+    { n_gpu_layers: -1 },
+  ])("recusa %p", (invalid) => {
+    expect(validateContextConfig({ ...valid, ...invalid })).toBe(false);
   });
 });

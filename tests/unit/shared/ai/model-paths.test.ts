@@ -9,8 +9,9 @@ import { beforeEach, describe, expect, it } from "bun:test";
 describe("model-paths", () => {
   beforeEach(native.reset);
 
-  it("monta o caminho .gguf dentro da pasta de modelos", () => {
-    expect(getModelPath("m")).toBe(`${MODELS_DIR}m.gguf`);
+  it("monta o caminho com a extensão do tipo do modelo", () => {
+    expect(getModelPath("m", "gguf")).toBe(`${MODELS_DIR}m.gguf`);
+    expect(getModelPath("m", "bin")).toBe(`${MODELS_DIR}m.bin`);
   });
 
   it("cria a pasta de modelos quando ela falta", async () => {

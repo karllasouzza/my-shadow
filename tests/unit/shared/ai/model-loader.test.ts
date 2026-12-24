@@ -12,12 +12,14 @@ import { beforeEach, describe, expect, it } from "bun:test";
 
 const ID = "qwen2.5-0.5b-instruct";
 const PATH = `${MODELS_DIR}${ID}.gguf`;
+const VOICE = "whisper-tiny-pt";
 
 beforeEach(async () => {
   native.reset();
   Object.assign(native.device, { totalMemory: 16 * GB, usedMemory: 2 * GB });
   invalidateDownloadedModelsCache();
-  await unloadModel();
+  await unloadModel(ID);
+  await unloadModel(VOICE);
 });
 
 describe("loadModel", () => {
@@ -40,29 +42,42 @@ describe("loadModel", () => {
     native.files.add(PATH);
     expect(await loadModel(ID)).toEqual({ success: true });
     expect(native.llama.inits.map((p) => p.model)).toEqual([PATH]);
-    expect(getSelectedModelId()).toBe(ID);
+    expect(getSelectedModelId("gguf")).toBe(ID);
     expect(chatState$.lastModelId.get()).toBe(ID);
+  });
+
+  it("carrega modelo de voz no Whisper, sem trocar o de texto", async () => {
+    native.files.add(PATH);
+    native.files.add(`${MODELS_DIR}${VOICE}.bin`);
+    await loadModel(ID);
+
+    expect(await loadModel(VOICE)).toEqual({ success: true });
+    expect(native.whisper.inits).toEqual([`${MODELS_DIR}${VOICE}.bin`]);
+    expect(native.llama.inits).toHaveLength(1);
+    expect(getSelectedModelId("gguf")).toBe(ID);
+    expect(getSelectedModelId("bin")).toBe(VOICE);
+    expect(chatState$.lastWhisperModelId.get()).toBe(VOICE);
   });
 
   it("esquece o último modelo ao descarregar", async () => {
     native.files.add(PATH);
     await loadModel(ID);
-    expect(await unloadModel()).toEqual({ success: true });
-    expect(getSelectedModelId()).toBeNull();
+    expect(await unloadModel(ID)).toEqual({ success: true });
+    expect(getSelectedModelId("gguf")).toBeNull();
     expect(chatState$.lastModelId.get()).toBeNull();
   });
 });
 
 describe("autoLoadLastModel", () => {
   it("avisa quando não há modelo anterior", async () => {
-    expect((await autoLoadLastModel()).success).toBe(false);
+    expect((await autoLoadLastModel("gguf")).success).toBe(false);
   });
 
   it("carrega o último modelo usado", async () => {
     native.files.add(PATH);
     chatState$.lastModelId.set(ID);
-    expect(await autoLoadLastModel()).toEqual({ success: true });
-    expect(getSelectedModelId()).toBe(ID);
+    expect(await autoLoadLastModel("gguf")).toEqual({ success: true });
+    expect(getSelectedModelId("gguf")).toBe(ID);
   });
 });
 

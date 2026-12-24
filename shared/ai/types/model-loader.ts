@@ -1,4 +1,5 @@
 import type { AppErrorCode } from "@/shared/utils/app-error";
+import { ModelType } from "./manager";
 
 export interface ModelLoadResult {
   success: boolean;
@@ -12,4 +13,5 @@ export interface AvailableModel {
   bytes: string;
   isLoaded: boolean;
   supportsReasoning: boolean;
+  modelType: ModelType;
 }

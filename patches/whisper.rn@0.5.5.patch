@@ -1,0 +1,14 @@
+diff --git a/src/index.ts b/src/index.ts
+index c2380c6d07793092c8c4a737294ddc114c613bc0..293064b42b7b8bda0c5dafed2161ffe8b31873f6 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -724,7 +724,8 @@ export async function releaseAllWhisper(): Promise<void> {
+ /** Current version of whisper.cpp */
+ export const libVersion: string = version
+ 
+-const { useCoreML, coreMLAllowFallback } = RNWhisper.getConstants?.() || {}
++// Android initialization timing: RNWhisper may be null when this module loads
++const { useCoreML, coreMLAllowFallback } = RNWhisper?.getConstants?.() || {}
+ 
+ /** Is use CoreML models on iOS */
+ export const isUseCoreML: boolean = !!useCoreML
