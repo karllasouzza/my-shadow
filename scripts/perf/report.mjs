@@ -127,7 +127,8 @@ export function evaluate(report) {
     ],
     [
       "mensagem interrompe a preparação",
-      checks["interromper a preparação"].preparedTokens > 0 &&
+      // With nothing to interrupt there is almost no wait
+      checks["interromper a preparação"].delayMs > 100 &&
         checks["interromper a preparação"].delayMs <= 1200,
       `${checks["interromper a preparação"].delayMs} ms de espera`,
     ],

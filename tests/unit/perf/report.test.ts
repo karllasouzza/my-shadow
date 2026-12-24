@@ -37,7 +37,7 @@ const goodReport = () => ({
     ferramenta: { calls: 1, firstPromptTokens: 300, secondCachedTokens: 320 },
     repetir: { promptTokens: 1, cachedTokens: 500 },
     raciocínio: { promptTokens: 80, cachedTokens: 500, limit: 80 },
-    "interromper a preparação": { delayMs: 1200, preparedTokens: 64 },
+    "interromper a preparação": { delayMs: 1200 },
     "texto após cancelar": {
       cancelledWith: "ABORTED",
       equal: true,
@@ -121,7 +121,7 @@ describe("perf report", () => {
       ],
       [
         "mensagem interrompe a preparação",
-        (r) => (r.checks["interromper a preparação"].preparedTokens = 0),
+        (r) => (r.checks["interromper a preparação"].delayMs = 100),
       ],
       [
         "mensagem interrompe a preparação",

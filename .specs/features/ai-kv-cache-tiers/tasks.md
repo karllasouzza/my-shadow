@@ -485,7 +485,7 @@ Proof: `node -e "const v=require('llama.rn/package.json').version;process.exit(v
 Proof: run unit | (pass) TextEngine > gera sem o modo paralelo
 
 **C8** - A memória disponível vem de `MemAvailable` (KVT-08)
-Proof: run unit | (pass) config > usa a memória disponível do sistema
+Proof: run android | DeviceInfoTest > readsAvailableMemoryInBytes PASSED
 
 **C9** - 2 núcleos rápidos e 6 lentos resultam em 2 threads (KVT-09)
 Proof: run unit | (pass) config > usa os núcleos acima da menor frequência
@@ -620,7 +620,7 @@ Proof: run unit | (pass) modules > há um único tipo Result
 Proof: run unit | (pass) modules > não há exportação sem uso
 
 **C53** - Os testes de voz, ferramentas e downloads continuam passando (KVT-53)
-Proof: `bun test --isolate tests/unit/shared/ai/tools tests/unit/shared/ai/manager.property.test.ts tests/unit/shared/ai/model-loader.test.ts`
+Proof: `bun test --isolate tests/unit/shared/ai/tools tests/unit/shared/ai/models`
 
 **C54** - Um segundo após a resposta, a última resposta é preparada (KVT-54)
 Proof: run unit | (pass) TextEngine > prepara o cache após 1 segundo
@@ -654,7 +654,7 @@ Proof: run android | FileVaultTest > keepsPreviousFileWhenWriteFails PASSED
 ## Handoff
 
 **Settled mid-build:** ajustes de KVT-04, KVT-13, KVT-15 e KVT-55 na seção "Ajustes depois da medição no app" da spec. Sem arquivo salvo, a troca de conversa mantém a RAM, porque o início com as ferramentas é comum às conversas (KVT-32 limpa só quando o arquivo é inválido)
-**Dispatched:** none
+**Dispatched:** Verifier em 2026-12-23, sobre cea080c
 **Walked:** none
 
 ---
