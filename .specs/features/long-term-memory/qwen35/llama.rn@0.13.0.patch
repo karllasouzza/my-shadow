@@ -1,0 +1,131 @@
+diff --git a/cpp/jsi/JSISession.h b/cpp/jsi/JSISession.h
+index 7d6b6e5..f7258b0 100644
+--- a/cpp/jsi/JSISession.h
++++ b/cpp/jsi/JSISession.h
+@@ -2,6 +2,7 @@
+ 
+ #include "JSIHelpers.h"
+ #include "JSINativeHeaders.h"
++#include "JSIStateCheckpoint.h"
+ #include <algorithm>
+ #include <iterator>
+ #include <string>
+@@ -31,6 +32,7 @@ namespace rnllama_jsi {
+ 
+         auto& embd = ctx->completion->embd;
+ 
++        auto state_checkpoint = takeStateCheckpoint(path);
+         size_t n_token_count_out = 0;
+         embd.resize(llama_n_ctx(ctx->ctx));
+         if (!llama_state_load_file(ctx->ctx, path.c_str(), embd.data(), embd.size(), &n_token_count_out)) {
+@@ -76,6 +78,7 @@ namespace rnllama_jsi {
+             llama_memory_seq_rm(kv, 0, 0, -1);
+             embd.clear();
+         }
++        useStateCheckpoint(ctx, std::move(state_checkpoint));
+ 
+         // Media identity for placeholder positions; absent for text-only or
+         // legacy files (media is then conservatively reprocessed)
+@@ -120,6 +123,7 @@ namespace rnllama_jsi {
+         if (!llama_state_save_file(ctx->ctx, path.c_str(), session_tokens.data(), save_size)) {
+              throw std::runtime_error("Failed to save session");
+         }
++        appendStateCheckpoint(ctx, path, (size_t) save_size);
+ 
+         // Persist media identity only when the saved prefix actually holds
+         // media and no media position was cut off; anything else cannot be
+diff --git a/cpp/jsi/JSIStateCheckpoint.h b/cpp/jsi/JSIStateCheckpoint.h
+new file mode 100644
+index 0000000..ce91910
+--- /dev/null
++++ b/cpp/jsi/JSIStateCheckpoint.h
+@@ -0,0 +1,89 @@
++#pragma once
++
++#include "JSINativeHeaders.h"
++#include <algorithm>
++#include <cstdint>
++#include <filesystem>
++#include <fstream>
++#include <string>
++#include <system_error>
++#include <utility>
++#include <vector>
++
++// Recurrent and hybrid models (Qwen3.5) cannot roll their state back, so after
++// a restart they can only continue from a state checkpoint. The session file
++// does not hold any: without one, the whole conversation is read again.
++//
++// The newest checkpoint goes at the end of the session file:
++//   [data][n_tokens: u64][data size: u64][magic: u64]
++namespace rnllama_jsi {
++
++    constexpr uint64_t STATE_CHECKPOINT_MAGIC = 0x31544b5043534e52ULL; // "RNSCPKT1"
++    constexpr size_t STATE_CHECKPOINT_FOOTER = 3 * sizeof(uint64_t);
++
++    struct saved_state_checkpoint {
++        uint64_t n_tokens = 0;
++        std::vector<uint8_t> data;
++    };
++
++    // Best effort: a session file without a checkpoint is still valid.
++    inline void appendStateCheckpoint(rnllama::llama_rn_context* ctx, const std::string& path, size_t save_size) {
++        const auto& embd = ctx->completion->embd;
++        const rnllama::rn_state_checkpoint* best = nullptr;
++        for (const auto& c : ctx->completion->state_checkpoints) {
++            const size_t n = c.n_tokens();
++            if (n == 0 || n > save_size || n > embd.size() || (best && n <= best->n_tokens())) continue;
++            if (std::equal(c.tokens.begin(), c.tokens.end(), embd.begin())) best = &c;
++        }
++        if (!best) return;
++
++        std::error_code error;
++        const auto session_bytes = std::filesystem::file_size(path, error);
++        if (error) return;
++
++        const uint64_t footer[3] = { best->n_tokens(), best->data.size(), STATE_CHECKPOINT_MAGIC };
++        std::ofstream file(path, std::ios::binary | std::ios::app);
++        file.write(reinterpret_cast<const char*>(best->data.data()), (std::streamsize) best->data.size());
++        file.write(reinterpret_cast<const char*>(footer), sizeof(footer));
++        file.close();
++        // Half a checkpoint would make the session unreadable
++        if (!file) std::filesystem::resize_file(path, session_bytes, error);
++    }
++
++    // Removes the checkpoint from the file, because llama_state_load_file
++    // refuses anything after the session.
++    inline saved_state_checkpoint takeStateCheckpoint(const std::string& path) {
++        saved_state_checkpoint saved;
++        std::error_code error;
++        const uint64_t file_bytes = std::filesystem::file_size(path, error);
++        if (error || file_bytes < STATE_CHECKPOINT_FOOTER) return saved;
++
++        uint64_t footer[3] = {};
++        std::ifstream file(path, std::ios::binary);
++        file.seekg((std::streamoff) (file_bytes - STATE_CHECKPOINT_FOOTER));
++        file.read(reinterpret_cast<char*>(footer), sizeof(footer));
++        const uint64_t available = file_bytes - STATE_CHECKPOINT_FOOTER;
++        if (!file || footer[2] != STATE_CHECKPOINT_MAGIC || footer[1] > available) return saved;
++
++        const uint64_t session_bytes = available - footer[1];
++        saved.data.resize(footer[1]);
++        file.seekg((std::streamoff) session_bytes);
++        file.read(reinterpret_cast<char*>(saved.data.data()), (std::streamsize) saved.data.size());
++        if (file) saved.n_tokens = footer[0];
++        file.close();
++        std::filesystem::resize_file(path, session_bytes, error);
++        return saved;
++    }
++
++    // Call it after the session is loaded into the context.
++    inline void useStateCheckpoint(rnllama::llama_rn_context* ctx, saved_state_checkpoint saved) {
++        // Those of the previous conversation belong to a memory that is gone
++        ctx->completion->state_checkpoints.clear();
++        const auto& embd = ctx->completion->embd;
++        if (saved.n_tokens == 0 || saved.n_tokens > embd.size()) return;
++        rnllama::rn_state_checkpoint checkpoint;
++        checkpoint.tokens.assign(embd.begin(), embd.begin() + (std::ptrdiff_t) saved.n_tokens);
++        checkpoint.data = std::move(saved.data);
++        ctx->completion->state_checkpoints.push_back(std::move(checkpoint));
++    }
++}

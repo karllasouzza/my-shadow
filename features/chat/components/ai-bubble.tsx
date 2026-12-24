@@ -11,6 +11,7 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { MarkdownStream } from "react-native-markdown-stream";
 import { AIBubbleFooter } from "./ai-bubble-footer";
+import { HelpContacts } from "./help-contacts";
 
 interface AIBubbleProps {
   message: ChatMessage;
@@ -106,6 +107,8 @@ export function AIBubble({
         </View>
       )}
 
+      {message.helpRisk && <HelpContacts risk={message.helpRisk} />}
+
       {!isStreaming && message.memoryIds && (
         <RecalledMemories ids={message.memoryIds} />
       )}
@@ -115,7 +118,7 @@ export function AIBubble({
           modelDisplayName={modelDisplayName}
           createdAt={message.createdAt}
           timings={timings}
-          onRetry={onRetry}
+          onRetry={message.helpRisk ? undefined : onRetry}
           onCopy={handleCopy}
         />
       )}
