@@ -1,6 +1,23 @@
 import type { Model } from "./types";
 
 const MODEL_CATALOG: Model[] = [
+  // Tucano 2, first in the list: the one that did best on everyday requests.
+  // The link names a revision, so the file cannot change under the app.
+  {
+    id: "tucano2-0.5b",
+    displayName: "Tucano 2",
+    description:
+      "Modelo leve e rápido, feito para o português. Boa escolha para começar.",
+    huggingFaceId: "2DTi/tucano2-0.5b-instruct-gguf",
+    downloadLink:
+      "https://huggingface.co/2DTi/tucano2-0.5b-instruct-gguf/resolve/cbb5318b66a49e20967623e946365bcc8594c29a/tucano2-0.5b-instruct-Q4_K_M.gguf",
+    fileSizeBytes: 305_603_296,
+    estimatedRamBytes: 700 * 1024 * 1024,
+    bytes: "0.5B",
+    tags: ["recomendado", "ultra-leve", "português"],
+    modelType: "gguf",
+  },
+
   // Periquito e Sabiá
   {
     id: "periquito-3b",
@@ -298,20 +315,6 @@ const MODEL_CATALOG: Model[] = [
     modelType: "gguf",
   },
 
-  // Tucano 2: Apache-2.0, converted from Polygl0t/Tucano2-qwen-0.5B-Instruct
-  {
-    id: "tucano2-0.5b",
-    isInTest: true,
-    displayName: "Tucano 2",
-    description: "Modelo leve, ajustado para o português. Em teste.",
-    downloadLink: "",
-    fileSizeBytes: 305_604_288,
-    estimatedRamBytes: 700 * 1024 * 1024,
-    bytes: "0.5B",
-    tags: ["ultra-leve", "português"],
-    modelType: "gguf",
-  },
-
   // TinyLlama
   {
     id: "tinyllama-1.1b",
@@ -337,8 +340,7 @@ export function getAllModels(): Model[] {
 /** What can be downloaded, plus what the person already has. */
 export function getOfferedModels(downloadedIds: readonly string[]): Model[] {
   return MODEL_CATALOG.filter(
-    ({ id, isResearchOnly, isInTest }) =>
-      !(isResearchOnly || isInTest) || downloadedIds.includes(id),
+    ({ id, isResearchOnly }) => !isResearchOnly || downloadedIds.includes(id),
   );
 }
 

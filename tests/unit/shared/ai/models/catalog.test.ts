@@ -11,9 +11,9 @@ describe("catalog", () => {
     for (const id of RESEARCH_ONLY) expect(ids([])).not.toContain(id);
   });
 
-  it("só mostra um modelo em teste para quem tem o arquivo", () => {
-    expect(ids([])).not.toContain("tucano2-0.5b");
-    expect(ids(["tucano2-0.5b"])).toContain("tucano2-0.5b");
+  it("oferece o Tucano 2 primeiro, para baixar", () => {
+    expect(ids([])[0]).toBe("tucano2-0.5b");
+    expect(findModelById("tucano2-0.5b")?.downloadLink).toMatch(/\.gguf$/);
   });
 
   it("mantém o que a pessoa já baixou", () => {
