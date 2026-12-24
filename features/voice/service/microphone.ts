@@ -76,6 +76,7 @@ interface Guess {
 export function createEars(
   transcribe: (audio: Int16Array, signal: AbortSignal) => Promise<string>,
   onLevel: (level: number) => void,
+  openAudio = openMicrophone,
 ) {
   let roomNoise: number | undefined;
   let guess: Guess | null = null;
@@ -123,7 +124,7 @@ export function createEars(
       settle(audio);
     };
 
-    const close = await openMicrophone((frame) => {
+    const close = await openAudio((frame) => {
       const level = frameLevel(frame);
       onLevel(level);
       frames.push(frame);
