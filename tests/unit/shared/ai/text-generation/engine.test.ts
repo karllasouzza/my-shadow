@@ -11,6 +11,7 @@ let activeLoads = 0;
 let maxActiveLoads = 0;
 let completions: (() => Promise<unknown>)[] = [];
 let streamedBeforeFailure = "";
+let stops = 0;
 
 mock.module("react-native", () => ({ Platform: { OS: "ios" } }));
 mock.module("react-native-device-info", () => ({
@@ -49,7 +50,7 @@ mock.module("llama.rn", () => ({
       model: {},
       clearCache: async () => {},
       release: async () => {},
-      stopCompletion: async () => {},
+      stopCompletion: async () => void stops++,
       completion: async (
         params: { n_predict: number },
         onToken: (data: { token: string }) => void,
@@ -76,6 +77,7 @@ describe("TextEngine", () => {
     maxActiveLoads = 0;
     completions = [];
     streamedBeforeFailure = "";
+    stops = 0;
   });
 
   it("loads one model at a time and ends with the last one requested", async () => {
@@ -137,6 +139,57 @@ describe("TextEngine", () => {
     expect((await engine.generate(messages, {})).ok).toBe(true);
     expect(completions).toHaveLength(0);
     expect((await engine.unloadModel()).ok).toBe(true);
+  });
+
+  it("recarrega com metade do contexto", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+
+    for (const expected of [2048, 1024, 512, 512]) {
+      completions = [outOfMemory];
+      expect((await engine.generate(messages, {})).ok).toBe(true);
+      expect(loads.at(-1)?.n_ctx).toBe(expected);
+    }
+  });
+
+  it("recusa pedido simultâneo com BUSY", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    let finish = () => {};
+    completions = [
+      () => new Promise((resolve) => (finish = () => resolve({}))),
+    ];
+
+    const first = engine.generate(messages, {});
+    const second = await engine.generate(messages, {});
+    expect(!second.ok && second.error.code).toBe("BUSY");
+    expect(engine.getState().isGenerating).toBe(true);
+    expect(stops).toBe(0);
+
+    finish();
+    expect((await first).ok).toBe(true);
+    expect(engine.getState().isGenerating).toBe(false);
+    expect((await engine.generate(messages, {})).ok).toBe(true);
+  });
+
+  it("espera um pedido cancelado terminar em vez de recusar", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    let finish = () => {};
+    completions = [
+      () => new Promise((resolve) => (finish = () => resolve({}))),
+    ];
+    const abort = new AbortController();
+
+    const first = engine.generate(messages, { abortSignal: abort.signal });
+    abort.abort();
+    const second = engine.generate(messages, {});
+    expect(stops).toBe(1);
+    finish();
+
+    const cancelled = await first;
+    expect(!cancelled.ok && cancelled.error.code).toBe("ABORTED");
+    expect((await second).ok).toBe(true);
   });
 
   it("does not retry forever, nor after part of the answer was shown", async () => {

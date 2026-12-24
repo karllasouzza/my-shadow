@@ -8,6 +8,7 @@ export type EngineErrorCode =
   | "MODEL_NOT_LOADED"
   | "LOAD_FAILED"
   | "OOM"
+  | "BUSY"
   | "INSUFFICIENT_MEMORY"
   | "GENERATION_FAILED"
   | "ABORTED"

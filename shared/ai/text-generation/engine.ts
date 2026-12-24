@@ -28,7 +28,6 @@ interface InternalState {
   modelId: ModelId | null;
   config: ContextConfig | null;
   path: string | null;
-  isGenerating: boolean;
   isToolUseSupported: boolean;
   isThinkingSupported: boolean;
 }
@@ -39,7 +38,6 @@ export class TextEngine {
     modelId: null,
     config: null,
     path: null,
-    isGenerating: false,
     isToolUseSupported: false,
     isThinkingSupported: false,
   };
@@ -47,13 +45,21 @@ export class TextEngine {
   /** Tail of the load queue: loads run one at a time, in request order. */
   private loadQueue: Promise<unknown> = Promise.resolve();
 
+  /** The request being answered, tool calls included; one at a time. */
+  private generation: Promise<unknown> | null = null;
+  /** True once the current request was told to stop. */
+  private isStopping: () => boolean = () => false;
+  private wasCancelled = false;
+  /** The native call in progress; the context can't be used until it ends. */
+  private completion: Promise<unknown> | null = null;
+
   // ─── Lifecycle Methods ───
 
   getState(): EngineState {
     return {
       modelId: this.state.modelId,
       isLoaded: this.state.context !== null,
-      isGenerating: this.state.isGenerating,
+      isGenerating: this.generation !== null,
       isToolUseSupported: this.state.isToolUseSupported,
       isThinkingSupported: this.state.isThinkingSupported,
     };
@@ -88,6 +94,7 @@ export class TextEngine {
     aiInfo("UNLOAD:start", `modelId=${this.state.modelId}`);
     try {
       await this.cancel();
+      await this.completion;
       await this.state.context?.release?.().catch(() => {});
       this.resetState();
       const duration = Date.now() - start;
@@ -103,7 +110,8 @@ export class TextEngine {
   }
 
   async cancel(): Promise<void> {
-    if (this.state.isGenerating) await this.state.context?.stopCompletion();
+    this.wasCancelled = true;
+    if (this.completion) await this.state.context?.stopCompletion();
   }
 
   // ─── Private Methods ───
@@ -118,7 +126,6 @@ export class TextEngine {
       return ok(this.describeLoadedModel(modelId, this.state.config));
     }
 
-    const start = Date.now();
     aiInfo("LOAD:start", `modelId=${modelId}`, {
       modelId,
       path,
@@ -126,6 +133,7 @@ export class TextEngine {
     });
 
     try {
+      // Free the previous model first: it counts against the memory read below
       await this.unloadModel();
 
       const [device, metadata] = await Promise.all([
@@ -136,47 +144,20 @@ export class TextEngine {
       if (!validateContextConfig(config)) {
         return fail("INVALID_CONFIG", "Configuração do modelo inválida.");
       }
-      this.state.config = config;
-
-      const context = await initLlama({ model: path, ...config });
-
-      this.state.context = context;
-      this.state.modelId = modelId as ModelId;
-      this.state.path = path;
-
-      this.detectCapabilities(modelId);
-      await this.warmup();
-
-      const duration = Date.now() - start;
-      aiInfo("LOAD:done", `modelId=${modelId} duration_ms=${duration}`, {
-        modelId,
-        duration,
-        config,
-      });
-
-      return ok(this.describeLoadedModel(modelId, config));
+      return await this.openContext(modelId, path, config, 0);
     } catch (error) {
       if (error instanceof InsufficientMemoryError) {
         aiError("LOAD:insufficient-memory", error.message);
         return fail("INSUFFICIENT_MEMORY", error.message, error);
       }
-
-      if (isOOMError(error) && canRetry(0)) {
-        aiError("LOAD:oom", "retrying with degraded config");
-        const degraded = degradeConfig(this.state.config!);
-        this.state.config = degraded;
-        return this.doLoadWithConfig(modelId, path, degraded, 1);
-      }
-
-      const duration = Date.now() - start;
-      aiError("LOAD:error", `modelId=${modelId} duration_ms=${duration}`, {
+      aiError("LOAD:error", `modelId=${modelId}`, {
         error: (error as Error)?.message,
       });
       return fail("LOAD_FAILED", "Falha ao carregar modelo.", error);
     }
   }
 
-  private async doLoadWithConfig(
+  private async openContext(
     modelId: string,
     path: string,
     config: ContextConfig,
@@ -187,25 +168,34 @@ export class TextEngine {
       await this.unloadModel();
 
       const context = await initLlama({ model: path, ...config });
+      this.detectCapabilities(modelId, context);
+      await this.warmup(context);
 
+      // Set last, so that no request reaches a context that is warming up
       this.state.context = context;
       this.state.modelId = modelId as ModelId;
       this.state.path = path;
       this.state.config = config;
 
-      this.detectCapabilities(modelId);
-      await this.warmup();
-
       const duration = Date.now() - start;
-      aiInfo("LOAD:done", `modelId=${modelId} (degraded) ms=${duration}`);
-
+      aiInfo("LOAD:done", `modelId=${modelId} duration_ms=${duration}`, {
+        modelId,
+        duration,
+        config,
+      });
       return ok(this.describeLoadedModel(modelId, config));
     } catch (error) {
-      if (isOOMError(error) && canRetry(retryCount)) {
+      const isOOM = isOOMError(error);
+      aiError("LOAD:error", `modelId=${modelId} oom=${isOOM}`, {
+        error: (error as Error)?.message,
+      });
+      if (isOOM && canRetry(retryCount)) {
         const degraded = degradeConfig(config);
-        return this.doLoadWithConfig(modelId, path, degraded, retryCount + 1);
+        return this.openContext(modelId, path, degraded, retryCount + 1);
       }
-      return fail("OOM", "Memória insuficiente para carregar o modelo.", error);
+      return isOOM
+        ? fail("OOM", "Memória insuficiente para carregar o modelo.", error)
+        : fail("LOAD_FAILED", "Falha ao carregar modelo.", error);
     }
   }
 
@@ -221,13 +211,13 @@ export class TextEngine {
     };
   }
 
-  private detectCapabilities(modelId: string): void {
+  private detectCapabilities(modelId: string, context: LlamaContext): void {
     try {
-      const jinja = this.state.context?.model?.chatTemplates?.jinja;
+      const jinja = context.model?.chatTemplates?.jinja;
       this.state.isToolUseSupported = jinja?.defaultCaps?.tools === true;
 
       const catalogEntry = findModelById(modelId);
-      const metadata = this.state.context?.model?.metadata as
+      const metadata = context.model?.metadata as
         | Record<string, string>
         | undefined;
       const templateStr = metadata?.["tokenizer.chat_template"] ?? "";
@@ -246,12 +236,11 @@ export class TextEngine {
     }
   }
 
-  private async warmup(): Promise<void> {
-    if (!this.state.context) return;
+  private async warmup(context: LlamaContext): Promise<void> {
     aiDebug("LOAD:warmup:start", "warming up model");
     const start = Date.now();
     try {
-      await this.state.context.completion(
+      await context.completion(
         {
           messages: [{ role: "user", content: "." }],
           n_predict: 1,
@@ -259,7 +248,7 @@ export class TextEngine {
         },
         () => {},
       );
-      await this.state.context?.clearCache?.();
+      await context.clearCache();
       aiDebug("LOAD:warmup:done", `duration_ms=${Date.now() - start}`);
     } catch (error) {
       aiDebug("LOAD:warmup:skip", `error=${(error as Error)?.message}`);
@@ -269,6 +258,30 @@ export class TextEngine {
   // ─── Generation Method ───
 
   async generate(
+    messages: readonly Message[],
+    options: GenerateOptions,
+  ): Promise<Result<CompletionOutput>> {
+    while (this.generation) {
+      // A cancelled request may still be finishing its last step
+      if (!this.isStopping()) {
+        return fail("BUSY", "Já há uma resposta em andamento.");
+      }
+      await this.generation;
+    }
+
+    this.wasCancelled = false;
+    this.isStopping = () =>
+      this.wasCancelled || options.abortSignal?.aborted === true;
+    const generation = this.generateWithRecovery(messages, options);
+    this.generation = generation;
+    try {
+      return await generation;
+    } finally {
+      this.generation = null;
+    }
+  }
+
+  private async generateWithRecovery(
     messages: readonly Message[],
     options: GenerateOptions,
   ): Promise<Result<CompletionOutput>> {
@@ -306,7 +319,7 @@ export class TextEngine {
       // Another model may have been loaded while this one waited in the queue
       if (this.state.modelId !== modelId) return false;
       const degraded = degradeConfig(config);
-      return (await this.doLoadWithConfig(modelId, path, degraded, 1)).ok;
+      return (await this.openContext(modelId, path, degraded, 1)).ok;
     });
     this.loadQueue = reload.catch(() => {});
     return reload;
@@ -322,8 +335,6 @@ export class TextEngine {
         "No model loaded. Call loadModel() first.",
       );
     }
-
-    this.state.isGenerating = true;
 
     try {
       const context = this.state.context!;
@@ -344,20 +355,30 @@ export class TextEngine {
       // If tool calls are enabled, use the pipeline
       if (options.onToolCall && toolDefs) {
         const completionFn = (msgs: readonly Message[]) =>
-          runStream(context, msgs, options, config, toolDefs);
+          this.complete(context, msgs, options, config, toolDefs);
         return await runToolPipeline(messages, options, completionFn);
       }
 
       // Simple generation without tools
-      return await runStream(context, messages, options, config, toolDefs);
+      return await this.complete(context, messages, options, config, toolDefs);
     } catch (error) {
       return fail(
         "GENERATION_FAILED",
         "Unexpected error during generation",
         error,
       );
+    }
+  }
+
+  private async complete(
+    ...args: Parameters<typeof runStream>
+  ): Promise<Result<CompletionOutput>> {
+    const completion = runStream(...args);
+    this.completion = completion;
+    try {
+      return await completion;
     } finally {
-      this.state.isGenerating = false;
+      this.completion = null;
     }
   }
 
@@ -366,7 +387,6 @@ export class TextEngine {
     this.state.modelId = null;
     this.state.path = null;
     this.state.config = null;
-    this.state.isGenerating = false;
     this.state.isToolUseSupported = false;
     this.state.isThinkingSupported = false;
   }

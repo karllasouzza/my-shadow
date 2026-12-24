@@ -178,10 +178,10 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Segundo pedido devolve `BUSY`
-- [ ] Sem `parallel` no motor
-- [ ] Falta de memória recarrega com metade do contexto, mínimo 512
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Segundo pedido devolve `BUSY`
+- [x] Sem `parallel` no motor
+- [x] Falta de memória recarrega com metade do contexto, mínimo 512
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
