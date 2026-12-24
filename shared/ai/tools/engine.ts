@@ -103,8 +103,20 @@ export class ToolEngine {
       return toolFail("DISABLED", `Tool "${name}" is disabled.`);
     }
 
+    if ((await tool.isAvailable?.()) === false) {
+      aiInfo("TOOL:execute:unavailable", `name=${name}`);
+      return toolFail(
+        "UNAVAILABLE",
+        "This cannot be used now. Answer without it and tell the user.",
+      );
+    }
+
+    const needsConsent =
+      typeof tool.requiresConsent === "function"
+        ? tool.requiresConsent()
+        : tool.requiresConsent;
     if (
-      tool.requiresConsent &&
+      needsConsent &&
       (await context?.requestConsent?.(name, params)) !== true
     ) {
       aiInfo("TOOL:execute:declined", `name=${name}`);

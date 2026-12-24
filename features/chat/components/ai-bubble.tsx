@@ -2,6 +2,9 @@ import { useUserPreferences } from "@/context/user-preferences/context";
 import { ChatMessage } from "@/database/chat/types";
 import { ThinkingSection } from "@/features/chat/components/thinking-section";
 import { splitLiveMarkdown } from "@/features/chat/utils/split-live-markdown";
+import { WrittenDocuments } from "@/features/documents/components/written-documents";
+import { saveAnswer } from "@/features/documents/utils/save-answer";
+import { areDocumentsAvailable } from "@/shared/documents";
 import { RecalledMemories } from "@/features/memory/components/recalled-memories";
 import { getAllModels } from "@/shared/ai/models";
 import { CompletionOutput } from "@/shared/ai/text-generation";
@@ -13,6 +16,7 @@ import { HelpContacts } from "./help-contacts";
 
 interface AIBubbleProps {
   message: ChatMessage;
+  conversationId?: string | null;
   isStreaming?: boolean;
   isReasonEnabled?: boolean;
   onRetry?: () => void;
@@ -20,6 +24,7 @@ interface AIBubbleProps {
 
 export function AIBubble({
   message,
+  conversationId,
   isStreaming = false,
   onRetry,
   isReasonEnabled,
@@ -91,6 +96,9 @@ export function AIBubble({
       {!isStreaming && message.memoryIds && (
         <RecalledMemories ids={message.memoryIds} />
       )}
+      {!isStreaming && message.documentIds && (
+        <WrittenDocuments ids={message.documentIds} />
+      )}
 
       {!isStreaming && (
         <AIBubbleFooter
@@ -99,6 +107,11 @@ export function AIBubble({
           timings={timings}
           onRetry={message.helpRisk ? undefined : onRetry}
           onCopy={handleCopy}
+          onSave={
+            conversationId && content && areDocumentsAvailable
+              ? () => saveAnswer(content, conversationId)
+              : undefined
+          }
         />
       )}
     </View>

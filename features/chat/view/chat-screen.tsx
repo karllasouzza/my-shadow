@@ -21,6 +21,7 @@ import { Keyboard, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { ContextNotice } from "../components/context-notice";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FileAccessConsent } from "../components/file-access-consent";
 import { MessagesList } from "../components/messages-list";
 import { WebSearchConsent } from "../components/web-search-consent";
 
@@ -175,6 +176,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         onSelectWhisper={chat.handleLoadWhisperModel}
       />
       <WebSearchConsent />
+      <FileAccessConsent />
     </View>
   );
 });

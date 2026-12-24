@@ -62,7 +62,7 @@ describe("modules", () => {
     // which is not part of the AI modules
     expect(
       declaring(/\bok: (true|false)\b/).filter(
-        (path) => !/^(shared|features)\/memory\//.test(path),
+        (path) => !/^(shared|features)\/(memory|documents)\//.test(path),
       ),
     ).toEqual([]);
     expect(declaring(/\btype \w*ErrorCode\b[^;]*=/)).toEqual([

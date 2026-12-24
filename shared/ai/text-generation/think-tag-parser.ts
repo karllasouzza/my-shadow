@@ -17,12 +17,17 @@ export class ThinkTagParser {
   private inThinkTag = false;
   private buffer = "";
 
+  constructor(
+    private readonly open: string = THINK_OPEN,
+    private readonly close: string = THINK_CLOSE,
+  ) {}
+
   parse(token: string): { token: string; reasoning: string } {
     const result = { token: "", reasoning: "" };
     this.buffer += token;
 
     while (this.buffer.length > 0) {
-      const tag = this.inThinkTag ? THINK_CLOSE : THINK_OPEN;
+      const tag = this.inThinkTag ? this.close : this.open;
       const target = this.inThinkTag ? "reasoning" : "token";
       const tagIndex = this.buffer.indexOf(tag);
 

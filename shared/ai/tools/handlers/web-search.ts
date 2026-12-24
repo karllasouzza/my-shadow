@@ -13,7 +13,7 @@ import { fetchUrl } from "./fetch-url";
 export const webSearchDefinition: ToolRegistration = {
   name: "web_search",
   description:
-    "Search the web via DuckDuckGo. Returns titles, URLs, and snippets.",
+    "Search public pages on the internet via DuckDuckGo. Never use it for the user's own files. Returns titles, URLs, and snippets.",
   inputSchema: {
     type: "object",
     properties: {
