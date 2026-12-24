@@ -22,6 +22,7 @@ import {
 } from "@/features/voice/service/voice-models";
 import { getWhisperRuntime } from "@/shared/ai/stt";
 import { getTextEngine } from "@/shared/ai/text-generation";
+import { recall } from "@/shared/memory";
 import { AudioModule } from "expo-audio";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -73,6 +74,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       ? conversationId
       : null,
   );
+  /** Oldest messages the model did not read in the last answer. */
+  const cutRef = useRef({ id: "", messages: 0 });
   const sessionRef = useRef<LiveVoiceSession | null>(null);
   const level = useSharedValue(0);
 
@@ -94,30 +97,38 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       addMessage(id, createChatMessage("user", text));
 
       await waitForEngine(signal);
-      let written = "";
-      const result = await engine.generate(
-        toVoiceMessages(getMessages(id), question),
-        {
-          enableThinking: false,
-          maxTokens: MAX_REPLY_TOKENS,
-          abortSignal: signal,
-          onEvent: (event) => {
-            if (event.type !== "text" || signal.aborted) return;
-            written += event.token;
-            onText(written);
-          },
-        },
+      const history = getMessages(id);
+      const { messages: prompt, memoryIds } = recall(
+        history,
+        id,
+        cutRef.current.id === id ? cutRef.current.messages : 0,
       );
+      let written = "";
+      const result = await engine.generate(toVoiceMessages(prompt, question), {
+        conversationId: id,
+        history: toVoiceMessages(history, question),
+        enableThinking: false,
+        maxTokens: MAX_REPLY_TOKENS,
+        abortSignal: signal,
+        onEvent: (event) => {
+          if (event.type === "context") {
+            cutRef.current = { id, messages: event.cutMessages };
+          }
+          if (event.type !== "text" || signal.aborted) return;
+          written += event.token;
+          onText(written);
+        },
+      });
 
       if (!written && result.success && result.data.text && !signal.aborted) {
         written = result.data.text;
         onText(written);
       }
       if (written.trim()) {
-        addMessage(
-          id,
-          createChatMessage("assistant", written.trim(), undefined, modelId),
-        );
+        addMessage(id, {
+          ...createChatMessage("assistant", written.trim(), undefined, modelId),
+          ...(memoryIds.length > 0 && { memoryIds }),
+        });
       }
       return result.success || written.trim()
         ? { success: true }

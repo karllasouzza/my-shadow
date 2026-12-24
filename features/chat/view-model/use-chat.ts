@@ -8,6 +8,7 @@ import { getTextEngine } from "@/shared/ai/text-generation";
 import type { ToolDefinition } from "@/shared/ai/tools";
 import { getToolEngine, webSearchDefinition } from "@/shared/ai/tools";
 import { denyPendingConsents, requestConsent } from "@/shared/ai/tools";
+import { recall } from "@/shared/memory";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useEffect, useMemo } from "react";
 import { toast } from "sonner-native";
@@ -159,7 +160,13 @@ export function useChat() {
         `conversationId=${conversationId} modelId=${currentModelId}`,
         { conversationId, modelId: currentModelId },
       );
-      await stream.generate(messages, {
+      const { messages: prompt, memoryIds } = recall(
+        messages,
+        conversationId,
+        stream.cut.conversationId === conversationId ? stream.cut.messages : 0,
+      );
+      await stream.generate(prompt, {
+        history: messages,
         conversationId,
         modelId: currentModelId,
         enableThinking: reasoningEnabled,
@@ -181,6 +188,9 @@ export function useChat() {
           }
           if (timings) {
             assistantMessage.timings = timings;
+          }
+          if (memoryIds.length > 0) {
+            assistantMessage.memoryIds = memoryIds;
           }
           aiInfo(
             "INFERENCE:end",
@@ -238,7 +248,13 @@ export function useChat() {
       `conversationId=${conversationId} modelId=${currentModelId}`,
       { conversationId, modelId: currentModelId },
     );
-    await stream.generate(messages, {
+    const { messages: prompt, memoryIds } = recall(
+      messages,
+      conversationId,
+      stream.cut.conversationId === conversationId ? stream.cut.messages : 0,
+    );
+    await stream.generate(prompt, {
+      history: messages,
       conversationId,
       modelId: currentModelId,
       enableThinking: reasoningEnabled,
@@ -256,6 +272,9 @@ export function useChat() {
         }
         if (timings) {
           assistantMessage.timings = timings;
+        }
+        if (memoryIds.length > 0) {
+          assistantMessage.memoryIds = memoryIds;
         }
         conversation.addMessage(conversationId, assistantMessage);
         stream.clearStreamingState();

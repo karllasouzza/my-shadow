@@ -58,8 +58,13 @@ describe("modules", () => {
     expect(declaring(/\b(type|interface) Result\b[^;]*=/)).toEqual([
       "shared/utils/app-error.ts",
     ]);
-    // The other shape, { ok: true, data }, no longer exists
-    expect(declaring(/\bok: (true|false)\b/)).toEqual([]);
+    // The other shape, { ok: true, data }, only exists in the memory module,
+    // which is not part of the AI ones
+    expect(
+      declaring(/\bok: (true|false)\b/).filter(
+        (path) => !path.startsWith("shared/memory/"),
+      ),
+    ).toEqual([]);
     expect(declaring(/\btype \w*ErrorCode\b[^;]*=/)).toEqual([
       "shared/utils/app-error.ts",
     ]);

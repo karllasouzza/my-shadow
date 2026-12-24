@@ -109,6 +109,17 @@ describe("TextEngine", () => {
     await engine.unloadModel();
   });
 
+  it("prepara a conversa sem o texto extra do pedido", async () => {
+    const engine = await loadEngine();
+    await engine.generate([{ role: "user", content: "lembrança + Oi" }], {
+      conversationId: "a",
+      history: [question],
+    });
+    await Bun.sleep(1100);
+    expect(preparations()[0].messages[0]).toEqual(question);
+    await engine.unloadModel();
+  });
+
   it("não prepara quando outra mensagem chega antes", async () => {
     const engine = await loadEngine();
     await engine.generate([question], { conversationId: "a" });

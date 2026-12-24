@@ -52,6 +52,11 @@ export interface EngineState {
 
 // ─── Generation Options ───
 export interface GenerateOptions {
+  /**
+   * The conversation as the next request will repeat it, when the messages of
+   * this one carry something extra. Also used if they do not fit the context.
+   */
+  readonly history?: readonly Message[];
   /** Requests with the same id share the cache and the point of the cut. */
   readonly conversationId?: string;
   readonly maxTokens?: number;
