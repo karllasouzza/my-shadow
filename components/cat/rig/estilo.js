@@ -99,7 +99,7 @@ void main() {
       #endif
       float fio = smoothstep(.67, .70, borda) * smoothstep(.36, .42, dot(N, normalize(vec3(-.75, .55, -.45))));
       #ifdef PELAGEM
-        fio *= 1. - step(.004, vParte.y) * smoothstep(.62, .68, vR.y); // do cotovelo ao ombro o filete viraria mancha
+        fio *= 1. - step(.004, vParte.y); // na pata da frente, que dobra e gira, o filete viraria mancha ou risco
       #endif
       c = mix(c, recorte, fio);
     } else {
