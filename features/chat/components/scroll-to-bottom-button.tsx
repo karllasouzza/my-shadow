@@ -55,8 +55,9 @@ export function ScrollToBottomButton({
 
   return (
     <Animated.View
-      className="absolute bottom-0 left-0 right-0 items-center"
-      style={animatedStyle}
+      // On the right, clear of the cat. Animated.View ignores className here.
+      style={[{ position: "absolute", bottom: 12, right: 16 }, animatedStyle]}
+      pointerEvents={visible ? "auto" : "none"}
     >
       <Button
         variant="secondary"

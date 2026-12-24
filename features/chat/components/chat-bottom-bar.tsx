@@ -107,7 +107,14 @@ function ChatBottomBar({
         : "resting";
 
   return (
-    <View className={cn("flex gap-3 bg-transparent p-3 w-full", className)}>
+    <View
+      className={cn(
+        "flex gap-3 bg-transparent p-3 w-full",
+        // The messages run down to the text field, behind the cat.
+        hasContent && "pt-0",
+        className,
+      )}
+    >
       {!hasContent && isModelReady && !value && (
         <QuickActions onSelect={onChangeText} />
       )}
