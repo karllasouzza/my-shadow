@@ -41,13 +41,13 @@ function Canvas({
   const stage = useRef<CatStage | null>(null);
   const isMounted = useRef(true);
   const frame = useRef(0);
-  const currentState = useRef(state);
+  const current = useRef({ state, camera });
 
   useEffect(() => {
-    if (currentState.current === state) return;
-    currentState.current = state;
-    stage.current?.setState(state);
-  }, [state]);
+    if (current.current.state === state) return;
+    current.current = { state, camera };
+    stage.current?.setState(state, camera);
+  }, [state, camera]);
 
   useEffect(() => {
     isMounted.current = true;
@@ -93,15 +93,16 @@ function Canvas({
       // Loaded here so that a problem in it cannot stop the app from opening.
       const { createCatStage } = await import("./cat-stage");
       if (!isMounted.current) return;
+      const opening = current.current;
       const created = await createCatStage(gl as unknown as DrawingArea, {
-        camera,
-        state: currentState.current,
+        ...opening,
         shadowColor: SHADOW_COLORS[colorScheme === "dark" ? "dark" : "light"],
         pixelRatio: PixelRatio.get() * OVERSIZE,
       });
       if (!isMounted.current) return created.dispose();
       // The state may have changed while the model was opening.
-      created.setState(currentState.current);
+      const { state: wanted, camera: view } = current.current;
+      if (wanted !== opening.state) created.setState(wanted, view);
       stage.current = created;
       play(created);
     } catch (error) {

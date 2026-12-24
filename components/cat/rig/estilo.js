@@ -35,7 +35,7 @@ void main() {
     float risco = sin((gl_FragCoord.x + gl_FragCoord.y) * PASSO) * .5 + .5;
     if (firme > 0.) {
       c = mix(c, tom, smoothstep(.15, .18, dot(N, normalize(vec3(-.62, .78, .55)))));
-      c = mix(c, recorte, smoothstep(.60, .63, borda) * smoothstep(.36, .42, dot(N, normalize(vec3(-.75, .55, -.45)))));
+      c = mix(c, recorte, smoothstep(.67, .70, borda) * smoothstep(.36, .42, dot(N, normalize(vec3(-.75, .55, -.45)))));
     } else {
     c = mix(c, tom, max(corte(.72, luz), corte(.56, luz) * step(.62, risco)));
     c = mix(c, recorte, corte(.60, borda) * corte(.18, dot(N, normalize(vec3(-.8, .55, 0.)))));
@@ -47,11 +47,19 @@ void main() {
 }`;
 // material do GLB -> [base, tom claro, recorte]; so uma cor = chapado, sem luz
 const CORES = {
-  corpo: ['#1B1826', '#2D283E', '#7066BD'], palpebra: ['#1B1826', '#2D283E', '#2D283E'], la: ['#F0806A', '#FFA48C', '#FFD9C7'], papelao: ['#B98A5C', '#D9AE7E', '#F6D9B0'], almofada: ['#7A6CCB', '#978AE6', '#D6D0FF'], madeira: ['#7B4F3C', '#96654E', '#C9977A'], papel: ['#E9E4FF', '#FFFFFF', '#FFFFFF'],
+  corpo: ['#1B1826', '#2D283E', '#7066BD'], palpebra: ['#1B1826', '#2D283E', '#2D283E'], la: ['#C24E45', '#F0705C', '#FFB199'], papelao: ['#A5744A', '#D9A871', '#F6D9B0'], almofada: ['#8B3F63', '#CC6B80', '#F2A6B0'], madeira: ['#7B4F3C', '#A8704F', '#D9A97F'], papel: ['#C9C3EC', '#FFFFFF', '#FFFFFF'],
   olho: ['#F3E24B'], pupila: ['#15131C'], brilho: ['#FFFFFF'], ambar: ['#DBB329'], lingua: ['#F59DB2'], ouvido: ['#CC8599'], nariz: ['#ED99A8'], boca: ['#B4526E'], tinta: ['#8F87D6'], linha: ['#5F56A3'], bigode: ['#15131C'], bochecha: ['#CC6B80'], efeito: ['#FFFFFF'],
 };
-const FIRME = { corpo: 1, palpebra: 1 };
-const CONTORNO = { corpo: ['#15131C', 0.034], la: ['#7A2F2B', 0.016], papelao: ['#5E3F28', 0.022], papel: ['#3A3357', 0.018], almofada: ['#2F2947', 0.02], madeira: ['#3A2420', 0.022] };
+const FIRME = { corpo: 1, palpebra: 1, la: 1, papelao: 1, papel: 1, almofada: 1, madeira: 1 };
+const TINTA = '#15131C', CONTORNO = { corpo: [TINTA, 0.034], la: [TINTA, 0.012], papelao: [TINTA, 0.03], papel: [TINTA, 0.024], almofada: [TINTA, 0.03], madeira: [TINTA, 0.03] };
+
+/** Copia com a normal media de cada canto. */
+function arredondar(THREE, g) {
+  const c = g.clone(), p = c.attributes.position, n = c.attributes.normal, soma = {}, chave = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join();
+  for (let i = 0; i < p.count; i++) (soma[chave(i)] ??= new THREE.Vector3()).add(new THREE.Vector3().fromBufferAttribute(n, i));
+  for (let i = 0; i < p.count; i++) { const v = soma[chave(i)].clone().normalize(); if (v.lengthSq() > 0.5) n.setXYZ(i, v.x, v.y, v.z); }
+  return c;
+}
 
 /** Troca os materiais da cena carregada. density = pixelRatio do renderer. Devolve desfazer(). */
 export function desenhar(THREE, raiz, density = 1) {
@@ -65,10 +73,12 @@ export function desenhar(THREE, raiz, density = 1) {
     const nome = m.material.name; if (!CORES[nome]) continue;
     antes.push([m, m.material]); m.material = mat(nome, CORES[nome], 0);
     if (!CONTORNO[nome]) continue;
-    const casca = m.clone(false); casca.material = mat(nome, [CONTORNO[nome][0]], CONTORNO[nome][1]); casca.frustumCulled = m.frustumCulled;
+    const casca = m.clone(false); casca.visible = true; // o objeto pode estar escondido agora
+    casca.material = mat(nome, [CONTORNO[nome][0]], CONTORNO[nome][1]); casca.frustumCulled = m.frustumCulled;
+    if (!m.isSkinnedMesh) casca.geometry = arredondar(THREE, m.geometry); // cantos do contorno fechados
     // o no pode ser um objeto que se move: a casca entra como filha dele, parada
     if (m.isSkinnedMesh) m.parent.add(casca); else { casca.position.set(0, 0, 0); casca.rotation.set(0, 0, 0); casca.scale.setScalar(1); m.add(casca); }
     cascas.push(casca);
   }
-  return () => { for (const [m, o] of antes) m.material = o; for (const c of cascas) c.removeFromParent(); for (const k in prontos) prontos[k].dispose(); };
+  return () => { for (const [m, o] of antes) m.material = o; for (const c of cascas) { c.removeFromParent(); if (!c.isSkinnedMesh) c.geometry.dispose(); } for (const k in prontos) prontos[k].dispose(); };
 }

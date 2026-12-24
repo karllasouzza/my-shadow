@@ -16,32 +16,32 @@ const POSES = {
   sitting: {
     source: require("@/assets/images/cat/sitting.webp"),
     state: "presente",
-    crop: { x: 411, y: 205, width: 745, height: 868 },
+    crop: { x: 411, y: 206, width: 828, height: 867 },
   },
   listening: {
     source: require("@/assets/images/cat/listening.webp"),
     state: "ouvindo",
-    crop: { x: 378, y: 185, width: 858, height: 897 },
+    crop: { x: 378, y: 187, width: 782, height: 895 },
   },
   thinking: {
     source: require("@/assets/images/cat/thinking.webp"),
     state: "pensando",
-    crop: { x: 469, y: 243, width: 647, height: 869 },
+    crop: { x: 470, y: 245, width: 692, height: 867 },
   },
   searching: {
     source: require("@/assets/images/cat/searching.webp"),
     state: "pesquisando",
-    crop: { x: 214, y: 518, width: 869, height: 598 },
+    crop: { x: 206, y: 519, width: 884, height: 604 },
   },
   sleeping: {
     source: require("@/assets/images/cat/sleeping.webp"),
     state: "dormindo",
-    crop: { x: 241, y: 420, width: 1066, height: 673 },
+    crop: { x: 234, y: 418, width: 1072, height: 682 },
   },
   mirror: {
     source: require("@/assets/images/cat/mirror.webp"),
     state: "espelho",
-    crop: { x: 253, y: 83, width: 951, height: 959 },
+    crop: { x: 202, y: 90, width: 976, height: 952 },
   },
 } satisfies Record<string, Pose>;
 

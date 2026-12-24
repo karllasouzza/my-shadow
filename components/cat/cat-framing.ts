@@ -19,5 +19,12 @@ export const PORTRAIT: CatCamera = {
   target: [0, 1.98, 0],
 };
 
+/** The cat curled up on the floor, seen from the same distance. */
+export const CURLED_UP: CatCamera = {
+  fov: 24,
+  position: [0.25, 2.1, 6.8],
+  target: [-0.55, 0.82, 0],
+};
+
 /** Size of the pictures the full body images were cut from. */
 export const FULL_BODY_FRAME = { width: 1440, height: 1200 };

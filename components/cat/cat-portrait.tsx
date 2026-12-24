@@ -2,31 +2,39 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { View } from "react-native";
 import { CatCanvas } from "./cat-canvas";
-import { PORTRAIT } from "./cat-framing";
+import { CURLED_UP, PORTRAIT, type CatCamera } from "./cat-framing";
 import type { CatState } from "./cat-stage";
 
 const MOODS = {
   calm: {
     source: require("@/assets/images/cat/portrait-calm.webp"),
-    state: "atento",
+    state: "presente",
+    camera: PORTRAIT,
   },
   listening: {
     source: require("@/assets/images/cat/portrait-listening.webp"),
     state: "escutando",
+    camera: PORTRAIT,
   },
   thinking: {
     source: require("@/assets/images/cat/portrait-thinking.webp"),
-    state: "matutando",
+    state: "refletindo",
+    camera: PORTRAIT,
   },
   speaking: {
     source: require("@/assets/images/cat/portrait-speaking.webp"),
     state: "falando",
+    camera: PORTRAIT,
   },
   asleep: {
     source: require("@/assets/images/cat/portrait-asleep.webp"),
-    state: "cochilando",
+    state: "enrolado",
+    camera: CURLED_UP,
   },
-} satisfies Record<string, { source: number; state: CatState }>;
+} satisfies Record<
+  string,
+  { source: number; state: CatState; camera: CatCamera }
+>;
 
 export type CatMood = keyof typeof MOODS;
 
@@ -41,7 +49,7 @@ interface CatPortraitProps {
  */
 export function CatPortrait({ mood, height }: CatPortraitProps) {
   const [isMoving, setIsMoving] = useState(false);
-  const { source, state } = MOODS[mood];
+  const { source, state, camera } = MOODS[mood];
 
   return (
     <View style={{ width: "100%", height }}>
@@ -50,11 +58,7 @@ export function CatPortrait({ mood, height }: CatPortraitProps) {
         style={{ width: "100%", height: "100%", opacity: isMoving ? 0 : 1 }}
         contentFit="cover"
       />
-      <CatCanvas
-        state={state}
-        camera={PORTRAIT}
-        onVisibleChange={setIsMoving}
-      />
+      <CatCanvas state={state} camera={camera} onVisibleChange={setIsMoving} />
     </View>
   );
 }
