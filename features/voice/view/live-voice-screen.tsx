@@ -228,7 +228,8 @@ export function LiveVoiceScreen() {
             </Button>
           )}
           <Text className="text-center text-sm text-muted-foreground">
-            Sua voz é entendida aqui no celular. O áudio não é guardado.
+            Sua voz é entendida aqui no celular e o áudio não é guardado. A voz
+            da Sombra é gerada por computador.
           </Text>
         </View>
       </View>
