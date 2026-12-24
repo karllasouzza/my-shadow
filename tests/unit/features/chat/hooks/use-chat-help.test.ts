@@ -33,7 +33,9 @@ mock.module("@/shared/memory", () => ({
 mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({ getState: () => ({ modelId: "m" }) }),
 }));
-mock.module("@/shared/documents", () => ({ listDocuments: () => [] }));
+mock.module("@/features/chat/model/app-action", () => ({
+  runAppAction: async () => null,
+}));
 mock.module("@/features/chat/model/chat-tools", () => ({
   chatTools: () => [],
   runChatTool: async () => ({ success: true }),

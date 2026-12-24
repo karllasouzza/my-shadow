@@ -23,8 +23,15 @@ type PromptMessage = Pick<
   "role" | "content" | "tool_calls" | "tool_call_id"
 >;
 
+/** What the app decided before the model: its own answer, or a new prompt. */
+export type Prepared =
+  | { answer: string }
+  | { messages: PromptMessage[]; tools?: ToolDefinitionForEngine[] };
+
 interface GenerateOptions {
   modelId: string;
+  /** Runs with the message already on the screen, and can be cancelled. */
+  prepare?: () => Promise<Prepared>;
   enableThinking: boolean;
   tools?: ToolDefinitionForEngine[];
   onUpdate?: (content: string, reasoning: string) => void;
@@ -71,10 +78,28 @@ export function useStreamingGeneration() {
       setIsGenerating(true);
       setStreaming(base);
 
-      const result = await getTextEngine().generate(
-        toEngineMessages(messages),
-        buildEngineOptions(
+      const prepared = await prepare(messages, options);
+      if (abortController.signal.aborted) {
+        onAborted(
+          messageId,
+          contentRef,
+          reasoningRef,
           options,
+          clearStreamingState,
+        );
+        return;
+      }
+      if ("answer" in prepared) {
+        abortRef.current = null;
+        clearStreamingState();
+        options.onComplete?.(prepared.answer, undefined, messageId, null);
+        return;
+      }
+
+      const result = await getTextEngine().generate(
+        toEngineMessages(prepared.messages),
+        buildEngineOptions(
+          { ...options, tools: prepared.tools },
           abortController,
           base,
           contentRef,
@@ -131,6 +156,20 @@ export function useStreamingGeneration() {
 }
 
 // ─── Pure helpers ───
+
+/** A failure of the app must not leave the person without an answer. */
+async function prepare(
+  messages: PromptMessage[],
+  options: GenerateOptions,
+): Promise<Prepared> {
+  const unchanged = { messages, tools: options.tools };
+  try {
+    return (await options.prepare?.()) ?? unchanged;
+  } catch (error) {
+    aiError("INFERENCE:ui:prepare", (error as Error)?.name ?? "unknown");
+    return unchanged;
+  }
+}
 
 function createStreamingBase(messageId: string): StreamingMessage {
   return {
