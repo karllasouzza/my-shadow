@@ -6,6 +6,26 @@ interface AiNativeModule {
   encryptFile(source: string, target: string, header: string): Promise<void>;
   decryptFile(source: string, target: string): Promise<string>;
   readFileHeader(source: string): Promise<string>;
+  loadListening(directory: string, threads: number): Promise<void>;
+  loadSpeaking(directory: string, threads: number): Promise<void>;
+  /** Takes 16-bit mono audio at 16 kHz. */
+  transcribe(pcm: Uint8Array): Promise<string>;
+  /** Resolves with null when speech was stopped meanwhile. */
+  synthesize(text: string, speaker: number): Promise<number | null>;
+  /** Resolves when the sound ends or is stopped. */
+  play(sound: number): Promise<Playback>;
+  stopSpeaking(): void;
+  /** Stops and gives the audio back to the other apps. */
+  endSpeaking(): Promise<void>;
+  /** Waits for the work in progress before freeing the models. */
+  releaseSpeech(): Promise<void>;
+}
+
+export interface Playback {
+  /** Time until the sound began, or null if it never did. */
+  startMs: number | null;
+  /** Another app took the audio. */
+  lostAudio: boolean;
 }
 
 /** Null on iOS, on the web and in tests, where the module does not exist. */
@@ -28,4 +48,17 @@ export function getCpuMaxFrequencies(): number[] {
 export const fileVault: Pick<
   AiNativeModule,
   "encryptFile" | "decryptFile" | "readFileHeader"
+> | null = native;
+
+/** Listens and speaks on the phone. Null where the module does not exist. */
+export const nativeSpeech: Pick<
+  AiNativeModule,
+  | "loadListening"
+  | "loadSpeaking"
+  | "transcribe"
+  | "synthesize"
+  | "play"
+  | "stopSpeaking"
+  | "endSpeaking"
+  | "releaseSpeech"
 > | null = native;

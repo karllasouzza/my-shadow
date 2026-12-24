@@ -1,16 +1,26 @@
 package expo.modules.ainative
 
+import android.content.Context
+import android.media.AudioManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import kotlinx.coroutines.runBlocking
 
 class AiNativeModule : Module() {
   private val vault = FileVault(::keystoreKey)
+  private val speechDelegate = lazy {
+    val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+    SpeechEngine(context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+  }
+  private val speech by speechDelegate
 
   override fun definition() = ModuleDefinition {
     Name("AiNative")
@@ -25,6 +35,23 @@ class AiNativeModule : Module() {
       vault.decrypt(File(source), File(target))
     }
     AsyncFunction("readFileHeader") { source: String -> vault.readHeader(File(source)) }
+
+    AsyncFunction("loadListening") Coroutine { directory: String, threads: Int ->
+      speech.loadListening(directory, threads)
+    }
+    AsyncFunction("loadSpeaking") Coroutine { directory: String, threads: Int ->
+      speech.loadSpeaking(directory, threads)
+    }
+    AsyncFunction("transcribe") Coroutine { pcm: ByteArray -> speech.transcribe(pcm) }
+    AsyncFunction("synthesize") Coroutine { text: String, speaker: Int ->
+      speech.synthesize(text, speaker)
+    }
+    AsyncFunction("play") Coroutine { id: Int -> speech.play(id) }
+    Function("stopSpeaking") { speech.stopSpeaking() }
+    AsyncFunction("endSpeaking") Coroutine { -> speech.endSpeaking() }
+    AsyncFunction("releaseSpeech") Coroutine { -> speech.release() }
+
+    OnDestroy { if (speechDelegate.isInitialized()) runBlocking { speech.release() } }
   }
 }
 
