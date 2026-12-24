@@ -19,5 +19,6 @@ export {
   isVoicePackDownloaded,
   removeVoicePack,
   VOICE_PACK_BYTES,
+  VOICE_PACK_FILES,
 } from "./voice-pack";
 export { findWhisperModelById, WHISPER_CATALOG } from "./whisper-catalog";

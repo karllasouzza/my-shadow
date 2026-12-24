@@ -11,7 +11,7 @@ import { toVoiceMessages } from "@/features/voice/model/voice-messages";
 import { createEars } from "@/features/voice/service/microphone";
 import { createSpeaker } from "@/features/voice/service/speaker";
 import { transcribeTurn } from "@/features/voice/service/transcriber";
-import { getVoicePath } from "@/shared/ai/models";
+import { getVoicePath, VOICE_PACK_FILES } from "@/shared/ai/models";
 import { loadSpeech, releaseSpeech, transcribe } from "@/shared/ai/speech";
 import {
   voiceCacheId,
@@ -38,6 +38,7 @@ interface VoiceRun {
   emit: Emit;
   /** Folder on the phone with `voice/{listening,speaking}` and `*.wav`. */
   folder: string;
+  recordings: string[];
   pause: () => Promise<void>;
 }
 
@@ -50,7 +51,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function runVoice(run: VoiceRun): Promise<void> {
   copyVoice(run.folder);
-  const speeches = await readSpeeches(run.folder);
+  const speeches = await readSpeeches(run);
   await openSpeech(run);
   await measureTranscription(run, speeches);
   for (let round = 1; round <= ROUNDS; round++) {
@@ -65,32 +66,28 @@ export async function runVoice(run: VoiceRun): Promise<void> {
 
 const since = (start: number) => Date.now() - start;
 
-/** Puts the models where a download would, so the app runs as it always does. */
+/**
+ * Puts the models where a download would, so the app runs as it always does.
+ * The app can read the files of the folder, but cannot list them.
+ */
 function copyVoice(folder: string) {
-  for (const part of ["listening", "speaking"] as const) {
+  for (const { part, name } of VOICE_PACK_FILES) {
     const target = new Directory(`file://${getVoicePath(part)}`);
     target.create({ intermediates: true, idempotent: true });
-    for (const file of new Directory(`file://${folder}/voice/${part}`).list()) {
-      if (!(file instanceof File)) continue;
-      const copy = new File(target, file.name);
-      if (!copy.exists) file.copy(copy);
+    const copy = new File(target, name);
+    if (!copy.exists) {
+      new File(`file://${folder}/voice/${part}/${name}`).copy(copy);
     }
   }
 }
 
-async function readSpeeches(folder: string): Promise<Speech[]> {
-  const files = new Directory(`file://${folder}`)
-    .list()
-    .filter((entry): entry is File => entry instanceof File)
-    .filter((file) => file.name.endsWith(".wav"))
-    .sort((a, b) => a.name.localeCompare(b.name));
+async function readSpeeches({ folder, recordings }: VoiceRun) {
   return Promise.all(
-    files.map(async (file) => ({
-      name: file.name,
-      audio: new Int16Array(
-        (await file.bytes()).slice(WAV_HEADER_BYTES).buffer,
-      ),
-    })),
+    recordings.map(async (name): Promise<Speech> => {
+      const bytes = await new File(`file://${folder}/${name}`).bytes();
+      const audio = new Int16Array(bytes.slice(WAV_HEADER_BYTES).buffer);
+      return { name, audio };
+    }),
   );
 }
 
