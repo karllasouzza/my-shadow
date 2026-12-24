@@ -18,6 +18,7 @@ export interface StreamingMessage extends ChatMessage {
 }
 
 interface GenerateOptions {
+  conversationId: string;
   modelId: string;
   enableThinking: boolean;
   tools?: ToolDefinitionForEngine[];
@@ -43,6 +44,9 @@ interface GenerateOptions {
 export function useStreamingGeneration() {
   const [streaming, setStreaming] = useState<StreamingMessage | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+
+  /** Oldest messages the model did not read in the last request. */
+  const [cut, setCut] = useState({ conversationId: "", messages: 0 });
 
   const abortRef = useRef<AbortController | null>(null);
   const contentRef = useRef("");
@@ -74,6 +78,7 @@ export function useStreamingGeneration() {
           contentRef,
           reasoningRef,
           setStreaming,
+          setCut,
         ),
       );
 
@@ -119,8 +124,15 @@ export function useStreamingGeneration() {
   }, [clearStreamingState]);
 
   return useMemo(
-    () => ({ streaming, isGenerating, generate, cancel, clearStreamingState }),
-    [streaming, isGenerating, generate, cancel, clearStreamingState],
+    () => ({
+      streaming,
+      isGenerating,
+      cut,
+      generate,
+      cancel,
+      clearStreamingState,
+    }),
+    [streaming, isGenerating, cut, generate, cancel, clearStreamingState],
   );
 }
 
@@ -162,8 +174,11 @@ function buildEngineOptions(
   contentRef: { current: string },
   reasoningRef: { current: string },
   setStreaming: (msg: StreamingMessage) => void,
+  setCut: (cut: { conversationId: string; messages: number }) => void,
 ): EngineGenerateOptions {
+  const { conversationId } = options;
   return {
+    conversationId,
     enableThinking: options.enableThinking,
     abortSignal: abortController.signal,
     tools: options.tools,
@@ -176,6 +191,9 @@ function buildEngineOptions(
       : undefined,
     onEvent: (event) => {
       if (abortController.signal.aborted) return;
+      if (event.type === "context") {
+        setCut({ conversationId, messages: event.cutMessages });
+      }
       handleStreamEvent(
         event,
         base,

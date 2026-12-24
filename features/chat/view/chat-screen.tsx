@@ -9,6 +9,7 @@ import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
 import React, { memo, useCallback, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { ContextNotice } from "../components/context-notice";
 import { MessagesList } from "../components/messages-list";
 import { WebSearchConsent } from "../components/web-search-consent";
 
@@ -113,6 +114,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
 
         {/* Messages List (extracted) */}
         <MessagesList chat={chat} />
+        <ContextNotice cutMessages={chat.cutMessages} />
 
         {/* Chat Bottom Bar */}
         <ChatBottomBar

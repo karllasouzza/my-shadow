@@ -14,6 +14,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   VALIDATION_ERROR: "Mensagem inválida.",
   MODEL_NOT_LOADED: "Nenhum modelo carregado.",
   CONVERSATION_LOAD_FAILED: "Falha ao carregar conversa.",
+  MESSAGE_TOO_LONG:
+    "Esta mensagem é longa demais para o modelo. Envie um texto menor.",
   GENERATION_FAILED: "Falha ao gerar resposta.",
 };
 
