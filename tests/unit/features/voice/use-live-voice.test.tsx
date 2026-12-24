@@ -325,13 +325,13 @@ describe("use-live-voice", () => {
   it("o app executa o pedido e fala o que fez, sem o modelo", async () => {
     action = {
       kind: "answer",
-      text: "Tenho 2 documentos guardados:",
+      text: "Tenho 2 documentos guardados: “Título um” e “Título dois”.",
       documentIds: ["1", "2"],
     };
     const screen = await start();
     await talk("Quais documentos você tem?");
     expect(log).not.toContain("answer");
-    expect(spoken.join(" ")).toContain("Título um.");
+    expect(spoken.join(" ").match(/Título um/g)).toHaveLength(1);
     expect(saved.at(-1)).toMatchObject({ documentIds: ["1", "2"] });
     act(() => screen.unmount());
   });
@@ -357,10 +357,16 @@ describe("use-live-voice", () => {
   });
 
   it("responde sobre um documento com o que está nele", async () => {
-    action = { kind: "ask_model", prompt: "Documento: leite." };
+    action = {
+      kind: "ask_model",
+      prompt: "Documento: leite.",
+      ending: "\n\n_Arquivo: lista.txt_",
+    };
     const screen = await start();
     await talk("O que tem na lista?");
     expect(prompt.at(-1)?.content).toContain("Documento: leite.");
+    expect(spoken).toEqual(["Olá"]);
+    expect(saved.at(-1)?.content).toBe("Olá\n\n_Arquivo: lista.txt_");
     expect(asked.conversationId).toBe("voice:a");
     act(() => screen.unmount());
   });
