@@ -42,7 +42,7 @@ export function AIBubbleFooter({
               </Text>
             )}
             {formattedTime && (
-              <Text className="text-muted-foreground/55 text-sm">
+              <Text className="text-muted-foreground text-sm">
                 {" "}
                 - {formattedTime}
               </Text>

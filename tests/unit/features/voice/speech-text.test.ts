@@ -1,0 +1,62 @@
+import {
+  SentenceReader,
+  cleanTranscript,
+  toSpeakable,
+} from "@/features/voice/model/speech-text";
+import { describe, expect, it } from "bun:test";
+
+describe("toSpeakable", () => {
+  it("removes markdown, links and emojis", () => {
+    expect(
+      toSpeakable("## Plano\n- **Ler** [um livro](https://a.b) 📚\n1. `Dormir`"),
+    ).toBe("Plano Ler um livro Dormir");
+  });
+});
+
+describe("SentenceReader", () => {
+  it("gives each sentence once, as soon as it is complete", () => {
+    const reader = new SentenceReader();
+    const text = "Entendi o que você sente. Vamos com calma hoje? Um passo só";
+    const spoken: string[] = [];
+    for (let end = 1; end <= text.length; end++) {
+      spoken.push(...reader.read(text.slice(0, end)));
+    }
+    expect(spoken).toEqual([
+      "Entendi o que você sente.",
+      "Vamos com calma hoje?",
+    ]);
+    expect(reader.finish(text)).toEqual(["Um passo só"]);
+    expect(reader.finish(text)).toEqual([]);
+  });
+
+  it("keeps short sentences together and does not break numbers", () => {
+    const reader = new SentenceReader();
+    expect(reader.finish("Oi. Tudo bem? Custa 3.5 reais por dia.")).toEqual([
+      "Oi. Tudo bem?",
+      "Custa 3.5 reais por dia.",
+    ]);
+  });
+
+  it("cuts long text without punctuation and loses no words", () => {
+    const text = "palavra ".repeat(80).trim();
+    const parts = new SentenceReader().finish(text);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.join(" ")).toBe(text);
+  });
+
+  it("skips parts without anything to say", () => {
+    expect(new SentenceReader().finish("🐈‍⬛ ... ")).toEqual([]);
+  });
+});
+
+describe("cleanTranscript", () => {
+  it("drops what Whisper invents from silence", () => {
+    expect(cleanTranscript(" [Música] ")).toBe("");
+    expect(cleanTranscript("Legendas pela comunidade Amara.org")).toBe("");
+    expect(cleanTranscript("...")).toBe("");
+  });
+
+  it("keeps real speech", () => {
+    expect(cleanTranscript(" Tchau, até amanhã. ")).toBe("Tchau, até amanhã.");
+  });
+});

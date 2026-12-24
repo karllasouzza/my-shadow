@@ -1,0 +1,85 @@
+/** Below this, a sentence waits for the next one, so the voice does not chop. */
+const MIN_SENTENCE_LENGTH = 12;
+/** Text without punctuation is cut here, so the voice does not wait forever. */
+const MAX_SENTENCE_LENGTH = 220;
+
+/** Turns written text into something that sounds right when read aloud. */
+export function toSpeakable(text: string): string {
+  return text
+    .replace(/```[\s\S]*?(```|$)/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/^\s*#{1,6}\s+/gm, "")
+    .replace(/^\s*(?:[-*+•]|\d+[.)])\s+/gm, "")
+    .replace(/[*_`~#>|]/g, "")
+    .replace(/[\p{Extended_Pictographic}\u200D\uFE0F]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function findSentenceEnd(text: string, from: number): number {
+  const boundary = /[.!?…]+["”»)]*(?=\s)|\n+/g;
+  boundary.lastIndex = from;
+
+  for (let match = boundary.exec(text); match; match = boundary.exec(text)) {
+    const end = match.index + match[0].length;
+    if (end - from >= MIN_SENTENCE_LENGTH) {
+      return end - from <= MAX_SENTENCE_LENGTH ? end : cutAtSpace(text, from);
+    }
+  }
+  return text.length - from > MAX_SENTENCE_LENGTH ? cutAtSpace(text, from) : -1;
+}
+
+function cutAtSpace(text: string, from: number): number {
+  const limit = from + MAX_SENTENCE_LENGTH;
+  const comma = text.lastIndexOf(", ", limit);
+  if (comma > from + MIN_SENTENCE_LENGTH) return comma + 1;
+  const space = text.lastIndexOf(" ", limit);
+  return space > from ? space : limit;
+}
+
+/**
+ * Splits an answer that is still being written into sentences ready to be
+ * spoken. Call `read` with the whole text so far, and `finish` when it ends.
+ */
+export class SentenceReader {
+  private position = 0;
+
+  read(text: string): string[] {
+    const sentences: string[] = [];
+    for (
+      let end = findSentenceEnd(text, this.position);
+      end !== -1;
+      end = findSentenceEnd(text, this.position)
+    ) {
+      this.take(text, end, sentences);
+    }
+    return sentences;
+  }
+
+  finish(text: string): string[] {
+    const sentences = this.read(text);
+    this.take(text, text.length, sentences);
+    return sentences;
+  }
+
+  private take(text: string, end: number, into: string[]) {
+    const sentence = toSpeakable(text.slice(this.position, end));
+    this.position = Math.max(this.position, end);
+    if (/[\p{L}\p{N}]/u.test(sentence)) into.push(sentence);
+  }
+}
+
+// Whisper writes these when it hears only silence or noise.
+const SILENCE_PHRASES =
+  /^(legendas? (pela|por|e)\b.*|.*amara\.org.*|(e )?obrigad[oa] por assistir.*|e a[ií],? pessoal[.!]*|tchau[.,!]* tchau[.!]*)$/i;
+
+/** Removes sound marks such as "[Música]" and phrases invented from silence. */
+export function cleanTranscript(text: string): string {
+  const cleaned = text
+    .replace(/\[[^\]]*\]|\([^)]*\)|[♪♫]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!/[\p{L}\p{N}]/u.test(cleaned)) return "";
+  return SILENCE_PHRASES.test(cleaned) ? "" : cleaned;
+}

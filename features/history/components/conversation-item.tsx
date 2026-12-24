@@ -1,7 +1,8 @@
+import { Text } from "@/components/ui/text";
 import ConversationDropdownMenu from "@/components/ui/conversation-dropdown-menu";
 import { ChatConversation } from "@/database/chat/types";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 interface ConversationItemProps {
   conversation: ChatConversation;
@@ -28,10 +29,10 @@ export function ConversationItem({
         conversation.updatedAt || conversation.createdAt,
       )}`}
       accessibilityRole="button"
-      className="px-5 py-4 border-b border-border bg-card active:bg-muted"
+      className="px-5 py-4 border-b border-border bg-background active:bg-muted"
     >
       <Text
-        className="text-foreground text-base font-medium mb-1"
+        className="text-foreground text-base font-semibold mb-1"
         numberOfLines={1}
       >
         {conversation.title}
@@ -39,14 +40,14 @@ export function ConversationItem({
 
       <View className="flex flex-row items-center justify-between">
         <Text
-          className="text-foreground/75 text-xs truncate flex-1 pr-3"
+          className="text-muted-foreground text-sm truncate flex-1 pr-3"
           numberOfLines={1}
         >
           {conversation.lastMessage}
         </Text>
 
         <View className="flex-row items-center gap-2">
-          <Text className="text-muted-foreground/55 text-xs">
+          <Text className="text-muted-foreground text-xs">
             {formatRelativeDate(
               conversation.updatedAt || conversation.createdAt,
             )}

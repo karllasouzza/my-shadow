@@ -1,9 +1,10 @@
 import UserPreferencesProvider from "@/context/user-preferences/provider";
 import "@/lib/reanimated-config";
 import { clearTemporary } from "@/shared/ai/context-cache";
+import { refreshWidgets } from "@/features/widgets/widget-task";
 import { PortalHost } from "@rn-primitives/portal";
 import { Stack } from "expo-router";
-import React from "react";
+import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -14,6 +15,10 @@ import "../global.css";
 clearTemporary();
 
 export default function RootLayout() {
+  useEffect(() => {
+    refreshWidgets().catch(() => {});
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>
@@ -23,7 +28,7 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
               }}
-              initialRouteName="index"
+              initialRouteName="(tabs)"
             >
               <Stack.Screen
                 name="history"
@@ -32,7 +37,7 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
-                name="index"
+                name="(tabs)"
                 options={{
                   animation: "fade",
                 }}
@@ -41,6 +46,18 @@ export default function RootLayout() {
                 name="models"
                 options={{
                   animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
+                name="controle"
+                options={{
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
+                name="falar"
+                options={{
+                  animation: "fade_from_bottom",
                 }}
               />
             </Stack>

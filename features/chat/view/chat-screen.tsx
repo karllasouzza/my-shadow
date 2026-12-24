@@ -4,15 +4,23 @@ import { Icon } from "@/components/ui/icon";
 import chatState$ from "@/database/chat";
 import ChatBottomBar from "@/features/chat/components/chat-bottom-bar";
 import { useCachePersistence } from "@/features/chat/view-model/hooks/useCachePersistence";
+import { startVoiceConversation } from "@/features/chat/navigation";
+import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { useChat } from "@/features/chat/view-model/use-chat";
 import { observer } from "@legendapp/state/react";
 import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
-import React, { memo, useCallback, useState } from "react";
+import { AudioLines } from "lucide-react-native";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { ContextNotice } from "../components/context-notice";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MessagesList } from "../components/messages-list";
 import { WebSearchConsent } from "../components/web-search-consent";
+
+function conversationExists(id: string): boolean {
+  return !!chatState$.conversations.peek()?.[id];
+}
 
 const ChatScreenInner = observer(function ChatScreenInner() {
   const ScreenContainer = KeyboardAvoidingView;
@@ -21,59 +29,84 @@ const ChatScreenInner = observer(function ChatScreenInner() {
   useCachePersistence();
   const [inputText, setInputText] = useState("");
 
-  const { conversationId } = useLocalSearchParams<{
+  const insets = useSafeAreaInsets();
+
+  const { conversationId, openedAt, pergunta } = useLocalSearchParams<{
     conversationId?: string;
+    openedAt?: string;
+    pergunta?: string;
   }>();
+  const request = `${conversationId ?? ""}:${openedAt ?? ""}`;
+
+  const chatRef = useRef(chat);
+  useEffect(() => {
+    chatRef.current = chat;
+  });
+  const handledRequest = useRef<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      const init = async () => {
-        const isNew = conversationId === undefined || conversationId === null;
+      const open = async () => {
+        const current = chatRef.current;
+        let targetId = conversationId || null;
 
-        if (isNew) {
-          chat.resetChatState();
-          await chat.handleLoadModelForConversation(null);
-          await chat.syncModelStatus();
-          chat.refreshModelsOnFocus();
-          return;
-        }
-
-        if (!isNew) {
-          const existing = chatState$.conversations[conversationId].get().id;
-
-          if (!existing) {
-            chat.resetChatState();
-            return;
+        if (handledRequest.current === request) {
+          // Coming back to the tab keeps the conversation and any answer still
+          // being written, unless the conversation was deleted meanwhile.
+          targetId = current.conversationId;
+          if (targetId && !conversationExists(targetId)) {
+            current.resetChatState();
+            targetId = null;
           }
-
-          await chat.initChat(conversationId);
-          await chat.handleLoadModelForConversation(conversationId ?? null);
-          await chat.syncModelStatus();
-          chat.refreshModelsOnFocus();
+          if (current.isGenerating) return;
+        } else {
+          handledRequest.current = request;
+          current.resetChatState();
+          if (targetId && !conversationExists(targetId)) targetId = null;
+          const question = DAILY_QUESTIONS.find((known) => known === pergunta);
+          if (question) setInputText(`${question} `);
+          if (targetId) await current.initChat(targetId);
         }
+
+        await current.handleLoadModelForConversation(targetId);
+        await current.syncModelStatus();
+        current.refreshModelsOnFocus();
       };
-      init();
-    }, [conversationId]),
+      open();
+    }, [conversationId, pergunta, request]),
   );
 
   const handleNewConversation = useCallback(() => {
     chat.resetChatState();
   }, []);
 
+  const handleVoiceConversation = useCallback(() => {
+    chat.cancelGeneration();
+    startVoiceConversation(chat.conversationId);
+  }, [chat]);
+
   return (
     <View style={{ flex: 1 }} className="bg-background">
       <ScreenContainer
         behavior="padding"
-        keyboardVerticalOffset={40}
+        keyboardVerticalOffset={40 - insets.top}
         style={{
           flex: 1,
           gap: 0,
         }}
       >
         <TopBar
-          title={chat.conversationTitle}
+          title={chat.hasContent ? chat.conversationTitle : "Conversar"}
           rightAction={
             <>
+              <Button
+                variant="ghost"
+                size="icon"
+                onPress={handleVoiceConversation}
+                accessibilityLabel="Conversar por voz"
+              >
+                <Icon as={AudioLines} className="size-5 text-foreground" />
+              </Button>
               <Link href="/models" asChild>
                 <Button variant="ghost" size="sm">
                   <Icon
@@ -84,15 +117,14 @@ const ChatScreenInner = observer(function ChatScreenInner() {
               </Link>
               {chat.hasContent && (
                 <Button
-                  variant="outline"
-                  className="!border-primary"
+                  variant="ghost"
                   size="icon"
                   onPress={handleNewConversation}
                   accessibilityLabel="Iniciar nova conversa"
                 >
                   <Icon
                     as={require("lucide-react-native").Plus}
-                    className="stroke-2 p-0 size-5 text-primary"
+                    className="stroke-2 p-0 size-6 text-foreground"
                   />
                 </Button>
               )}
