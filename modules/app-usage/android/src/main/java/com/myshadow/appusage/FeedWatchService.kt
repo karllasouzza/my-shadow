@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
 import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.RequiresApi
@@ -74,7 +75,11 @@ class FeedWatchService : AccessibilityService() {
     }
 
     val source = event.source ?: return
-    val match = FeedClassifier.classify(sample(event, source, session)) { hasTextField(source.windowId) }
+    val sample = sample(event, source, session)
+    val match = FeedClassifier.classify(sample) { hasTextField(source.windowId) }
+    // Para descobrir por que um app deixou de ser reconhecido. Só mostra a estrutura:
+    // adb shell setprop log.tag.AppUsage DEBUG
+    if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "$packageName $match $sample")
     if (match == null) {
       // Carrosséis e listas pequenas rolam dentro do próprio feed e não o interrompem.
       if (textFieldCheck?.let { it.windowId == source.windowId && it.found } == true) session.onElsewhere()
@@ -182,6 +187,7 @@ class FeedWatchService : AccessibilityService() {
   }
 
   companion object {
+    private const val TAG = "AppUsage"
     private const val NO_APP = "com.myshadow.appusage.nenhum"
     private const val MAX_PARENTS = 4
     private const val MAX_NODES = 250
