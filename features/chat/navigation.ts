@@ -7,13 +7,20 @@ import { router } from "expo-router";
 export function openConversation(conversationId: string) {
   router.dismissTo({
     pathname: "/conversar",
-    params: { conversationId, openedAt: String(Date.now()) },
+    params: { conversationId, openedAt: String(Date.now()), pergunta: "" },
   });
 }
 
 export function startConversation() {
   router.dismissTo({
     pathname: "/conversar",
-    params: { conversationId: "", openedAt: String(Date.now()) },
+    params: { conversationId: "", openedAt: String(Date.now()), pergunta: "" },
+  });
+}
+
+export function startVoiceConversation(conversationId?: string | null) {
+  router.push({
+    pathname: "/falar",
+    params: conversationId ? { conversationId } : {},
   });
 }

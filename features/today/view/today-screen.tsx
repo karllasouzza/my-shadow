@@ -2,13 +2,18 @@ import { CatScene } from "@/components/cat/cat-scene";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { openConversation, startConversation } from "@/features/chat/navigation";
+import {
+  openConversation,
+  startConversation,
+  startVoiceConversation,
+} from "@/features/chat/navigation";
 import { useHistory } from "@/features/history/view-model/use-history";
 import { greetingForHour } from "@/features/today/greeting";
 import { getAvailableModels } from "@/shared/ai/model-loader";
 import { observer } from "@legendapp/state/react";
 import { Link, router, useFocusEffect } from "expo-router";
 import {
+  AudioLines,
   ChevronRight,
   MessageCircle,
   SlidersHorizontal,
@@ -75,16 +80,22 @@ export const TodayScreen = observer(function TodayScreen() {
             </Button>
           </View>
         ) : (
-          <Pressable
-            onPress={startConversation}
-            accessibilityRole="button"
-            className="min-h-16 flex-row items-center justify-between rounded-3xl border border-border bg-card px-5 active:bg-muted"
-          >
-            <Text className="text-muted-foreground">
-              No que você está pensando?
-            </Text>
-            <Icon as={MessageCircle} className="size-5 text-foreground" />
-          </Pressable>
+          <View className="gap-3">
+            <Pressable
+              onPress={startConversation}
+              accessibilityRole="button"
+              className="min-h-16 flex-row items-center justify-between rounded-3xl border border-border bg-card px-5 active:bg-muted"
+            >
+              <Text className="text-muted-foreground">
+                No que você está pensando?
+              </Text>
+              <Icon as={MessageCircle} className="size-5 text-foreground" />
+            </Pressable>
+            <Button size="lg" onPress={() => startVoiceConversation()}>
+              <Icon as={AudioLines} className="size-5 text-primary-foreground" />
+              <Text>Conversar por voz</Text>
+            </Button>
+          </View>
         )}
 
         {recent.length > 0 && (
