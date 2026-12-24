@@ -264,9 +264,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Validade, limite de 512 MB e espaço mínimo de 1 GB testados
-- [ ] Cópia temporária some em sucesso e em erro
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Validade, limite de 512 MB e espaço mínimo de 1 GB testados
+- [x] Cópia temporária some em sucesso e em erro
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

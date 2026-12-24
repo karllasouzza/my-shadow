@@ -1,5 +1,6 @@
 import UserPreferencesProvider from "@/context/user-preferences/provider";
 import "@/lib/reanimated-config";
+import { clearTemporary } from "@/shared/ai/context-cache";
 import { PortalHost } from "@rn-primitives/portal";
 import { Stack } from "expo-router";
 import React from "react";
@@ -8,6 +9,9 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Toaster } from "sonner-native";
 import "../global.css";
+
+// An unexpected shutdown may have left a readable copy of a conversation
+clearTemporary();
 
 export default function RootLayout() {
   return (
