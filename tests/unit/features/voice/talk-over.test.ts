@@ -34,6 +34,7 @@ function setup(hasOverlap = true) {
   session = new LiveVoiceSession({
     listen: (options) => {
       at.listen = options;
+      options.onReady?.();
       return new Promise((resolve) => {
         at.endTurn = resolve;
         options.signal.addEventListener("abort", () => resolve(null));

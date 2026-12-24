@@ -24,7 +24,8 @@ function setup(turns: string[], overrides: Partial<VoiceSessionDeps> = {}) {
   let heard = "";
 
   const session = new LiveVoiceSession({
-    listen: async ({ signal, onSpeechStart }) => {
+    listen: async ({ signal, onReady, onSpeechStart }) => {
+      onReady?.();
       const next = pending.shift();
       if (next === undefined) return untilAborted(signal);
       onSpeechStart();
@@ -271,6 +272,7 @@ describe("live-voice-session", () => {
     const { session } = setup([], {
       listen: (given) => {
         options = given;
+        given.onReady?.();
         return untilAborted(given.signal);
       },
     });

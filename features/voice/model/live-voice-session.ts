@@ -26,6 +26,8 @@ export interface ListenOptions {
   onSpeechStart: () => void;
   /** What seemed a voice was only noise, and the microphone is still open. */
   onNoise: () => void;
+  /** The microphone is open, and nothing said from now on is lost. */
+  onReady?: () => void;
   /** Everything understood so far, while the person is still talking. */
   onText?: (text: string, audio: Int16Array) => void;
   /** The microphone stays open after the turn, until `signal` aborts. */
@@ -279,10 +281,7 @@ export class LiveVoiceSession {
     notice: string | null = null,
   ): Promise<Turn> {
     while (!signal.aborted) {
-      if (!this.isTalking && !this.isSuspended) {
-        this.update({ phase: "listening", notice });
-      }
-      const audio = await this.listen(signal);
+      const audio = await this.listen(signal, notice);
       if (signal.aborted) return null;
       if (audio === "failed") return { problem: NOTICES.microphone };
       if (!audio) return { problem: NOTICES.idle };
@@ -310,6 +309,7 @@ export class LiveVoiceSession {
 
   private async listen(
     signal: AbortSignal,
+    notice: string | null,
   ): Promise<Int16Array | null | "failed"> {
     const finish = new AbortController();
     this.finish = finish;
@@ -321,6 +321,10 @@ export class LiveVoiceSession {
         finish: finish.signal,
         keepOpen: !!this.deps.overlap,
         isBusy: () => this.isTalking,
+        onReady: () => {
+          if (signal.aborted || this.isTalking || this.isSuspended) return;
+          this.update({ phase: "listening", notice });
+        },
         onSpeechStart: () => {
           if (signal.aborted) return;
           before = {};
