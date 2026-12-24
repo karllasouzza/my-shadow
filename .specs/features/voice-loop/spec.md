@@ -215,54 +215,54 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| VOZ-01 | P1: Ouvir a Sombra com uma voz do próprio app | Design | Pending |
-| VOZ-02 | P1: Ouvir a Sombra com uma voz do próprio app | Design | Pending |
-| VOZ-03 | P1: Ouvir a Sombra com uma voz do próprio app | Design | Pending |
-| VOZ-04 | P1: Ouvir a Sombra com uma voz do próprio app | Design | Pending |
-| VOZ-05 | P1: Ouvir a Sombra com uma voz do próprio app | Design | Pending |
-| VOZ-06 | P1: Ouvir a Sombra com uma voz do próprio app | Design | Pending |
-| VOZ-07 | P1: Ouvir a Sombra com uma voz do próprio app | Design | Pending |
-| VOZ-08 | P1: Ouvir a Sombra com uma voz do próprio app | Design | Pending |
-| VOZ-09 | P1: Ouvir a Sombra com uma voz do próprio app | Design | Pending |
-| VOZ-10 | P1: Ser entendida | Design | Pending |
-| VOZ-11 | P1: Ser entendida | Design | Pending |
-| VOZ-12 | P1: Ser entendida | Design | Pending |
-| VOZ-13 | P1: Ser entendida | Design | Pending |
-| VOZ-14 | P1: Ser entendida | Design | Pending |
-| VOZ-15 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-16 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-17 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-18 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-19 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-20 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-21 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-22 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-23 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-24 | P1: Resposta sem espera longa | Design | Pending |
-| VOZ-25 | P1: Os três modelos juntos sem derrubar o app | Design | Pending |
-| VOZ-26 | P1: Os três modelos juntos sem derrubar o app | Design | Pending |
-| VOZ-27 | P1: Os três modelos juntos sem derrubar o app | Design | Pending |
-| VOZ-28 | P1: Os três modelos juntos sem derrubar o app | Design | Pending |
-| VOZ-29 | P1: Os três modelos juntos sem derrubar o app | Design | Pending |
-| VOZ-30 | P1: Os três modelos juntos sem derrubar o app | Design | Pending |
-| VOZ-31 | P1: Baixar a voz pelo app | Design | Pending |
-| VOZ-32 | P1: Baixar a voz pelo app | Design | Pending |
-| VOZ-33 | P1: Baixar a voz pelo app | Design | Pending |
-| VOZ-34 | P1: Baixar a voz pelo app | Design | Pending |
-| VOZ-35 | P1: Baixar a voz pelo app | Design | Pending |
-| VOZ-36 | P1: Baixar a voz pelo app | Design | Pending |
-| VOZ-37 | P1: Baixar a voz pelo app | Design | Pending |
-| VOZ-38 | P1: Baixar a voz pelo app | Design | Pending |
-| VOZ-39 | P2: Entender em lugar com barulho | Design | Pending |
-| VOZ-40 | P2: Entender em lugar com barulho | Design | Pending |
-| VOZ-41 | P2: Medir o ciclo com um comando | Design | Pending |
-| VOZ-42 | P2: Medir o ciclo com um comando | Design | Pending |
-| VOZ-43 | P2: Medir o ciclo com um comando | Design | Pending |
-| VOZ-44 | Edge Cases | Design | Pending |
-| VOZ-45 | Edge Cases | Design | Pending |
-| VOZ-46 | Edge Cases | Design | Pending |
-| VOZ-47 | Edge Cases | Design | Pending |
-| VOZ-48 | Edge Cases | Design | Pending |
-| VOZ-49 | Edge Cases | Design | Pending |
+| VOZ-01 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-02 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-03 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-04 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-05 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-06 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-07 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-08 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-09 | P1: Ouvir a Sombra com uma voz do próprio app | Tasks | In Tasks |
+| VOZ-10 | P1: Ser entendida | Tasks | In Tasks |
+| VOZ-11 | P1: Ser entendida | Tasks | In Tasks |
+| VOZ-12 | P1: Ser entendida | Tasks | In Tasks |
+| VOZ-13 | P1: Ser entendida | Tasks | In Tasks |
+| VOZ-14 | P1: Ser entendida | Tasks | In Tasks |
+| VOZ-15 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-16 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-17 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-18 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-19 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-20 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-21 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-22 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-23 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-24 | P1: Resposta sem espera longa | Tasks | In Tasks |
+| VOZ-25 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-26 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-27 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-28 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-29 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-30 | P1: Os três modelos juntos sem derrubar o app | Tasks | In Tasks |
+| VOZ-31 | P1: Baixar a voz pelo app | Tasks | In Tasks |
+| VOZ-32 | P1: Baixar a voz pelo app | Tasks | In Tasks |
+| VOZ-33 | P1: Baixar a voz pelo app | Tasks | In Tasks |
+| VOZ-34 | P1: Baixar a voz pelo app | Tasks | In Tasks |
+| VOZ-35 | P1: Baixar a voz pelo app | Tasks | In Tasks |
+| VOZ-36 | P1: Baixar a voz pelo app | Tasks | In Tasks |
+| VOZ-37 | P1: Baixar a voz pelo app | Tasks | In Tasks |
+| VOZ-38 | P1: Baixar a voz pelo app | Tasks | In Tasks |
+| VOZ-39 | P2: Entender em lugar com barulho | Tasks | In Tasks |
+| VOZ-40 | P2: Entender em lugar com barulho | Tasks | In Tasks |
+| VOZ-41 | P2: Medir o ciclo com um comando | Tasks | In Tasks |
+| VOZ-42 | P2: Medir o ciclo com um comando | Tasks | In Tasks |
+| VOZ-43 | P2: Medir o ciclo com um comando | Tasks | In Tasks |
+| VOZ-44 | Edge Cases | Tasks | In Tasks |
+| VOZ-45 | Edge Cases | Tasks | In Tasks |
+| VOZ-46 | Edge Cases | Tasks | In Tasks |
+| VOZ-47 | Edge Cases | Tasks | In Tasks |
+| VOZ-48 | Edge Cases | Tasks | In Tasks |
+| VOZ-49 | Edge Cases | Tasks | In Tasks |
 
-**Coverage:** 49 no total, 0 em tarefas, 49 a distribuir no design.
+**Coverage:** 49 no total, 49 em tarefas, 0 sem tarefa.

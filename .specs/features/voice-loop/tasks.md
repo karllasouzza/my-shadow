@@ -1,0 +1,451 @@
+# Conversa por voz local Tasks
+
+## Execution Protocol (MANDATORY -- do not skip)
+
+Implement these tasks with the `tlc-spec-driven` skill: **activate it by name and follow its Execute flow and Critical Rules.** Do not search for skill files by filesystem path. The skill is the source of truth for the full flow (per-task cycle, sub-agent delegation, the walk, check_proofs, the Verifier and the screens sub-agent).
+
+**If the skill cannot be activated, STOP and tell the user - do not proceed without it.**
+
+---
+
+**Design**: `.specs/features/voice-loop/design.md`
+**Status**: Draft
+**Build**: `npx tsc --noEmit`
+**Run unit**: `env -u CLAUDECODE bun test --isolate tests/unit/shared/ai tests/unit/features tests/unit/perf`
+**Run voz**: `bun run perf:check --voice`
+
+---
+
+## Test Coverage Matrix
+
+> Generated from codebase, project guidelines, and spec - confirm before Execute. Guidelines found: `docs/TESTING.md`, `bunfig.toml`.
+
+| Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
+| --- | --- | --- | --- | --- |
+| Turnos, frases, números e sessão de voz | unit | Todos os ramos; um teste por critério | `tests/unit/features/voice/**` | `bun test --isolate tests/unit/features/voice` |
+| Pacote de voz, escolha por memória e motor | unit | Um teste por critério | `tests/unit/shared/ai/**` | `bun test --isolate tests/unit/shared/ai` |
+| Escuta e fala nativas | medição no aparelho | Ciclo completo com as gravações | `scripts/perf/` | `bun run perf:android --voice` |
+| Telas | unit | Textos e gestos | `tests/unit/features/**` | `bun test --isolate tests/unit/features` |
+
+## Gate Check Commands
+
+> Generated from codebase - confirm before Execute. A branch começa com 1 teste falhando (`realtime.property`). Nenhum outro pode falhar.
+
+| Gate Level | When to Use | Command |
+| --- | --- | --- |
+| Quick | Tarefas com testes em TypeScript | `bun test --isolate tests/unit/shared/ai tests/unit/features` |
+| Full | Tarefas com medição | Quick, mais `bun run perf:check --voice` |
+| Build | Fim de fase e tarefas sem teste | `npx tsc --noEmit`, `npx eslint` nos arquivos alterados e `bun run test` |
+
+---
+
+## Execution Plan
+
+### Phase 1: Escuta e fala no app
+
+```
+T1 → T2 → T3
+```
+
+### Phase 2: Turnos sem espera
+
+```
+T3 → T4 → T5 → T6 → T7 → T8
+```
+
+### Phase 3: Memória e telas
+
+```
+T8 → T9 → T10
+```
+
+### Phase 4: Medição no aparelho
+
+```
+T10 → T11
+```
+
+---
+
+## Task Breakdown
+
+### T1: Rodar a escuta e a fala no módulo nativo
+
+**What**: Rodar a escuta e a fala no módulo nativo.
+**Where**: `modules/ai-native/android/src/main/java/expo/modules/ainative/SpeechEngine.kt`
+**Depends on**: None
+**Reuses**: módulo `ai-native`
+**Requirement**: VOZ-01, VOZ-14, VOZ-38
+
+**Done when**:
+
+- [ ] O app de teste compila com o sherpa-onnx 2.0.4 e fala uma frase no celular
+- [ ] Nenhum áudio é gravado em arquivo
+- [ ] Gate `build` passa sem falhas novas
+
+**Tests**: none
+**Gate**: build
+
+**Commit**: `feat(voz): escuta e fala locais no Android`
+
+---
+
+### T2: Baixar, conferir e apagar o pacote de voz
+
+**What**: Baixar, conferir e apagar o pacote de voz.
+**Where**: `shared/ai/models/voice-pack.ts`
+**Depends on**: T1
+**Reuses**: `shared/ai/models/downloads.ts`
+**Requirement**: VOZ-31, VOZ-32, VOZ-33, VOZ-34, VOZ-35, VOZ-36
+
+**Done when**:
+
+- [ ] Um download só para os arquivos de escuta e fala, com SHA-256
+- [ ] Gate `quick` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `feat(voz): pacote único de escuta e fala`
+
+---
+
+### T3: Oferecer escuta e fala por uma interface única
+
+**What**: Oferecer escuta e fala por uma interface única.
+**Where**: `shared/ai/speech/runtime.ts`
+**Depends on**: T2
+**Reuses**: `Result` e `getAvailableMemory`
+**Requirement**: VOZ-07, VOZ-10, VOZ-25, VOZ-26, VOZ-27, VOZ-28
+
+**Done when**:
+
+- [ ] A escolha entre o Parakeet e o Whisper sai da memória livre
+- [ ] A voz escolhida é guardada
+- [ ] Gate `quick` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `feat(voz): escolhe a escuta pela memória livre`
+
+---
+
+### T4: Encerrar o turno pelo texto e pelo silêncio
+
+**What**: Encerrar o turno pelo texto e pelo silêncio.
+**Where**: `features/voice/model/turn-detector.ts`
+**Depends on**: T3
+**Reuses**: `TurnDetector`
+**Requirement**: VOZ-17, VOZ-18, VOZ-39, VOZ-40, VOZ-47
+
+**Done when**:
+
+- [ ] Limites de 700 e 1.200 ms testados dos dois lados
+- [ ] Gate `quick` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `feat(voz): encerra a fala mais cedo quando a frase terminou`
+
+---
+
+### T5: Transcrever durante a pausa
+
+**What**: Transcrever durante a pausa.
+**Where**: `features/voice/service/microphone.ts`
+**Depends on**: T4
+**Reuses**: `listenForTurn`
+**Requirement**: VOZ-13, VOZ-15, VOZ-16, VOZ-19
+
+**Done when**:
+
+- [ ] Uma transcrição por vez; a de uma fala que continuou é descartada
+- [ ] Gate `quick` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `perf(voz): transcreve enquanto espera o fim da fala`
+
+---
+
+### T6: Preparar o texto para ser falado
+
+**What**: Preparar o texto para ser falado.
+**Where**: `features/voice/model/spoken-numbers.ts`
+**Depends on**: T5
+**Reuses**: `toSpeakable`
+**Requirement**: VOZ-09, VOZ-22, VOZ-49
+
+**Done when**:
+
+- [ ] Horas, datas, porcentagens, reais e números por extenso
+- [ ] A primeira frase pode terminar em vírgula
+- [ ] Gate `quick` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `feat(voz): lê números por extenso e começa a falar antes`
+
+---
+
+### T7: Gerar a próxima frase enquanto a atual toca
+
+**What**: Gerar a próxima frase enquanto a atual toca.
+**Where**: `features/voice/service/speaker.ts`
+**Depends on**: T6
+**Reuses**: contrato `Speaker`
+**Requirement**: VOZ-02, VOZ-03, VOZ-04, VOZ-05, VOZ-06, VOZ-45
+
+**Done when**:
+
+- [ ] Só uma frase gerada adiante
+- [ ] Interromper para o som e descarta a fila
+- [ ] Gate `quick` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `perf(voz): gera a próxima frase durante a atual`
+
+---
+
+### T8: Ler a conversa ao abrir a tela de voz
+
+**What**: Ler a conversa ao abrir a tela de voz.
+**Where**: `shared/ai/text-generation/engine.ts`
+**Depends on**: T7
+**Reuses**: preparação entre mensagens
+**Requirement**: VOZ-20, VOZ-21, VOZ-48
+
+**Done when**:
+
+- [ ] O primeiro turno encontra a conversa lida
+- [ ] Gate `quick` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `perf(voz): prepara a conversa ao abrir a tela`
+
+---
+
+### T9: Ligar as peças na sessão de voz
+
+**What**: Ligar as peças na sessão de voz.
+**Where**: `features/voice/view-model/use-live-voice.ts`
+**Depends on**: T8
+**Reuses**: `LiveVoiceSession`
+**Requirement**: VOZ-23, VOZ-44, VOZ-46
+
+**Done when**:
+
+- [ ] Sair da tela cancela o trabalho e só depois libera os modelos
+- [ ] Gate `quick` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `feat(voz): conversa inteira com escuta e fala locais`
+
+---
+
+### T10: Escolher a voz, ouvir amostra e ver créditos
+
+**What**: Escolher a voz, ouvir amostra e ver créditos.
+**Where**: `features/voice/view/voice-settings.tsx`
+**Depends on**: T9
+**Reuses**: componentes de `controle`
+**Requirement**: VOZ-08, VOZ-37
+
+**Done when**:
+
+- [ ] Troca entre a voz feminina e a masculina, com amostra
+- [ ] Créditos e licenças do Parakeet e do Supertonic
+- [ ] Gate `quick` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `feat(voz): escolha da voz e créditos`
+
+---
+
+### T11: Medir o ciclo completo no aparelho
+
+**What**: Medir o ciclo completo no aparelho.
+**Where**: `scripts/perf/android.mjs`
+**Depends on**: T10
+**Reuses**: `perf:android --voice`
+**Requirement**: VOZ-11, VOZ-12, VOZ-24, VOZ-29, VOZ-30, VOZ-41, VOZ-42, VOZ-43
+
+**Done when**:
+
+- [ ] 3 rodadas dos três cenários e 20 turnos seguidos
+- [ ] Relatório em `evidence/` sem as gravações
+- [ ] Gate `full` passa sem falhas novas
+
+**Tests**: unit
+**Gate**: full
+
+**Commit**: `perf(voz): mede o ciclo completo no aparelho`
+
+---
+
+## Checks
+
+**C1** - A fala sai do Supertonic no app, sem o motor do Android (VOZ-01)
+Proof: `! grep -rn "expo-speech" app features shared package.json`
+
+**C2** - A primeira frase começa a ser gerada antes do fim da resposta (VOZ-02)
+Proof: run unit | (pass) live-voice-session > fala a primeira frase com a resposta ainda sendo escrita
+
+**C3** - Durante uma frase, a seguinte já é gerada (VOZ-03)
+Proof: run unit | (pass) speaker > gera a próxima frase enquanto a atual toca
+
+**C4** - As frases tocam na ordem escrita (VOZ-04)
+Proof: run unit | (pass) speaker > mantém a ordem quando a segunda fica pronta antes
+
+**C5** - Interromper para o som em até 300 ms e descarta a fila (VOZ-05)
+Proof: run unit | (pass) speaker > interromper para o som e descarta o resto
+
+**C6** - Uma falha na fala pausa a conversa com o aviso (VOZ-06)
+Proof: run unit | (pass) live-voice-session > pausa e avisa quando não consegue falar
+
+**C7** - A voz escolhida vale na próxima frase e fica guardada (VOZ-07)
+Proof: run unit | (pass) speech > usa e guarda a voz escolhida
+
+**C8** - Tocar para ouvir fala uma frase curta com aquela voz (VOZ-08)
+Proof: run unit | (pass) voice-settings > toca uma amostra da voz
+
+**C9** - Horas, datas, porcentagens, reais e números de 0 a 9.999 por extenso (VOZ-09)
+Proof: run unit | (pass) spoken-numbers > escreve por extenso o que a voz lê errado
+
+**C10** - Com o pacote e memória, a escuta é a completa (VOZ-10)
+Proof: run unit | (pass) speech > usa a escuta completa quando cabe
+
+**C11** - Nas três gravações há menos palavras erradas que no Whisper Base (VOZ-11)
+Proof: run voz | ✓ entende melhor que o Whisper Base
+
+**C12** - Falas de até 12 s são transcritas em até 2 s (VOZ-12)
+Proof: run voz | ✓ transcreve em até 2 s
+
+**C13** - Transcrição vazia mostra o aviso e volta a ouvir (VOZ-13)
+Proof: run unit | (pass) live-voice-session > pede para repetir quando não entende
+
+**C14** - O nativo não grava áudio em arquivo (VOZ-14)
+Proof: `! grep -nE "File\(|FileOutputStream|\.save\(" modules/ai-native/android/src/main/java/expo/modules/ainative/SpeechEngine.kt`
+
+**C15** - Uma pausa de 300 ms começa a transcrição com o microfone aberto (VOZ-15)
+Proof: run unit | (pass) microphone > começa a transcrever em 300 ms de pausa
+
+**C16** - Voltar a falar descarta a transcrição e continua o turno (VOZ-16)
+Proof: run unit | (pass) microphone > descarta a transcrição quando a fala continua
+
+**C17** - Frase terminada encerra com 700 ms (VOZ-17)
+Proof: run unit | (pass) turn-detector > encerra em 700 ms quando a frase terminou
+
+**C18** - Sem esse final, encerra só com 1.200 ms (VOZ-18)
+Proof: run unit | (pass) turn-detector > espera 1.200 ms quando a frase não terminou
+
+**C19** - O turno usa a transcrição já pronta (VOZ-19)
+Proof: run unit | (pass) microphone > aproveita a transcrição da pausa
+
+**C20** - Abrir a tela começa a leitura da conversa (VOZ-20)
+Proof: run unit | (pass) engine > lê a conversa antes da primeira fala
+
+**C21** - Depois da leitura, avalia só o que é novo mais 64 tokens (VOZ-21)
+Proof: run voz | ✓ turno por voz avalia só o que é novo
+
+**C22** - A primeira frase aceita vírgula a partir de 12 letras (VOZ-22)
+Proof: run unit | (pass) speech-text > começa a falar no primeiro trecho
+
+**C23** - A voz é carregada antes de mostrar que ouve (VOZ-23)
+Proof: run unit | (pass) use-live-voice > carrega a voz antes de ouvir
+
+**C24** - Mediana de até 5 s até o primeiro som nos três cenários (VOZ-24)
+Proof: run voz | ✓ começa a falar em até 5 s
+
+**C25** - O Parakeet só carrega com a memória dele, a da fala e mais 400 MB (VOZ-25)
+Proof: run unit | (pass) speech > exige 400 MB de folga
+
+**C26** - Sem memória e com Whisper, usa o Whisper e avisa (VOZ-26)
+Proof: run unit | (pass) speech > usa o Whisper quando a memória não basta
+
+**C27** - Sem memória e sem Whisper, mostra o bloqueio (VOZ-27)
+Proof: run unit | (pass) voice-models > bloqueia sem memória e sem Whisper
+
+**C28** - Fechar a tela libera escuta e fala em até 2 s (VOZ-28)
+Proof: run unit | (pass) speech > libera os modelos ao fechar
+
+**C29** - PSS de até 2.300 MB com os três modelos (VOZ-29)
+Proof: run voz | ✓ usa até 2.300 MB com os três modelos
+
+**C30** - Entre o turno 5 e o 20, a memória cresce no máximo 50 MB (VOZ-30)
+Proof: run voz | ✓ não acumula memória em 20 turnos
+
+**C31** - Um único download mostra o tamanho total antes (VOZ-31)
+Proof: run unit | (pass) voice-pack > soma o tamanho dos arquivos
+
+**C32** - O arquivo só é usado depois do SHA-256 (VOZ-32)
+Proof: run unit | (pass) voice-pack > confere o SHA-256 antes de usar
+
+**C33** - SHA-256 errado apaga o arquivo e devolve o aviso (VOZ-33)
+Proof: run unit | (pass) voice-pack > apaga o arquivo com erro
+
+**C34** - Tentar de novo baixa só o que falta (VOZ-34)
+Proof: run unit | (pass) voice-pack > baixa só o que falta
+
+**C35** - Sem espaço para o pacote mais 1 GB, avisa quanto falta (VOZ-35)
+Proof: run unit | (pass) voice-pack > avisa quando falta espaço
+
+**C36** - Apagar a voz apaga todos os arquivos (VOZ-36)
+Proof: run unit | (pass) voice-pack > apaga todos os arquivos
+
+**C37** - Os créditos e as regras de uso aparecem no app (VOZ-37)
+Proof: run unit | (pass) voice-settings > mostra créditos e licenças
+
+**C38** - A biblioteca é o sherpa-onnx 2, sem espeak-ng (VOZ-38)
+Proof: `grep -q "sherpa-onnx-static-link-onnxruntime:2\." modules/ai-native/android/build.gradle`
+
+**C39** - 10 s de ruído constante não abrem um turno (VOZ-39)
+Proof: run unit | (pass) turn-detector > ignora ruído constante
+
+**C40** - Com ruído, encerra em até 1.500 ms depois da última palavra (VOZ-40)
+Proof: run unit | (pass) turn-detector > encerra a fala com ruído ao fundo
+
+**C41** - O comando mede etapas e total em 3 rodadas (VOZ-41)
+Proof: run voz | ✓ mede os três cenários em 3 rodadas
+
+**C42** - O relatório traz memória e temperatura (VOZ-42)
+Proof: run voz | ✓ registra memória e temperatura
+
+**C43** - As gravações não estão no repositório (VOZ-43)
+Proof: `test -z "$(git ls-files | grep -iE "\.(wav|ogg)$")"`
+
+**C44** - Ir para segundo plano para o som e fecha o microfone (VOZ-44)
+Proof: run unit | (pass) use-live-voice > para ao ir para segundo plano
+
+**C45** - Perder o áudio para outro app para a fala e pausa (VOZ-45)
+Proof: run unit | (pass) speaker > pausa quando outro app toma o áudio
+
+**C46** - Sair da tela cancela antes de liberar (VOZ-46)
+Proof: run unit | (pass) speech > espera o trabalho terminar antes de liberar
+
+**C47** - Com 28 s, o turno se encerra (VOZ-47)
+Proof: run unit | (pass) turn-detector > encerra em 28 s
+
+**C48** - A voz espera a resposta do chat terminar (VOZ-48)
+Proof: run unit | (pass) use-live-voice > espera a resposta do chat
+
+**C49** - Trecho só com símbolos é pulado (VOZ-49)
+Proof: run unit | (pass) speech-text > pula o que não tem palavras
+
+---
+
+## Handoff
+
+**Dispatched:** nada em andamento
