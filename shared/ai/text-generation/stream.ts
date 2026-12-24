@@ -1,4 +1,4 @@
-import type { LlamaContext } from "llama.rn";
+import type { LlamaContext, NativeCompletionResult, TokenData } from "llama.rn";
 import { aiDebug, aiInfo } from "../log";
 import { STOP_WORDS } from "./constants";
 import { ThinkTagParser } from "./think-tag-parser";
@@ -21,7 +21,6 @@ export function createAccumulator(): StreamAccumulator {
     text: "",
     reasoning: "",
     toolCalls: [],
-    seenToolCallIds: new Set(),
     ttftMs: null,
     startTime: Date.now(),
   };
@@ -64,15 +63,6 @@ export function createStreamConfig(
   return streamConfig;
 }
 
-interface TokenData {
-  token: string;
-  reasoning_content?: string;
-  tool_calls?: {
-    id?: string;
-    function: { name: string; arguments: string };
-  }[];
-}
-
 export function processTokenChunk(
   tokenData: TokenData,
   accumulator: StreamAccumulator,
@@ -92,18 +82,6 @@ export function processTokenChunk(
   if (reasoningContent) {
     accumulator.reasoning += reasoningContent;
     events.push({ type: "thinking", token: reasoningContent });
-  }
-
-  // Check for tool calls in token data
-  if (tokenData.tool_calls && tokenData.tool_calls.length > 0) {
-    const newCalls = detectToolCalls(
-      tokenData.tool_calls,
-      accumulator.seenToolCallIds,
-    );
-    for (const call of newCalls) {
-      accumulator.toolCalls.push(call);
-      events.push({ type: "tool_call", call });
-    }
   }
 
   // Split text into answer and <think> reasoning
@@ -133,26 +111,21 @@ function appendParsed(
   return events;
 }
 
-interface RawTimings {
-  prompt_n?: number;
-  predicted_n?: number;
-  predicted_ms?: number;
-  prompt_ms?: number;
-}
-
 export function collectOutput(
   accumulator: StreamAccumulator,
-  timingsData?: RawTimings,
+  result: Partial<NativeCompletionResult>,
 ): CompletionOutput {
-  const timings: CompletionTimings | null = timingsData
+  const raw = result.timings;
+  const timings: CompletionTimings | null = raw
     ? {
-        promptTokens: timingsData.prompt_n ?? 0,
-        generatedTokens: timingsData.predicted_n ?? 0,
-        totalMs: (timingsData.predicted_ms ?? 0) + (timingsData.prompt_ms ?? 0),
-        tokensPerSecond:
-          timingsData.predicted_ms && timingsData.predicted_n
-            ? (timingsData.predicted_n / timingsData.predicted_ms) * 1000
-            : 0,
+        promptTokens: raw.prompt_n,
+        // raw.cache_n counts the whole cache here, new tokens included
+        cachedTokens: Math.max(0, (result.tokens_evaluated ?? 0) - raw.prompt_n),
+        generatedTokens: raw.predicted_n,
+        totalMs: raw.predicted_ms + raw.prompt_ms,
+        tokensPerSecond: raw.predicted_ms
+          ? (raw.predicted_n / raw.predicted_ms) * 1000
+          : 0,
         timeToFirstToken: accumulator.ttftMs ?? 0,
       }
     : null;
@@ -171,7 +144,6 @@ export async function runStream(
   options: GenerateOptions,
   config: ContextConfig,
   toolDefinitions?: unknown[],
-  onStop?: (stop: () => void) => void,
 ): Promise<Result<CompletionOutput>> {
   const accumulator = createAccumulator();
   const thinkParser = new ThinkTagParser();
@@ -189,10 +161,16 @@ export async function runStream(
   });
 
   try {
-    const { promise, stop } = await context.parallel.completion(
-      streamConfig,
-      (_slotId: number, tokenData: TokenData) => {
-        if (options.abortSignal?.aborted) return;
+    const stop = () => void context.stopCompletion();
+    options.abortSignal?.addEventListener("abort", stop, { once: true });
+
+    const result = await context
+      .completion(streamConfig, (tokenData) => {
+        if (options.abortSignal?.aborted) {
+          // An abort before the engine starts is lost, so ask again
+          stop();
+          return;
+        }
 
         const events = processTokenChunk(
           tokenData,
@@ -204,25 +182,8 @@ export async function runStream(
         for (const event of events) {
           options.onEvent?.(event);
         }
-      },
-    );
-
-    // Expose stop function to the engine
-    if (onStop) {
-      onStop(stop);
-    }
-
-    // Store stop function for external access (engine sets this)
-    if (options.abortSignal) {
-      const abortHandler = () => {
-        stop();
-      };
-      options.abortSignal.addEventListener("abort", abortHandler, {
-        once: true,
-      });
-    }
-
-    const result = await promise;
+      })
+      .finally(() => options.abortSignal?.removeEventListener("abort", stop));
 
     if (options.abortSignal?.aborted) {
       return fail("ABORTED", "Generation aborted");
@@ -233,27 +194,17 @@ export async function runStream(
       options.onEvent?.(event);
     }
 
-    // Prefer final result tool_calls over streamed ones
-    const finalToolCalls = result.tool_calls as
-      | { id?: string; function: { name: string; arguments: string } }[]
-      | undefined;
-
-    if (finalToolCalls && finalToolCalls.length > 0) {
-      const newCalls = detectToolCalls(
-        finalToolCalls,
-        accumulator.seenToolCallIds,
-      );
-      for (const call of newCalls) {
-        accumulator.toolCalls.push(call);
-      }
-    }
-
-    const output = collectOutput(
-      accumulator,
-      result.timings as RawTimings | undefined,
+    // While streaming, a call has partial arguments and no id, so only the
+    // final list is used
+    accumulator.toolCalls.push(
+      ...detectToolCalls(result.tool_calls, new Set()),
     );
 
+    const output = collectOutput(accumulator, result);
+
     aiInfo("STREAM:done", `tokens=${output.timings?.generatedTokens ?? 0}`, {
+      cachedTokens: output.timings?.cachedTokens,
+      promptTokens: output.timings?.promptTokens,
       textLen: output.text.length,
       toolCalls: output.toolCalls.length,
       hasReasoning: !!output.reasoning,
