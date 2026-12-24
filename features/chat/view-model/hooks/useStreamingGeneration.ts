@@ -26,7 +26,11 @@ type PromptMessage = Pick<
 /** What the app decided before the model: its own answer, or a new prompt. */
 export type Prepared =
   | { answer: string }
-  | { messages: PromptMessage[]; tools?: ToolDefinitionForEngine[] };
+  | {
+      messages: PromptMessage[];
+      tools?: ToolDefinitionForEngine[];
+      enableThinking?: boolean;
+    };
 
 interface GenerateOptions {
   modelId: string;
@@ -99,7 +103,11 @@ export function useStreamingGeneration() {
       const result = await getTextEngine().generate(
         toEngineMessages(prepared.messages),
         buildEngineOptions(
-          { ...options, tools: prepared.tools },
+          {
+            ...options,
+            tools: prepared.tools,
+            enableThinking: prepared.enableThinking ?? options.enableThinking,
+          },
           abortController,
           base,
           contentRef,

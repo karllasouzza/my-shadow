@@ -145,7 +145,11 @@ export function useChat() {
           if (!action) return { messages: prompt, tools };
           if (action.kind === "answer") return { answer: action.text };
           // What the app already found leaves no reason to offer the tools.
-          return { messages: withLastMessage(prompt, action.prompt) };
+          // Thinking took minutes on the phone, for text that is already there.
+          return {
+            messages: withLastMessage(prompt, action.prompt),
+            enableThinking: false,
+          };
         },
         onComplete: (text, reasoning, messageId, timings) => {
           const assistantMessage = createChatMessage(

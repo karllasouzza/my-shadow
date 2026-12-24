@@ -71,6 +71,23 @@ describe("arquivos", () => {
     );
   });
 
+  test("em uma planilha, o trecho é a linha certa, com o cabeçalho", async () => {
+    toolResult = {
+      success: true,
+      data: {
+        name: "gastos.xlsx",
+        text: "Gastos\nMês | Mercado\njaneiro | 812\nfevereiro | 933",
+        parts: 1,
+      },
+    };
+    const action = await ask(
+      "leia gastos.xlsx e diga quanto gastei no mercado em fevereiro",
+    );
+    expect((action as { ending: string }).ending).toBe(
+      "\n\n> Mês | Mercado  \n> fevereiro | 933\n\n_Arquivo: gastos.xlsx_",
+    );
+  });
+
   test("sobre saúde, mostra o trecho sem o modelo", async () => {
     toolResult = {
       success: true,
@@ -83,7 +100,7 @@ describe("arquivos", () => {
     const action = await runAppAction(messages, "c1", true);
     expect(action).toMatchObject({ kind: "answer" });
     expect((action as { text: string }).text).toContain(
-      "> Zuripex\n> 1 por dia\n\n_Arquivo: receita.pdf_",
+      "> Zuripex  \n> 1 por dia\n\n_Arquivo: receita.pdf_",
     );
     for (const content of [
       "posso tomar ibuprofeno?",
