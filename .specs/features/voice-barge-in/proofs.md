@@ -1,9 +1,9 @@
 # voice-barge-in proofs
 
-**HEAD**: db2d3e5
+**HEAD**: bf6fdbe
 **Tree**: dirty - docs/ROADMAP-DETAILED.md, docs/ROADMAP-SHARED-REFACTOR.md, docs/roadmap/
 **Shell**: /bin/sh
-**Result**: 14 pass, 0 fail
+**Result**: 16 pass, 0 fail
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -20,6 +20,8 @@
 | C11 | `run voz / (pass) voice-screens > encerra ao lado de pausar (INT-11)` | pass |
 | C12 | `run voz / (pass) microphone > desligado pela pessoa > não fica gravando quando é desligado enquanto abre (INT-` | pass |
 | C13 | `run voz / (pass) microphone > desligado pela pessoa > para de gravar e volta na mesma escuta (INT-12, INT-13)` | pass |
+| C14 | `run voz / (pass) falar por cima da Sombra > continua a fala do mesmo ponto depois de pausar (INT-14)` | pass |
+| C15 | `run voz / (pass) falar por cima da Sombra > pausa no mesmo ponto quando a pessoa pede (INT-15)` | pass |
 | Build | `npx tsc --noEmit` | pass |
 
 ## Output
@@ -38,8 +40,8 @@
  tests/setup.ts                              |    0.00 |   21.05 | 12-19,23-31,40-47,51-55,60-62,66-79,85-96
 ---------------------------------------------|---------|---------|-------------------
 
- 158 pass
+ 168 pass
  0 fail
- 551 expect() calls
-Ran 158 tests across 18 files. [9.72s]
+ 591 expect() calls
+Ran 168 tests across 18 files. [13.48s]
 ```
