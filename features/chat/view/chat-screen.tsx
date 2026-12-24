@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import chatState$ from "@/database/chat";
 import ChatBottomBar from "@/features/chat/components/chat-bottom-bar";
+import type { ChatActivity } from "@/features/chat/components/chat-cat";
+import type { StreamingMessage } from "@/features/chat/view-model/hooks/useStreamingGeneration";
 import { ChatOptions } from "@/features/chat/components/chat-options";
 import {
   leaveConversation,
@@ -19,6 +21,14 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MessagesList } from "../components/messages-list";
 import { WebSearchConsent } from "../components/web-search-consent";
+
+function answerActivity(
+  answer: StreamingMessage | null,
+): ChatActivity | undefined {
+  if (!answer) return undefined;
+  if (answer._isUsingTool) return "searching";
+  return answer.content ? "writing" : "thinking";
+}
 
 function conversationExists(id: string): boolean {
   return !!chatState$.conversations.peek()?.[id];
@@ -142,6 +152,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
           isModelReady={chat.isModelReady}
           isModelLoading={chat.isModelLoading}
           hasContent={chat.hasContent}
+          answerActivity={answerActivity(chat.streamingMessage)}
           onVoiceConversation={handleVoiceConversation}
         />
       </ScreenContainer>

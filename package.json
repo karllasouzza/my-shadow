@@ -133,6 +133,7 @@
   ],
   "private": true,
   "patchedDependencies": {
-    "whisper.rn@0.5.5": "patches/whisper.rn@0.5.5.patch"
+    "whisper.rn@0.5.5": "patches/whisper.rn@0.5.5.patch",
+    "react-native-markdown-stream@0.1.4": "patches/react-native-markdown-stream@0.1.4.patch"
   }
 }

@@ -15,6 +15,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 export interface StreamingMessage extends ChatMessage {
   _isStreaming: true;
+  /** Waiting for a tool, such as the web search, before writing on. */
+  _isUsingTool?: boolean;
 }
 
 interface GenerateOptions {
@@ -188,8 +190,9 @@ function buildEngineOptions(
     onToolExecutionStart: () => {
       setStreaming({
         ...base,
-        content: contentRef.current + "\n\n[⚙️ Executando ferramenta...]",
+        content: contentRef.current,
         reasoning_content: reasoningRef.current || undefined,
+        _isUsingTool: true,
       });
     },
   };
