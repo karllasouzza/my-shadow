@@ -14,6 +14,8 @@ export interface Model {
   tags?: string[];
   supportsReasoning?: boolean; // LLM only
   modelType: ModelType; // discriminator
+  /** The license forbids commercial use, so the app no longer offers it. */
+  isResearchOnly?: true;
 }
 
 export type WhisperModel = Omit<

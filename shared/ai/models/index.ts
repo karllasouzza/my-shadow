@@ -1,4 +1,4 @@
-export { findModelById, getAllModels } from "./catalog";
+export { findModelById, getAllModels, getOfferedModels } from "./catalog";
 export {
   downloadModelById,
   getDownloadedModels,

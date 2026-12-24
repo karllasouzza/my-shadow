@@ -18,6 +18,7 @@ const MODEL_CATALOG: Model[] = [
   },
   {
     id: "sabia-7b",
+    isResearchOnly: true,
     displayName: "Sabiá 7B",
     description:
       "Um dos primeiros grandes modelos de linguagem treinados especificamente para o português. Requer 8GB+ de RAM.",
@@ -80,6 +81,7 @@ const MODEL_CATALOG: Model[] = [
   },
   {
     id: "qwen2.5-3b-instruct",
+    isResearchOnly: true,
     displayName: "Qwen 2.5",
     description:
       "Modelo de maior qualidade, recomendado para dispositivos com 8GB+ de RAM.",
@@ -316,6 +318,13 @@ const MODEL_CATALOG: Model[] = [
 
 export function getAllModels(): Model[] {
   return [...MODEL_CATALOG];
+}
+
+/** What can be downloaded, plus what the person already has. */
+export function getOfferedModels(downloadedIds: readonly string[]): Model[] {
+  return MODEL_CATALOG.filter(
+    ({ id, isResearchOnly }) => !isResearchOnly || downloadedIds.includes(id),
+  );
 }
 
 export function findModelById(id: string): Model | undefined {
