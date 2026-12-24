@@ -1,4 +1,4 @@
-// bun run perf:android [--rounds 3] [--out report.json] [--model file.gguf]
+// bun run perf:android [--rounds 3] [--out report.json] [--model file.gguf] [--voice]
 //
 // Measures the test version of the app on the connected phone. It never opens,
 // changes or reads the real app; it only confirms that it stayed the same.
@@ -11,6 +11,7 @@ import { evaluate, summarize } from "./report.mjs";
 
 const PACKAGE = "com.myshadow.app.perf";
 const REAL_PACKAGE = "com.myshadow.app";
+const PHONE_FOLDER = "/data/local/tmp/my-shadow-perf";
 const PHONE_MODEL = "/data/local/tmp/my-shadow-perf/model.gguf";
 const STEP_TIMEOUT_MS = 15 * 60_000;
 const COOL_DOWN_MS = 20_000;
@@ -20,6 +21,7 @@ const { values: options } = parseArgs({
     rounds: { type: "string", default: "3" },
     out: { type: "string", default: "perf-android.json" },
     model: { type: "string" },
+    voice: { type: "boolean" },
   },
 });
 const rounds = Number(options.rounds);
@@ -76,7 +78,7 @@ async function run(step, onEvent) {
   );
   const timeout = setTimeout(() => log.kill(), STEP_TIMEOUT_MS);
   try {
-    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}`;
+    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}&folder=${encodeURIComponent(PHONE_FOLDER)}`;
     shell(`am start -a android.intent.action.VIEW -d '${link}' ${PACKAGE}`);
     for await (const line of createInterface({ input: log.stdout })) {
       const json = line.match(/PERF (\{.*\})/)?.[1];
@@ -132,6 +134,17 @@ const collect = (round) => (event) => {
       `${measurement.endTemperature} °C`,
   );
 };
+
+if (options.voice) {
+  const results = [];
+  await run("voice", (event) => {
+    results.push({ ...event, ...memory(), temperature: temperature() });
+    console.log(JSON.stringify(event));
+  });
+  finished = true;
+  writeFileSync(options.out, `${JSON.stringify(results, null, 2)}\n`);
+  process.exit();
+}
 
 for (let round = 1; round <= rounds; round++) {
   if (round > 1) await sleep(COOL_DOWN_MS);

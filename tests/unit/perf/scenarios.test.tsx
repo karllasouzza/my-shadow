@@ -29,6 +29,8 @@ mock.module("@/components/ui/text", () => ({
 mock.module("expo-file-system", () => ({ File: class {} }));
 mock.module("@/shared/ai/text-generation", () => ({ getTextEngine() {} }));
 mock.module("@/shared/ai/tools", () => ({ webSearchDefinition: {} }));
+// The voice step needs the native models of the phone
+mock.module("@/features/perf/voice-scenarios", () => ({ runVoice() {} }));
 
 const { runChecks, runReopened, runSession } =
   await import("@/features/perf/scenarios");
