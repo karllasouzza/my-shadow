@@ -77,6 +77,11 @@ export const ControlScreen = observer(function ControlScreen() {
           onPress={() => router.push("/models")}
         />
         <Row
+          title="Voz da Sombra"
+          description="Escolher a voz das conversas faladas"
+          onPress={() => router.push("/voz")}
+        />
+        <Row
           title="Pesquisa na web"
           description="Mostro o texto e pergunto antes de cada busca"
         />

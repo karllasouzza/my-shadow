@@ -18,7 +18,9 @@ mock.module("@/modules/ai-native", () => ({
       calls.push(`load ${path}`);
       if (breaksSpeaking) throw new Error("broken file");
     },
-    transcribe: async (pcm: Uint8Array) => `full ${pcm.length}`,
+    async transcribe(pcm: Uint8Array) {
+      return `full ${pcm.length}`;
+    },
     stopSpeaking: () => calls.push("stop"),
     async endSpeaking() {},
     async releaseSpeech() {
@@ -64,7 +66,7 @@ mock.module("@/shared/ai/stt", () => ({
   }),
 }));
 
-const { loadSpeech, releaseSpeech, transcribe } =
+const { loadSpeaking, loadSpeech, releaseSpeech, transcribe } =
   await import("@/shared/ai/speech");
 
 const audio = new Int16Array(8);
@@ -163,5 +165,13 @@ describe("speech", () => {
       "load speaking",
       "release",
     ]);
+  });
+
+  it("abre só a fala para ouvir uma amostra", async () => {
+    expect((await loadSpeaking()).success).toBe(true);
+    expect(calls).toEqual(["load speaking"]);
+    // The conversation does not open it twice
+    await loadSpeech();
+    expect(calls).toEqual(["load speaking", "load listening"]);
   });
 });

@@ -1,3 +1,4 @@
+import { VOICE_PACK_BYTES } from "@/shared/ai/models";
 import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -52,10 +53,9 @@ const BLOCKERS: Record<
     action: "Escolher modelo",
   },
   voice: {
-    title: "Ainda não sei ouvir",
-    message:
-      "Baixe um modelo de voz para eu entender sua fala dentro do celular. O Whisper Tiny é o mais leve.",
-    action: "Escolher modelo de voz",
+    title: "Ainda não tenho voz",
+    message: `Baixe a escuta e a voz uma vez, ${Math.round(VOICE_PACK_BYTES / 1024 ** 2)} MB, para conversarmos sem internet.`,
+    action: "Ver o download",
   },
   memory: {
     title: "Falta memória livre",

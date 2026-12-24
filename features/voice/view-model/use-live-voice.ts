@@ -177,7 +177,10 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       if (AppState.currentState === "background") {
         setState(session.getState());
       } else {
-        session.start(question);
+        session.start(
+          question,
+          models.listening === "light" ? NOTICES.lightListening : null,
+        );
       }
     };
 

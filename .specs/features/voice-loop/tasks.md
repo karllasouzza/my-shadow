@@ -289,9 +289,9 @@ T11 → T12
 
 **Done when**:
 
-- [ ] Troca entre a voz feminina e a masculina, com amostra
-- [ ] Créditos e licenças do Parakeet e do Supertonic
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Troca entre a voz feminina e a masculina, com amostra
+- [x] Créditos e licenças do Parakeet e do Supertonic
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
@@ -459,7 +459,7 @@ Proof: run unit | (pass) use-live-voice > para ao ir para segundo plano
 Proof: run unit | (pass) speaker > pausa quando outro app toma o áudio
 
 **C46** - Sair da tela cancela antes de liberar (VOZ-46)
-Proof: run unit | (pass) speech > espera o trabalho terminar antes de liberar
+Proof: run unit | (pass) use-live-voice > cancela o trabalho antes de liberar os modelos ao sair
 
 **C47** - Com 28 s, o turno se encerra (VOZ-47)
 Proof: run unit | (pass) turn-detector > encerra em 28 s

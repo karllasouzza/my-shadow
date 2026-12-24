@@ -49,6 +49,7 @@ export const NOTICES = {
   microphone: "Não consegui usar o microfone.",
   transcription: "Não consegui entender o áudio.",
   reply: "Não consegui responder agora.",
+  lightListening: "Pouca memória livre. Posso entender um pouco pior.",
   speech: "Não consegui falar em voz alta. O texto ficou na tela.",
 } as const;
 
@@ -74,11 +75,11 @@ export class LiveVoiceSession {
   }
 
   /** `opening` is said aloud before the first turn. */
-  start(opening?: string): void {
+  start(opening?: string, notice: string | null = null): void {
     if (this.run) return;
     const run = new AbortController();
     this.run = run;
-    void this.loop(run.signal, opening);
+    void this.loop(run.signal, opening, notice);
   }
 
   /** Closes the microphone and stops the voice until `start`. */
@@ -107,7 +108,11 @@ export class LiveVoiceSession {
     this.deps.onChange(this.state);
   }
 
-  private async loop(signal: AbortSignal, opening?: string): Promise<void> {
+  private async loop(
+    signal: AbortSignal,
+    opening: string | undefined,
+    notice: string | null,
+  ): Promise<void> {
     if (opening) {
       this.update({ phase: "speaking", reply: opening, notice: null });
       const spoken = await this.speak(opening);
@@ -115,7 +120,6 @@ export class LiveVoiceSession {
       if (!spoken) return this.pause(NOTICES.speech);
     }
 
-    let notice: string | null = null;
     while (!signal.aborted) {
       this.update({ phase: "listening", notice });
 
