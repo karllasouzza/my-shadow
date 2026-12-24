@@ -51,6 +51,10 @@ class FeedRulesTest {
     assertEquals(0, session.videos)
     session.onFeed(8_000, null, classify(shorts)!!.passedVideo)
     assertEquals(1, session.videos)
+    assertEquals(
+      FeedMatch(FeedKind.SHORT_VIDEO, null, passedVideo = true),
+      classify(shorts.copy(viewIds = listOf("reel_player_underlay"))),
+    )
   }
 
   @Test

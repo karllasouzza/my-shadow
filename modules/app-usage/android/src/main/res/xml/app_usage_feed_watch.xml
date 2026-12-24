@@ -3,11 +3,14 @@
   packageNames começa em um pacote que não existe: sem essa lista o Android
   entregaria eventos de todos os apps. O serviço troca a lista pelos apps
   escolhidos assim que conecta (ver FeedWatchService.applyChosenApps).
+
+  flagIncludeNotImportantViews: sem ela o YouTube não entrega nenhuma rolagem dos
+  Shorts (0 de 20 em um Xiaomi com Android 14; com ela, 15 de 15).
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
   android:accessibilityEventTypes="typeViewScrolled|typeWindowStateChanged"
   android:accessibilityFeedbackType="feedbackGeneric"
-  android:accessibilityFlags="flagReportViewIds"
+  android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
   android:canRetrieveWindowContent="true"
   android:description="@string/app_usage_service_description"
   android:notificationTimeout="150"
