@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "Teste scroll",
+    "name": "my-shadow",
     "slug": "my-shadow",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "scrollteste",
+    "scheme": "myshadow",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.myshadow.scrollteste"
+      "bundleIdentifier": "com.myshadow.app"
     },
     "android": {
-      "package": "com.myshadow.scrollteste",
+      "package": "com.myshadow.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
