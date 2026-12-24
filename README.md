@@ -1,6 +1,6 @@
 # My Shadow - Private Reflection Journal
 
-A local-first, privacy-preserving reflection and analysis application built with React Native, Expo, and local AI inference. All data remains on device with encrypted storage. No cloud sync or external API calls.
+A local-first, privacy-preserving reflection and analysis application built with React Native, Expo, and local AI inference. All data remains on device with encrypted storage. No cloud sync. The only text that can leave the device is a web search query, sent to DuckDuckGo after you see it and allow it, one search at a time.
 
 ## Get started
 

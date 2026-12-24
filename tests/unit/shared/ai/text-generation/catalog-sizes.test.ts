@@ -14,7 +14,7 @@ describe("MODEL_CATALOG", () => {
   it.each(MODEL_CATALOG.map((m) => [m.id, m] as const))(
     "%s tem tamanho em bytes compatível com o número de parâmetros",
     (_id, model) => {
-      const params = parseFloat(model.bytes) * 1e9;
+      const params = parseFloat(model.bytes ?? "") * 1e9;
 
       expect(Number.isInteger(model.fileSizeBytes)).toBe(true);
       expect(model.fileSizeBytes / params).toBeGreaterThan(0.4);
