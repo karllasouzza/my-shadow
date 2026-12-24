@@ -1,13 +1,15 @@
-// bun run perf:android [--rounds 3] [--out report.json] [--model file.gguf] [--voice] [--cat]
+// bun run perf:android [--rounds 3] [--out report.json] [--model file.gguf] [--cat]
+// bun run perf:android --voice --reference words.json [--out report.json]
 //
 // Measures the test version of the app on the connected phone. It never opens,
 // changes or reads the real app; it only confirms that it stayed the same.
 import { execFileSync, spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { evaluate, summarize } from "./report.mjs";
+import { evaluateVoice, voiceReport } from "./voice-report.mjs";
 
 const PACKAGE = "com.myshadow.app.perf";
 const REAL_PACKAGE = "com.myshadow.app";
@@ -22,6 +24,8 @@ const { values: options } = parseArgs({
     out: { type: "string", default: "perf-android.json" },
     model: { type: "string" },
     voice: { type: "boolean" },
+    // What was said in each recording; it stays out of the repository
+    reference: { type: "string" },
     cat: { type: "boolean" },
   },
 });
@@ -142,8 +146,13 @@ if (options.voice) {
     results.push({ ...event, ...memory(), temperature: temperature() });
     console.log(JSON.stringify(event));
   });
+  const reference = JSON.parse(readFileSync(options.reference, "utf8"));
+  const report = voiceReport(results, reference);
   finished = true;
-  writeFileSync(options.out, `${JSON.stringify(results, null, 2)}\n`);
+  writeFileSync(options.out, `${JSON.stringify(report, null, 2)}\n`);
+  for (const { name, ok, detail } of evaluateVoice(report)) {
+    console.log(`${ok ? "✓" : "✗"} ${name}: ${detail}`);
+  }
   process.exit();
 }
 

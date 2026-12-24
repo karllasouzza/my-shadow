@@ -31,7 +31,10 @@ mock.module("@/shared/memory", () => ({
   recall: (prompt: ChatMessage[]) => ({ messages: prompt, memoryIds: [] }),
 }));
 mock.module("@/shared/ai/text-generation", () => ({
-  getTextEngine: () => ({ getState: () => ({ modelId: "m" }) }),
+  getTextEngine: () => ({
+    getState: () => ({ modelId: "m" }),
+    prepareTools: async () => {},
+  }),
 }));
 mock.module("@/shared/ai/tools", () => ({
   webSearchDefinition: {},
@@ -55,7 +58,11 @@ mock.module("@/features/chat/view-model/hooks/useModelManager", () => ({
   useModelManager: () => ({ isReady: true, selectedId: "m" }),
 }));
 mock.module("@/features/chat/view-model/hooks/useStreamingGeneration", () => ({
-  useStreamingGeneration: () => ({ generate, clearStreamingState: () => {} }),
+  useStreamingGeneration: () => ({
+    generate,
+    clearStreamingState: () => {},
+    cut: { conversationId: null, messages: 0 },
+  }),
 }));
 
 const { useChat } = await import("@/features/chat/view-model/use-chat");

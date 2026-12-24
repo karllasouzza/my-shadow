@@ -1,114 +1,277 @@
-import { SentenceReader } from "@/features/voice/model/speech-text";
+import {
+  LiveVoiceSession,
+  type VoicePhase,
+} from "@/features/voice/model/live-voice-session";
+import {
+  FRAME_MS,
+  frameLevel,
+  SAMPLE_RATE,
+} from "@/features/voice/model/turn-detector";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
-import { getActiveContext, getWhisperRuntime } from "@/shared/ai/stt";
-import type { Message, TextEngine } from "@/shared/ai/text-generation";
+import { createEars } from "@/features/voice/service/microphone";
+import { createSpeaker } from "@/features/voice/service/speaker";
+import { transcribeTurn } from "@/features/voice/service/transcriber";
+import { getVoicePath } from "@/shared/ai/models";
+import { loadSpeech, releaseSpeech, transcribe } from "@/shared/ai/speech";
+import {
+  voiceCacheId,
+  type CompletionTimings,
+  type Message,
+  type TextEngine,
+} from "@/shared/ai/text-generation";
 import { Directory, File } from "expo-file-system";
 import * as text from "./conversation";
 import type { Emit } from "./scenarios";
 
 const WAV_HEADER_BYTES = 44;
+const FRAME_SAMPLES = (SAMPLE_RATE * FRAME_MS) / 1_000;
+const VOICE_LEVEL = 0.01;
 const REPLY_TOKENS = 96;
+const ROUNDS = 3;
+/** The person takes a while to start talking after opening a long chat. */
+const SCREEN_OPEN_MS = 20_000;
+const MANY_TURNS = 20;
+const TURN_TIMEOUT_MS = 90_000;
 
 interface VoiceRun {
   engine: TextEngine;
   emit: Emit;
-  /** Folder on the phone with the `*.bin` models and the `*.wav` speeches. */
+  /** Folder on the phone with `voice/{listening,speaking}` and `*.wav`. */
   folder: string;
   pause: () => Promise<void>;
 }
 
-const filesIn = (folder: string, extension: string) =>
-  new Directory(`file://${folder}`)
-    .list()
-    .filter((entry): entry is File => entry instanceof File)
-    .filter((file) => file.name.endsWith(extension))
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-/** Each part of a spoken turn on its own, to know where the time goes. */
-export async function runVoice(run: VoiceRun): Promise<void> {
-  await measureTranscription(run);
-  await measureReply(run);
+interface Speech {
+  name: string;
+  audio: Int16Array;
 }
 
-async function measureTranscription({ emit, folder, pause }: VoiceRun) {
-  const speeches = await Promise.all(
-    filesIn(folder, ".wav").map(async (file) => ({
-      name: file.name,
-      audio: (await file.bytes()).slice(WAV_HEADER_BYTES).buffer,
-    })),
-  );
-  for (const model of filesIn(folder, ".bin")) {
-    const loading = performance.now();
-    const loaded = await getWhisperRuntime().loadModel(
-      model.name,
-      `${folder}/${model.name}`,
-    );
-    if (!loaded.success) throw new Error(loaded.error.message);
-    emit({
-      event: "check",
-      name: `carga ${model.name}`,
-      value: { ms: Math.round(performance.now() - loading) },
-    });
-    await pause(); // the script reads the memory with both models
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-    const context = getActiveContext();
-    if (!context.success) throw new Error(context.error.message);
-    for (const maxThreads of [4, 2]) {
-      for (const { name, audio } of speeches) {
-        const start = performance.now();
-        const { result } = await context.data.transcribeData(audio, {
-          language: "pt",
-          maxThreads,
-        }).promise;
-        emit({
-          event: "check",
-          name: `transcrição ${model.name} ${name} ${maxThreads} threads`,
-          value: {
-            ms: Math.round(performance.now() - start),
-            // 16 kHz, 2 bytes per sample
-            audioMs: Math.round(audio.byteLength / 32),
-            text: result,
-          },
-        });
-      }
+export async function runVoice(run: VoiceRun): Promise<void> {
+  copyVoice(run.folder);
+  const speeches = await readSpeeches(run.folder);
+  await openSpeech(run);
+  await measureTranscription(run, speeches);
+  for (let round = 1; round <= ROUNDS; round++) {
+    await measureTurns(run, speeches, round);
+  }
+  await measureManyTurns(run, speeches[0]);
+  const start = Date.now();
+  await releaseSpeech();
+  run.emit({ event: "check", name: "fechar", value: { ms: since(start) } });
+  await run.pause(); // the script reads the memory
+}
+
+const since = (start: number) => Date.now() - start;
+
+/** Puts the models where a download would, so the app runs as it always does. */
+function copyVoice(folder: string) {
+  for (const part of ["listening", "speaking"] as const) {
+    const target = new Directory(`file://${getVoicePath(part)}`);
+    target.create({ intermediates: true, idempotent: true });
+    for (const file of new Directory(`file://${folder}/voice/${part}`).list()) {
+      if (!(file instanceof File)) continue;
+      const copy = new File(target, file.name);
+      if (!copy.exists) file.copy(copy);
     }
   }
 }
 
-async function measureReply({ engine, emit }: VoiceRun) {
-  const chat: Message[] = [...text.history, text.longQuestion];
-  const cases: [string, Message[]][] = [
-    ["conversa nova", [text.shortQuestion]],
-    ["conversa longa", chat],
-  ];
-  for (const [name, messages] of cases) {
-    const reader = new SentenceReader();
-    const start = performance.now();
-    let written = "";
-    let firstTokenMs = 0;
-    let firstSentenceMs = 0;
-    const result = await engine.generate(toVoiceMessages(messages), {
-      temperature: 0,
-      maxTokens: REPLY_TOKENS,
-      onEvent: (event) => {
-        if (event.type !== "text") return;
-        firstTokenMs ||= performance.now() - start;
-        written += event.token;
-        if (reader.read(written).length > 0) {
-          firstSentenceMs ||= performance.now() - start;
-        }
-      },
-    });
-    if (!result.success) throw new Error(result.error.message);
+async function readSpeeches(folder: string): Promise<Speech[]> {
+  const files = new Directory(`file://${folder}`)
+    .list()
+    .filter((entry): entry is File => entry instanceof File)
+    .filter((file) => file.name.endsWith(".wav"))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return Promise.all(
+    files.map(async (file) => ({
+      name: file.name,
+      audio: new Int16Array(
+        (await file.bytes()).slice(WAV_HEADER_BYTES).buffer,
+      ),
+    })),
+  );
+}
+
+async function openSpeech({ emit, pause }: VoiceRun) {
+  const start = Date.now();
+  const loaded = await loadSpeech();
+  if (!loaded.success) throw new Error(loaded.error.message);
+  const value = { ms: since(start), listening: loaded.data };
+  emit({ event: "check", name: "abrir escuta e fala", value });
+  await pause();
+}
+
+async function measureTranscription({ emit }: VoiceRun, speeches: Speech[]) {
+  for (const { name, audio } of speeches) {
+    const start = Date.now();
+    const heard = await transcribe(audio, new AbortController().signal);
     emit({
       event: "check",
-      name: `resposta por voz, ${name}`,
+      name: `transcrição ${name}`,
       value: {
-        firstTokenMs: Math.round(firstTokenMs),
-        firstSentenceMs: Math.round(firstSentenceMs),
-        ...result.data.timings,
-        text: written,
+        ms: since(start),
+        audioMs: Math.round((audio.length / SAMPLE_RATE) * 1_000),
+        text: heard,
       },
     });
   }
+}
+
+/** Plays a recording in place of the microphone, at the speed of speech. */
+function createRecording({ audio }: Speech) {
+  const recording = { speechEndedAt: 0 };
+  const silence = new Int16Array(FRAME_SAMPLES).fill(60);
+  const open = async (onFrame: (frame: Int16Array) => void) => {
+    let position = -5 * FRAME_SAMPLES; // the room before the voice
+    let lastVoice = 0;
+    for (let i = 0; i < audio.length; i += FRAME_SAMPLES) {
+      const level = frameLevel(audio.subarray(i, i + FRAME_SAMPLES));
+      if (level > VOICE_LEVEL) lastVoice = i;
+    }
+    const timer = setInterval(() => {
+      const hasAudio = position >= 0 && position + FRAME_SAMPLES < audio.length;
+      const frame = hasAudio
+        ? audio.slice(position, position + FRAME_SAMPLES)
+        : silence;
+      if (position === lastVoice) recording.speechEndedAt = Date.now();
+      position += FRAME_SAMPLES;
+      onFrame(frame);
+    }, FRAME_MS);
+    return () => clearInterval(timer);
+  };
+  return Object.assign(recording, { open });
+}
+
+interface Conversation {
+  id: string;
+  history: Message[];
+}
+
+/** One whole turn: the same pieces as the real screen, without the screen. */
+async function speakTurn(
+  { engine }: VoiceRun,
+  conversation: Conversation,
+  speech: Speech,
+) {
+  const recording = createRecording(speech);
+  const at: Partial<Record<VoicePhase | "text" | "sound", number>> = {};
+  let timings: CompletionTimings | null = null;
+  let newTokens = 0;
+  let finish = () => {};
+  const finished = new Promise<void>((resolve) => (finish = resolve));
+
+  const countTokens = async (content: string) =>
+    (await engine.getContext()!.tokenize(content)).tokens.length;
+
+  const ears = createEars(transcribeTurn, () => {}, recording.open);
+  const speaker = createSpeaker(
+    () => finish(),
+    (startedAt) => (at.sound ??= startedAt),
+  );
+  const session = new LiveVoiceSession({
+    listen: ears.listen,
+    transcribe: ears.understand,
+    reply: async (heard, signal, onText) => {
+      const lastAnswer = conversation.history.at(-1)?.content ?? "";
+      newTokens = (await countTokens(lastAnswer)) + (await countTokens(heard));
+      conversation.history.push({ role: "user", content: heard });
+      let written = "";
+      const result = await engine.generate(
+        toVoiceMessages(conversation.history as never),
+        {
+          conversationId: voiceCacheId(conversation.id),
+          enableThinking: false,
+          temperature: 0,
+          maxTokens: REPLY_TOKENS,
+          abortSignal: signal,
+          onEvent: (event) => {
+            if (event.type !== "text") return;
+            at.text ??= Date.now();
+            written += event.token;
+            onText(written);
+          },
+        },
+      );
+      if (!result.success) throw new Error(result.error.message);
+      timings = result.data.timings;
+      conversation.history.push({ role: "assistant", content: written });
+      return { success: true };
+    },
+    prepareSpeech: speaker.prepare,
+    speak: speaker.speak,
+    stopSpeaking: speaker.stop,
+    onChange: ({ phase }) => {
+      at[phase] ??= Date.now();
+      // Listening again, or stopped by a problem
+      if (at.thinking && (phase === "listening" || phase === "paused")) {
+        finish();
+      }
+    },
+  });
+  // Only the second time that it listens counts as the end
+  session.start();
+  await Promise.race([finished, wait(TURN_TIMEOUT_MS)]);
+  const problem = session.getState().notice;
+  session.pause();
+  if (!at.sound || !at.text || !at.thinking) {
+    throw new Error(`O turno não chegou à fala: ${problem ?? "sem aviso"}`);
+  }
+
+  const fromEnd = (time: number) => time - recording.speechEndedAt;
+  return {
+    understoodMs: fromEnd(at.thinking),
+    firstTextMs: fromEnd(at.text),
+    firstSoundMs: fromEnd(at.sound),
+    newTokens,
+    ...(timings as CompletionTimings | null),
+  };
+}
+
+async function open({ engine }: VoiceRun, { id, history }: Conversation) {
+  void engine.prepareConversation(toVoiceMessages(history as never), {
+    conversationId: voiceCacheId(id),
+    enableThinking: false,
+  });
+}
+
+async function measureTurns(run: VoiceRun, speeches: Speech[], round: number) {
+  const measure = async (
+    scenario: string,
+    conversation: Conversation,
+    speech: Speech,
+  ) => {
+    const value = await speakTurn(run, conversation, speech);
+    run.emit({ event: "check", name: `turno: ${scenario}`, value });
+    await run.pause();
+  };
+
+  const short: Conversation = { id: `voz-${round}`, history: [] };
+  await open(run, short);
+  await wait(2_000);
+  await measure("conversa nova", short, speeches[0]);
+  await measure("turno seguinte", short, speeches[1]);
+
+  const long = { id: `voz-longa-${round}`, history: [...text.history] };
+  await open(run, long);
+  await wait(SCREEN_OPEN_MS);
+  await measure("conversa longa", long, speeches[2]);
+
+  for (const { id } of [short, long]) await run.engine.forgetConversation(id);
+}
+
+/** The memory must not grow with the conversation. */
+async function measureManyTurns(run: VoiceRun, speech: Speech) {
+  const conversation: Conversation = { id: "voz-vinte", history: [] };
+  for (let turn = 1; turn <= MANY_TURNS; turn++) {
+    const { firstSoundMs } = await speakTurn(run, conversation, speech);
+    run.emit({
+      event: "check",
+      name: `vinte turnos: ${turn}`,
+      value: { firstSoundMs },
+    });
+    if (turn === 5 || turn === MANY_TURNS) await run.pause();
+  }
+  await run.engine.forgetConversation(conversation.id);
 }

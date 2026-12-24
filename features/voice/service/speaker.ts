@@ -16,8 +16,14 @@ interface Line {
   sound: Promise<number | null> | null;
 }
 
-/** `onLostAudio` is called when a call or another app takes the audio. */
-export function createSpeaker(onLostAudio: () => void): Speaker {
+/**
+ * `onLostAudio` is called when a call or another app takes the audio. `onSound`
+ * tells, after a sentence, the time when it began to be heard.
+ */
+export function createSpeaker(
+  onLostAudio: () => void,
+  onSound?: (startedAt: number) => void,
+): Speaker {
   /** The sentence being said and those after it, in order. */
   let lines: Line[] = [];
 
@@ -50,7 +56,9 @@ export function createSpeaker(onLostAudio: () => void): Speaker {
         if (sound === null) return;
         generate(lines[lines.indexOf(line) + 1]);
 
+        const asked = Date.now();
         const { startMs, lostAudio } = await play(sound);
+        if (startMs !== null) onSound?.(asked + startMs);
         if (lostAudio) return onLostAudio();
         const wasStopped = !lines.includes(line);
         if (startMs === null && !wasStopped) throw new Error("No sound");
