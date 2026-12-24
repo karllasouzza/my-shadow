@@ -1,0 +1,143 @@
+import { beforeEach, describe, expect, it, mock } from "bun:test";
+
+let emit: (base64: string) => void = () => {};
+mock.module("@fugood/react-native-audio-pcm-stream", () => ({
+  default: {
+    init: async () => {},
+    on: (_: string, listener: typeof emit) => {
+      emit = listener;
+      return { remove() {} };
+    },
+    start() {},
+    stop: async () => {},
+  },
+}));
+
+const { createEars } = await import("@/features/voice/service/microphone");
+
+const FRAME = 1_600;
+const settled = () => new Promise((resolve) => setTimeout(resolve, 1));
+
+/** Each frame is 100 ms. */
+async function hear(level: number, frames: number) {
+  const frame = new Int16Array(FRAME).fill(level * 32_768);
+  const base64 = Buffer.from(frame.buffer).toString("base64");
+  for (let i = 0; i < frames; i++) emit(base64);
+  await settled();
+}
+const talk = (frames: number) => hear(0.1, frames);
+const silence = (frames: number) => hear(0.003, frames);
+
+interface Job {
+  frames: number;
+  resolve: (text: string) => void;
+  reject: (error: Error) => void;
+}
+let jobs: Job[] = [];
+const transcribe = (audio: Int16Array) =>
+  new Promise<string>((resolve, reject) => {
+    jobs.push({ frames: audio.length / FRAME, resolve, reject });
+  });
+
+const signal = new AbortController().signal;
+async function open() {
+  const ears = createEars(transcribe, () => {});
+  const finish = new AbortController();
+  let turn: Int16Array | null | undefined;
+  void ears
+    .listen({ signal, finish: finish.signal, onSpeechStart() {} })
+    .then((audio) => (turn = audio));
+  await new Promise((resolve) => setTimeout(resolve, 310));
+  await silence(4);
+  return { ears, finish, turn: () => turn };
+}
+
+beforeEach(() => {
+  jobs = [];
+});
+
+describe("microphone", () => {
+  it("começa a transcrever em 300 ms de pausa", async () => {
+    const { turn } = await open();
+    await talk(10);
+    await silence(2);
+    expect(jobs).toHaveLength(0);
+    await silence(1);
+    expect(jobs).toHaveLength(1);
+    expect(turn()).toBeUndefined();
+    // 300 ms from before the voice, the speech and the pause
+    expect(jobs[0].frames).toBe(16);
+  });
+
+  it("descarta a transcrição quando a fala continua", async () => {
+    const { ears, turn } = await open();
+    await talk(10);
+    await silence(3);
+    await talk(5);
+    jobs[0].resolve("Hoje acordei.");
+    await settled();
+    await silence(8);
+    // A whole turn, not one cut at 700 ms by the discarded text
+    expect(turn()).toBeUndefined();
+    expect(jobs).toHaveLength(2);
+    jobs[1].resolve("Hoje acordei cedo e");
+    await silence(4);
+    expect(await ears.understand(turn()!, signal)).toBe("Hoje acordei cedo e");
+  });
+
+  it("aproveita a transcrição da pausa", async () => {
+    const { ears, turn } = await open();
+    await talk(10);
+    await silence(3);
+    jobs[0].resolve("Tudo bem?");
+    await settled();
+    await silence(4);
+    expect(turn()).toBeInstanceOf(Int16Array);
+    expect(await ears.understand(turn()!, signal)).toBe("Tudo bem?");
+    expect(jobs).toHaveLength(1);
+  });
+
+  it("faz uma transcrição por vez", async () => {
+    const { ears, turn } = await open();
+    await talk(10);
+    await silence(3);
+    await talk(5);
+    await silence(4);
+    expect(jobs).toHaveLength(1);
+    jobs[0].resolve("Só o começo.");
+    await settled();
+    expect(jobs).toHaveLength(2);
+    jobs[1].resolve("O começo e o fim.");
+    await silence(3);
+    expect(await ears.understand(turn()!, signal)).toBe("O começo e o fim.");
+  });
+
+  it("transcreve de novo quando a da pausa falha", async () => {
+    const { ears, turn } = await open();
+    await talk(10);
+    await silence(3);
+    jobs[0].reject(new Error("broken"));
+    await silence(9);
+    const text = ears.understand(turn()!, signal);
+    await settled();
+    expect(jobs).toHaveLength(2);
+    jobs[1].resolve("Tudo bem?");
+    expect(await text).toBe("Tudo bem?");
+  });
+
+  it("transcreve tudo quando a pessoa toca para terminar no meio da fala", async () => {
+    const { ears, finish, turn } = await open();
+    await talk(10);
+    await silence(3);
+    jobs[0].resolve("Só o começo e");
+    await talk(5);
+    finish.abort();
+    await settled();
+    const text = ears.understand(turn()!, signal);
+    await settled();
+    expect(jobs).toHaveLength(2);
+    expect(jobs[1].frames).toBe(21);
+    jobs[1].resolve("O começo e o fim.");
+    expect(await text).toBe("O começo e o fim.");
+  });
+});

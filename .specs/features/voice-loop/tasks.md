@@ -184,8 +184,8 @@ T11 → T12
 
 **Done when**:
 
-- [ ] Uma transcrição por vez; a de uma fala que continuou é descartada
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Uma transcrição por vez; a de uma fala que continuou é descartada
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

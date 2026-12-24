@@ -8,7 +8,7 @@ import {
   type VoiceState,
 } from "@/features/voice/model/live-voice-session";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
-import { listenForTurn } from "@/features/voice/service/microphone";
+import { createEars } from "@/features/voice/service/microphone";
 import { prepareSpeaker } from "@/features/voice/service/speaker";
 import { transcribeTurn } from "@/features/voice/service/transcriber";
 import {
@@ -147,14 +147,13 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       if (!active) return;
       if ("missing" in models) return setBlocker(models.missing);
 
+      const ears = createEars(transcribeTurn, (value) => level.set(value));
       const session = new LiveVoiceSession({
         listen: async (options) => {
           await setRecordingMode(true);
-          return listenForTurn(options, (value) => {
-            level.set(value);
-          });
+          return ears.listen(options);
         },
-        transcribe: transcribeTurn,
+        transcribe: ears.understand,
         reply,
         speak: async (sentence) => {
           await setRecordingMode(false);
