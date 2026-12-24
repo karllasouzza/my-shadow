@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_usage_service_label">Perceber a rolagem sem fim</string>
+  <string name="app_usage_service_description">Percebe quando você está rolando um feed sem fim, só nos apps que você escolheu, e avisa depois do tempo que você definiu. Não guarda textos, mensagens nem senhas, e nada sai do celular.</string>
+  <string name="app_usage_channel_name">Rolagem e apps esquecidos</string>
+  <string name="app_usage_channel_description">Avisos quando a rolagem se alonga ou um app que você quer usar ficou de lado</string>
+  <string name="app_usage_action_leave">Sair do feed</string>
+  <string name="app_usage_action_snooze">Mais 5 min</string>
+  <string name="app_usage_action_mute">Hoje não</string>
+  <string name="app_usage_action_open">Abrir %1$s</string>
+</resources>

@@ -46,6 +46,21 @@ module.exports = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        wall: {
+          DEFAULT: "hsl(var(--wall))",
+          foreground: "hsl(var(--wall-foreground))",
+        },
+        beam: "hsl(var(--beam))",
+        floor: "hsl(var(--floor))",
+        eye: {
+          DEFAULT: "hsl(var(--eye))",
+          foreground: "hsl(var(--eye-foreground))",
+        },
+      },
+      // Nomes das famílias registradas pelo expo-font em app.json.
+      fontFamily: {
+        sans: ["Instrument Sans"],
+        display: ["Gabarito"],
       },
       borderRadius: {
         lg: "var(--radius)",

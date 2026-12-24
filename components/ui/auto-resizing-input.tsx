@@ -64,7 +64,7 @@ const AutoResizingInput = React.forwardRef<TextInput, AutoResizingInputProps>(
         onKeyPress={handleKeyPress}
         onSubmitEditing={onSubmitEditing}
         style={{ height: Math.max(minHeight, height) }}
-        className={cn("text-base text-foreground", className)}
+        className={cn("font-sans text-base text-foreground", className)}
         {...props}
       />
     );

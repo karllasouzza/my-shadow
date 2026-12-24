@@ -1,3 +1,4 @@
+import { CatFigure } from "@/components/cat/cat-figure";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -28,14 +29,17 @@ export function WebSearchConsent() {
       }}
     >
       <AlertDialogContent>
+        <View className="items-center">
+          <CatFigure pose="searching" height={130} />
+        </View>
         <AlertDialogHeader>
-          <AlertDialogTitle>Pesquisar na web?</AlertDialogTitle>
+          <AlertDialogTitle>Isso eu só acho na web</AlertDialogTitle>
           <AlertDialogDescription>
-            A IA quer enviar este texto ao DuckDuckGo. O restante da conversa
-            continua no aparelho.
+            Para procurar, este texto sai do celular e vai para o DuckDuckGo. O
+            resto da conversa fica aqui.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <View className="bg-muted p-3 rounded-md">
+        <View className="bg-muted p-3 rounded-2xl">
           <Text>{String(request.params["query"] ?? "")}</Text>
         </View>
         <AlertDialogFooter>
