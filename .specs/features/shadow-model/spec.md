@@ -49,7 +49,7 @@ Meta do primeiro treino: 1.500 conversas. É um ponto de partida, próximo das 1
 | Conversas de várias mensagens, com lembranças como o app envia | 100 | Geradas, no formato exato do app |
 
 - **Quem gera:** um modelo aberto que permita esse uso, rodando no PC. Candidato: Gemma 4 26B A4B, Apache 2.0, 14,2 GB no menor formato de 4 bits. Exige o ok da Karlla para baixar, e a RAM livre precisa ser conferida.
-- **O Claude não escreve os exemplos.** Ele escreve os pedidos, os critérios e o filtro. Os termos da Anthropic restringem usar as respostas dele para treinar outros modelos; conferir antes de qualquer exceção.
+- **O Claude não escreve os exemplos.** A Anthropic não permite usar as respostas dele como alvo de treino de modelos de conversa ou de texto livre, sem autorização por escrito ([regra](https://support.claude.com/en/articles/12326764-can-i-use-my-outputs-to-train-an-ai-model.md)). Ele escreve a spec, os critérios de filtro e os testes. As falas de amostra mostradas à Karlla em 2026-12-24 são guia de tom e ficam fora dos dados.
 - **Discordar é parte dos dados** porque treinar só para ser caloroso piora o modelo: nesse mesmo artigo, os erros subiram cerca de 7 pontos, e mais quando a pessoa estava triste.
 - **Registro:** cada exemplo guarda origem, licença e modelo gerador.
 - **Separação:** nenhuma frase dos testes entra no treino. Um script confere trechos em comum.
@@ -80,7 +80,7 @@ Meta do primeiro treino: 1.500 conversas. É um ponto de partida, próximo das 1
 
 - O modelo é pequeno, e histórias longas podem continuar sem sentido mesmo depois do treino. A etapa 4 responde isso antes de mexer no app.
 - O modelo que gera os exemplos passa os defeitos dele adiante. Por isso a revisão e o filtro.
-- O tokenizador do Tucano 2 é próprio, e o conversor do llama.cpp pode não reconhecê-lo (SHM-01).
+- O tokenizador do Tucano 2 é próprio e exigiu um conversor adaptado. No PC, os tokens bateram com os do original em 400 textos (SHM-01).
 - O conjunto usado para ajustar o Tucano 2 é declarado Apache 2.0, mas a página não lista a licença de cada fonte.
 
 ## Sources
