@@ -11,7 +11,7 @@ export const scrollDisclosure = {
     "Para avisar quando a rolagem se alonga, a Sombra usa o serviço de acessibilidade do Android.",
   reads: [
     "Quando você rola a tela, só nos apps que você escolher.",
-    "O formato da lista que está rolando e se há um campo de texto na tela, para separar o feed das conversas.",
+    "O formato e o nome técnico da lista que está rolando, e se há um campo de texto na tela, para separar o feed das conversas.",
   ],
   neverKeeps:
     "A Sombra não guarda textos, mensagens, senhas nem imagens da tela.",
