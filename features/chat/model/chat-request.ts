@@ -248,11 +248,11 @@ export function questionIn(request: string): string {
 const LONG_TEXT = /\b(historias?|contos?|roteiros?)\b/;
 const SUMMARY = /\bresum\w*\b.*\bconversa\b/;
 
+export const asksForSummary = (request: string): boolean =>
+  SUMMARY.test(normalize(request));
+
 /** What to write, without the part about saving, which confuses the model. */
 export function writingPrompt(request: string): string {
-  if (SUMMARY.test(normalize(request))) {
-    return "Faça uma lista com todos os assuntos desta conversa, do primeiro ao último, com uma frase para cada um. Escreva só a lista.";
-  }
   const task = withoutEnd(
     request
       .replace(
@@ -264,6 +264,6 @@ export function writingPrompt(request: string): string {
       .replace(/^(?:guard|salv|anot|registr)\p{L}*/iu, "Escreva"),
   );
   return LONG_TEXT.test(normalize(task))
-    ? `${task}. Escreva pelo menos três parágrafos, com começo, meio e fim.`
+    ? `${task}. Escreva pelo menos três parágrafos, sem títulos.`
     : `${task}. Escreva só o texto, sem comentários.`;
 }

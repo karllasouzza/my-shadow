@@ -126,6 +126,25 @@ describe("documentos", () => {
     });
   });
 
+  test("o resumo guarda o que a pessoa contou, sem o modelo", async () => {
+    const request = "Faça um resumo desta conversa e guarde em um documento.";
+    expect(await ask(request)).toEqual({
+      kind: "answer",
+      text: "Ainda não há o que resumir nesta conversa.",
+      documentIds: undefined,
+    });
+    await ask(request, [
+      { role: "user", content: "Apresentei o projeto! A Bia me ajudou." },
+      { role: "assistant", content: "E o orçamento?" },
+      { role: "user", content: "Ainda não. Preciso marcar o dentista." },
+      { role: "user", content: "quais documentos você tem?" },
+    ]);
+    expect(docs.listDocuments()[0]).toMatchObject({
+      title: "Resumo da conversa",
+      text: "O que você contou, com as suas palavras:\n\n- Apresentei o projeto!\n- A Bia me ajudou.\n- Preciso marcar o dentista.",
+    });
+  });
+
   test("continuar acrescenta, sem mexer no que já existe", async () => {
     const id = create("O farol", "Parte um.");
     const action = await ask("continue a história do documento O farol");

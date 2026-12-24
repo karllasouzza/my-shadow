@@ -13,9 +13,12 @@ const lines = (count: number, text: string) =>
 
 const FILES: Record<string, string> = {
   "contrato_aluguel.docx": `CONTRATO DE LOCAÇÃO\n${lines(30, "O locatário cuida do imóvel e devolve as chaves no fim do prazo combinado.")}\n31. Multa por atraso no aluguel: 7% sobre o valor do mês, mais juros de 1% ao mês.\n${lines(20, "O locador faz os reparos da estrutura do imóvel quando for avisado por escrito.")}`,
-  "scan_0032.pdf": "Clínica Bicho Bom\nPaciente: gato Tobias, 4 anos\nA veterinária pediu o remédio Zuripex, um comprimido por dia, durante sete dias.\nRetorno em duas semanas.",
-  "gastos.xlsx": "Mês | Mercado | Aluguel | Lazer\njaneiro | 812 | 1500 | 155\nfevereiro | 933 | 1500 | 210\nmarço | 874 | 1550 | 98\n",
-  "notas_reuniao.txt": "Reunião de segunda. A equipe pediu mais prazo para o relatório. O gato da Ana apareceu na câmera.",
+  "scan_0032.pdf":
+    "Clínica Bicho Bom\nPaciente: gato Tobias, 4 anos\nA veterinária pediu o remédio Zuripex, um comprimido por dia, durante sete dias.\nRetorno em duas semanas.",
+  "gastos.xlsx":
+    "Mês | Mercado | Aluguel | Lazer\njaneiro | 812 | 1500 | 155\nfevereiro | 933 | 1500 | 210\nmarço | 874 | 1550 | 98\n",
+  "notas_reuniao.txt":
+    "Reunião de segunda. A equipe pediu mais prazo para o relatório. O gato da Ana apareceu na câmera.",
 };
 
 mock.module("@/database/documents", () => ({
@@ -34,7 +37,8 @@ mock.module("@/shared/ai/log", () => ({
   aiDebug: () => {},
 }));
 
-const { createFileTools } = await import("@/shared/ai/tools/handlers/device-files");
+const { createFileTools } =
+  await import("@/shared/ai/tools/handlers/device-files");
 const tools = createFileTools(
   {
     list: async () =>
@@ -61,29 +65,55 @@ const { runAppAction } = await import("@/features/chat/model/app-action");
 
 type Message = { role: string; content: string };
 const user = (content: string): Message => ({ role: "user", content });
-const DAY: Message[] = [
-  user("Hoje apresentei o projeto para a diretoria e eles aprovaram!"),
-  { role: "assistant", content: "Que notícia boa! Como você se sentiu?" },
-  user("Nervosa, mas a Beatriz me ajudou com os gráficos. Tenho até sexta para mandar o orçamento."),
-  { role: "assistant", content: "O orçamento já tem um começo?" },
-  user("Ainda não. E preciso marcar o dentista."),
-  { role: "assistant", content: "Vamos por partes. O que vem primeiro?" },
-];
-const has = (...words: string[]) => (text: string) =>
-  words.every((word) => text.toLowerCase().includes(word));
+const has =
+  (...words: string[]) =>
+  (text: string) =>
+    words.every((word) => text.toLowerCase().includes(word));
 
 const CASES: [string, Message[], (text: string) => boolean][] = [
-  ["multa 7%", [user("qual a multa por atraso no contrato de aluguel? procure nos meus arquivos")], has("7%")],
-  ["remédio", [user("qual remédio a veterinária pediu para o gato? procure nos meus arquivos")], has("zuripex")],
-  ["mercado 933", [user("leia o arquivo gastos.xlsx e diga quanto gastei no mercado em fevereiro")], has("933")],
-  ["história", [user("Escreva uma história curta sobre um gato que vai à lua e guarde em um documento.")], (t) => t.length > 500 && has("gato", "lua")(t)],
-  ["resumo", [...DAY, user("Faça um resumo desta conversa e guarde em um documento.")], has("projeto", "orçamento", "dentista")],
+  [
+    "multa 7%",
+    [
+      user(
+        "qual a multa por atraso no contrato de aluguel? procure nos meus arquivos",
+      ),
+    ],
+    has("7%"),
+  ],
+  [
+    "remédio",
+    [
+      user(
+        "qual remédio a veterinária pediu para o gato? procure nos meus arquivos",
+      ),
+    ],
+    has("zuripex"),
+  ],
+  [
+    "mercado 933",
+    [
+      user(
+        "leia o arquivo gastos.xlsx e diga quanto gastei no mercado em fevereiro",
+      ),
+    ],
+    has("933"),
+  ],
+  [
+    "história",
+    [
+      user(
+        "Escreva uma história curta sobre um gato que vai à lua e guarde em um documento.",
+      ),
+    ],
+    (t) => t.length > 500 && has("gato", "lua")(t),
+  ],
 ];
 
 const [url, times = "5"] = process.argv.slice(2);
 for (const [name, messages, isRight] of CASES) {
   const action = await runAppAction(messages, "c1");
-  if (action?.kind !== "ask_model") throw new Error(`${name}: ${JSON.stringify(action)}`);
+  if (action?.kind !== "ask_model")
+    throw new Error(`${name}: ${JSON.stringify(action)}`);
   const answers: string[] = [];
   for (let i = 0; i < Number(times); i++) {
     // Os mesmos parâmetros de shared/ai/text-generation/stream.ts.
@@ -106,6 +136,12 @@ for (const [name, messages, isRight] of CASES) {
     answers.push(choices[0].message.content.trim());
   }
   const right = answers.filter(isRight).length;
-  console.log(`\n## ${name}: ${right}/${times}\nPEDIDO:\n${action.prompt.slice(-700)}`);
-  answers.forEach((text, i) => console.log(`${isRight(text) ? "certo " : "ERRADO"} ${i + 1}: ${text.slice(0, 500)}`));
+  console.log(
+    `\n## ${name}: ${right}/${times}\nPEDIDO:\n${action.prompt.slice(-700)}`,
+  );
+  answers.forEach((text, i) =>
+    console.log(
+      `${isRight(text) ? "certo " : "ERRADO"} ${i + 1}: ${text.slice(0, 500)}`,
+    ),
+  );
 }
