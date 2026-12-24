@@ -37,6 +37,13 @@ mock.module("@/shared/ai/tools", () => ({
   webSearchDefinition: {},
   getToolEngine: () => ({ register: () => {}, getEnabled: () => [] }),
 }));
+mock.module("@/shared/device-files", () => ({
+  deviceFiles: null,
+  hasFileAccess: () => false,
+}));
+mock.module("expo-network", () => ({
+  getNetworkStateAsync: async () => ({ isConnected: false }),
+}));
 mock.module("@/shared/ai/tools/consent", () => ({
   denyPendingConsents: () => {},
   requestConsent: () => {},
