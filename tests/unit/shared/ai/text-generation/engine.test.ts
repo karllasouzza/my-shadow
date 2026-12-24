@@ -64,7 +64,7 @@ mock.module("llama.rn", () => ({
     activeLoads--;
     loads.push(params);
     return {
-      model: {},
+      model: { chatTemplates: { jinja: { defaultCaps: { tools: true } } } },
       getFormattedChat: async (chat: { content: string }[]) => ({
         prompt: chat.map((m) => m.content).join(""),
       }),
@@ -223,6 +223,69 @@ describe("TextEngine", () => {
     const cancelled = await first;
     expect(!cancelled.success && cancelled.error.code).toBe("ABORTED");
     expect((await second).success).toBe(true);
+  });
+
+  const tools = [{ name: "busca", description: "", inputSchema: {} as never }];
+  const askForTool = async () => ({
+    tool_calls: [{ id: "1", function: { name: "busca", arguments: "{}" } }],
+  });
+
+  it("cancelar durante uma ferramenta libera a próxima mensagem", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    completions = [askForTool];
+    const abort = new AbortController();
+    let started = () => {};
+    const toolStarted = new Promise<void>((resolve) => (started = resolve));
+
+    const first = engine.generate(messages, {
+      abortSignal: abort.signal,
+      tools,
+      onToolCall: () => {
+        started();
+        return new Promise(() => {}); // never ends
+      },
+    });
+    await toolStarted;
+    abort.abort();
+
+    expect((await engine.generate(messages, {})).success).toBe(true);
+    const cancelled = await first;
+    expect(!cancelled.success && cancelled.error.code).toBe("ABORTED");
+  });
+
+  it("não repete a ferramenta quando falta memória", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    completions = [askForTool, outOfMemory];
+    let toolCalls = 0;
+    const result = await engine.generate(messages, {
+      tools,
+      onToolCall: async () => {
+        toolCalls++;
+        return { success: true, data: "" };
+      },
+    });
+    expect(!result.success && result.error.code).toBe("OUT_OF_MEMORY");
+    expect(toolCalls).toBe(1);
+  });
+
+  it("descarregar no meio da resposta não a dá como completa", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    // Ignores the first stop, as the engine does before it starts
+    completions = [
+      async () => {
+        while (stops < 2) await Bun.sleep(1);
+        return { text: "half" };
+      },
+    ];
+    const answer = engine.generate(messages, {});
+    await engineStarted();
+    expect((await engine.unloadModel()).success).toBe(true);
+
+    const result = await answer;
+    expect(!result.success && result.error.code).toBe("ABORTED");
   });
 
   it("corta por conversa e avisa quantas mensagens saíram", async () => {

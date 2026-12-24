@@ -74,6 +74,23 @@ function buildToolMessages(
   return messages;
 }
 
+/** Resolves to null as soon as the request is cancelled. */
+function untilAborted<T>(
+  work: Promise<T>,
+  signal?: AbortSignal,
+): Promise<T | null> {
+  if (!signal) return work;
+  let stop = () => {};
+  const aborted = new Promise<null>((resolve) => {
+    stop = () => resolve(null);
+    signal.addEventListener("abort", stop, { once: true });
+    if (signal.aborted) stop();
+  });
+  return Promise.race([work, aborted]).finally(() =>
+    signal.removeEventListener("abort", stop),
+  );
+}
+
 async function executeAllToolCalls(
   toolCalls: readonly ToolCall[],
   onToolCall: (
@@ -101,7 +118,10 @@ async function executeAllToolCalls(
         parameters = {};
       }
 
-      const result = await onToolCall(tc.function.name, parameters);
+      const result = await untilAborted(
+        onToolCall(tc.function.name, parameters),
+        signal,
+      );
       if (result === null) {
         return {
           toolCallId: tc.id,

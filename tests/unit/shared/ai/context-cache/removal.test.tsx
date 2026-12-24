@@ -10,6 +10,7 @@ import * as fileSystem from "../../../../helpers/file-system";
 const { cacheRoot } = fileSystem;
 const GB = 1024 ** 3;
 let clears = 0;
+let toolCalls: object[] = [];
 const chatState$ = observable({
   conversations: {} as Record<string, { id: string }>,
 });
@@ -53,10 +54,13 @@ mock.module("llama.rn", () => ({
   BuildInfo: { number: "1", commit: "a" },
   loadLlamaModelInfo: async () => ({}),
   initLlama: async () => ({
-    model: {},
+    model: { chatTemplates: { jinja: { defaultCaps: { tools: true } } } },
     getFormattedChat: async () => ({ prompt: "Oi" }),
     tokenize: async () => ({ tokens: [1] }),
-    completion: async () => ({ tokens_cached: 1000 }),
+    completion: async () => ({
+      tokens_cached: 1000,
+      tool_calls: toolCalls.splice(0),
+    }),
     stopCompletion: async () => {},
     clearCache: async () => void clears++,
     release: async () => {},
@@ -117,6 +121,24 @@ describe("context-cache", () => {
     expect(saved()).toEqual([]);
     expect(clears).toBe(1);
 
+    await engine.unloadModel();
+    expect(saved()).toEqual([]);
+  });
+
+  it("apaga a conversa que está usando uma ferramenta", async () => {
+    toolCalls = [{ id: "1", function: { name: "busca", arguments: "{}" } }];
+    let calls = 0;
+    await engine.generate([{ role: "user", content: "Oi" }], {
+      conversationId: "a",
+      tools: [{ name: "busca", description: "", inputSchema: {} as never }],
+      onToolCall: async () => {
+        calls++;
+        deleteFromHistory("a");
+        return { success: true, data: "ok" };
+      },
+    });
+    expect(calls).toBe(1);
+    await engine.persistCache();
     await engine.unloadModel();
     expect(saved()).toEqual([]);
   });

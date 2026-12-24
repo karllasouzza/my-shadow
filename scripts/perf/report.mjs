@@ -78,7 +78,9 @@ export function evaluate(report) {
     ],
     [
       "cancelar não muda a resposta seguinte",
-      cancelled.equal && cancelled.cachedTokens > 0,
+      cancelled.cancelledWith === "ABORTED" &&
+        cancelled.equal &&
+        cancelled.cachedTokens > 0,
       `${cancelled.cachedTokens} tokens vieram do cache`,
     ],
     [
@@ -119,12 +121,14 @@ export function evaluate(report) {
     ],
     [
       "trocar o raciocínio reaproveita o início",
-      checks["raciocínio"].cachedTokens > checks["raciocínio"].promptTokens,
+      checks["raciocínio"].cachedTokens > 0 &&
+        checks["raciocínio"].promptTokens <= checks["raciocínio"].limit,
       `${checks["raciocínio"].cachedTokens} reaproveitados`,
     ],
     [
       "mensagem interrompe a preparação",
-      checks["interromper a preparação"].delayMs <= 1200,
+      checks["interromper a preparação"].preparedTokens > 0 &&
+        checks["interromper a preparação"].delayMs <= 1200,
       `${checks["interromper a preparação"].delayMs} ms de espera`,
     ],
     [

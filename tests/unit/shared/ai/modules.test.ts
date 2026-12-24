@@ -10,6 +10,28 @@ const read = async (pattern: string) => {
   return files;
 };
 
+/** What a file takes from others, by name or through `namespace.name`. */
+function importedNames(code: string): Set<string> {
+  const names = new Set<string>();
+  const lists = code.matchAll(
+    /\b(?:import|const|let)\b[^;{]*\{([^}]*)\}\s*(?:from|=\s*(?:\(?await import|require|getManager))/g,
+  );
+  for (const [, list] of lists) {
+    for (const name of list.match(/[\w$]+/g) ?? []) names.add(name);
+  }
+  const namespaces = code.matchAll(
+    /import \* as (\w+)|(?:const|let) (\w+) =\s*await import/g,
+  );
+  for (const [, a, b] of namespaces) {
+    for (const [, name] of code.matchAll(
+      new RegExp(`\\b${a ?? b}\\.([\\w$]+)`, "g"),
+    )) {
+      names.add(name);
+    }
+  }
+  return names;
+}
+
 describe("modules", () => {
   it("cada responsabilidade tem seu módulo", async () => {
     // What only one module may do, and the module that does it
@@ -70,6 +92,7 @@ describe("modules", () => {
     // The tests of voice, tools and downloads also count as use
     const files = [...app, ...(await read("tests/**/*.{ts,tsx}"))];
     const isIndex = (path: string) => /^shared\/ai\/.*index\.ts$/.test(path);
+    const imported = files.map(([, code]) => importedNames(code));
     const unused: string[] = [];
     for (const [path, code] of app) {
       if (!path.startsWith("shared/ai/") && path !== "shared/device.ts") {
@@ -80,11 +103,13 @@ describe("modules", () => {
       );
       for (const [, name] of declared) {
         const isUsed = files.some(
-          ([other, text]) =>
+          ([other, text], index) =>
             other !== path &&
             !isIndex(other) &&
-            !other.endsWith("modules.test.ts") &&
-            text.split(/[^\w$]+/).includes(name),
+            (imported[index].has(name) ||
+              // Tests that load the module as a whole, by its path
+              (text.includes(`("@/${path.replace(/\.tsx?$/, "")}")`) &&
+                text.includes(`.${name}(`))),
         );
         if (!isUsed && !isIndex(path)) unused.push(`${path}: ${name}`);
       }

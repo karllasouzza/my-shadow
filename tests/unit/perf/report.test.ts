@@ -36,9 +36,13 @@ const goodReport = () => ({
     "turno seguinte": { limit: 150 },
     ferramenta: { calls: 1, firstPromptTokens: 300, secondCachedTokens: 320 },
     repetir: { promptTokens: 1, cachedTokens: 500 },
-    raciocínio: { promptTokens: 50, cachedTokens: 500 },
-    "interromper a preparação": { delayMs: 1200 },
-    "texto após cancelar": { equal: true, cachedTokens: 500 },
+    raciocínio: { promptTokens: 80, cachedTokens: 500, limit: 80 },
+    "interromper a preparação": { delayMs: 1200, preparedTokens: 64 },
+    "texto após cancelar": {
+      cancelledWith: "ABORTED",
+      equal: true,
+      cachedTokens: 500,
+    },
   },
 });
 const failures = (report: object) =>
@@ -109,7 +113,15 @@ describe("perf report", () => {
       ],
       [
         "trocar o raciocínio reaproveita o início",
-        (r) => (r.checks["raciocínio"].cachedTokens = 0),
+        (r) => (r.checks["raciocínio"].promptTokens = 81),
+      ],
+      [
+        "cancelar não muda a resposta seguinte",
+        (r) => (r.checks["texto após cancelar"].cancelledWith = ""),
+      ],
+      [
+        "mensagem interrompe a preparação",
+        (r) => (r.checks["interromper a preparação"].preparedTokens = 0),
       ],
       [
         "mensagem interrompe a preparação",

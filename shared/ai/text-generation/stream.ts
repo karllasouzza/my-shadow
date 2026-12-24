@@ -1,7 +1,7 @@
 import { fail, ok, type Result } from "@/shared/utils/app-error";
 import type { LlamaContext, NativeCompletionResult, TokenData } from "llama.rn";
 import { aiDebug, aiInfo } from "../log";
-import { STOP_WORDS } from "./constants";
+import { STOP_RETRY_MS, STOP_WORDS } from "./constants";
 import { ThinkTagParser } from "./think-tag-parser";
 import { detectToolCalls } from "./tool-execution";
 import {
@@ -185,16 +185,17 @@ export async function runStream(
   });
 
   try {
-    const stop = () => void context.stopCompletion();
+    let retry: ReturnType<typeof setInterval> | undefined;
+    const stop = () => {
+      void context.stopCompletion();
+      // A stop that comes just before the native call starts is lost
+      retry ??= setInterval(() => void context.stopCompletion(), STOP_RETRY_MS);
+    };
     options.abortSignal?.addEventListener("abort", stop, { once: true });
 
     const result = await context
       .completion(streamConfig, (tokenData) => {
-        if (options.abortSignal?.aborted) {
-          // An abort before the engine starts is lost, so ask again
-          stop();
-          return;
-        }
+        if (options.abortSignal?.aborted) return;
 
         const events = processTokenChunk(
           tokenData,
@@ -207,7 +208,10 @@ export async function runStream(
           options.onEvent?.(event);
         }
       })
-      .finally(() => options.abortSignal?.removeEventListener("abort", stop));
+      .finally(() => {
+        clearInterval(retry);
+        options.abortSignal?.removeEventListener("abort", stop);
+      });
     onCacheSize?.(result.tokens_cached ?? 0);
 
     if (options.abortSignal?.aborted) {
