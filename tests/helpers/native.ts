@@ -21,7 +21,7 @@ interface TokenData {
   reasoning_content?: string;
 }
 
-/** O que o modelo simulado faz a cada geração (o aquecimento não conta). */
+/** O que o modelo simulado faz a cada geração. */
 export type Generation = (emit: (data: TokenData) => void) => Promise<void>;
 
 const files = new Set<string>();
@@ -31,6 +31,8 @@ const device = {
   os: "android" as "android" | "ios",
   totalMemory: 8 * GB,
   usedMemory: 2 * GB,
+  brand: "motorola",
+  model: "moto g",
 };
 
 const fileSystem = {
@@ -69,14 +71,14 @@ const fileSystem = {
       finish,
       fail,
     });
-    return { downloadAsync: () => done };
+    return { downloadAsync: () => done, pauseAsync: async () => {} };
   },
 };
 
 const llama = {
   /** Parâmetros de cada initLlama. */
   inits: [] as Record<string, unknown>[],
-  /** Parâmetros de cada geração, sem o aquecimento. */
+  /** Parâmetros de cada geração. */
   completions: [] as Record<string, unknown>[],
   stops: 0,
   releases: 0,
@@ -87,7 +89,10 @@ const llama = {
     llama.inits.push(params);
     if (llama.initError) throw llama.initError;
     return {
+      model: {},
       release: async () => void llama.releases++,
+      /** Só o aquecimento usa a geração fora do modo paralelo. */
+      completion: async () => ({}),
       parallel: {
         enable: async () => true,
         disable: async () => {},
@@ -95,11 +100,8 @@ const llama = {
           completionParams: Record<string, unknown>,
           onToken: (requestId: number, data: TokenData) => void,
         ) => {
-          const isWarmup = completionParams.n_predict === 1;
-          if (!isWarmup) llama.completions.push(completionParams);
-          const promise = isWarmup
-            ? Promise.resolve()
-            : llama.generation((data) => onToken(1, data));
+          llama.completions.push(completionParams);
+          const promise = llama.generation((data) => onToken(1, data));
           return {
             promise: promise.then(() => ({ timings: { predicted_n: 1 } })),
             stop: async () => void llama.stops++,
@@ -110,20 +112,33 @@ const llama = {
   },
 };
 
+const whisper = {
+  /** Caminho de cada modelo de voz carregado. */
+  inits: [] as string[],
+  initWhisper: async ({ filePath }: { filePath: string }) => {
+    whisper.inits.push(filePath);
+    return { release: async () => {} };
+  },
+};
+
 export const native = {
   device,
   files,
   downloads,
   fileSystem,
   llama,
+  whisper,
   reset() {
     Object.assign(device, {
       os: "android",
       totalMemory: 8 * GB,
       usedMemory: 2 * GB,
+      brand: "motorola",
+      model: "moto g",
     });
     files.clear();
     downloads.length = 0;
+    whisper.inits = [];
     Object.assign(llama, {
       inits: [],
       completions: [],

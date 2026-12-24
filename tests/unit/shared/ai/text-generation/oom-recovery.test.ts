@@ -1,7 +1,7 @@
-import { isLikelyOOMError } from "@/shared/ai/text-generation/oom-detection";
+import { isOOMError } from "@/shared/ai/text-generation/oom-recovery";
 import { describe, expect, it } from "bun:test";
 
-describe("isLikelyOOMError", () => {
+describe("isOOMError", () => {
   it.each([
     new Error("std::bad_alloc"),
     new Error("Failed to allocate KV cache"),
@@ -9,13 +9,13 @@ describe("isLikelyOOMError", () => {
     { code: "ENOMEM" },
     { errno: -12 },
   ])("reconhece falta de memória: %p", (error) => {
-    expect(isLikelyOOMError(error)).toBe(true);
+    expect(isOOMError(error)).toBe(true);
   });
 
   it.each([null, undefined, new Error("arquivo corrompido"), { code: "ENOENT" }])(
     "ignora outros erros: %p",
     (error) => {
-      expect(isLikelyOOMError(error)).toBe(false);
+      expect(isOOMError(error)).toBe(false);
     },
   );
 });
