@@ -17,6 +17,12 @@ export interface StreamingMessage extends ChatMessage {
   _isStreaming: true;
 }
 
+/** What the model reads of a message. */
+type PromptMessage = Pick<
+  ChatMessage,
+  "role" | "content" | "tool_calls" | "tool_call_id"
+>;
+
 interface GenerateOptions {
   modelId: string;
   enableThinking: boolean;
@@ -54,7 +60,7 @@ export function useStreamingGeneration() {
   }, []);
 
   const generate = useCallback(
-    async (messages: ChatMessage[], options: GenerateOptions) => {
+    async (messages: PromptMessage[], options: GenerateOptions) => {
       const abortController = new AbortController();
       abortRef.current = abortController;
       contentRef.current = "";
@@ -136,7 +142,7 @@ function createStreamingBase(messageId: string): StreamingMessage {
   };
 }
 
-function toEngineMessages(messages: readonly ChatMessage[]): Message[] {
+function toEngineMessages(messages: readonly PromptMessage[]): Message[] {
   return messages.map((m) => ({
     role: m.role,
     content: m.content,
