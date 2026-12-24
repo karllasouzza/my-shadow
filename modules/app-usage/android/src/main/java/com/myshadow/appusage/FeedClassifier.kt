@@ -18,12 +18,18 @@ data class ScrollSample(
   val deltaY: Int,
   /** Quanto da altura da tela a lista ocupa, de 0 a 1. */
   val heightRatio: Float,
+  /** Altura da lista, na mesma unidade dos deslocamentos. */
+  val listHeight: Int,
   /** Esta mesma lista já foi reconhecida como de vídeos curtos. */
   val knownVideoList: Boolean,
 )
 
-/** [videoIndex] só existe quando um vídeo está parado na tela. */
-data class FeedMatch(val kind: FeedKind, val videoIndex: Int?)
+/**
+ * [videoIndex] só existe quando um vídeo está parado na tela e o app informa a
+ * posição. O YouTube não informa; nele, [passedVideo] diz que a lista andou o
+ * bastante para trocar de vídeo.
+ */
+data class FeedMatch(val kind: FeedKind, val videoIndex: Int?, val passedVideo: Boolean = false)
 
 /**
  * Decide se uma rolagem é de feed infinito.
@@ -41,6 +47,9 @@ object FeedClassifier {
   private const val MIN_VIDEO_HEIGHT = 0.6f
   private const val MIN_FEED_HEIGHT = 0.5f
 
+  /** Quanto a lista precisa andar, em relação à altura dela, para trocar de vídeo. */
+  private const val MIN_PASS = 0.3f
+
   /**
    * [hasTextField] só é chamado quando a resposta depende dele, porque percorre a
    * janela. Campo de texto na tela indica conversa, comentários ou busca.
@@ -51,7 +60,9 @@ object FeedClassifier {
 
     val oneItem = sample.fromIndex >= 0 && sample.fromIndex == sample.toIndex
     if (sample.knownVideoList || sample.viewIds.any { it in SHORT_VIDEO_IDS }) {
-      return FeedMatch(FeedKind.SHORT_VIDEO, sample.fromIndex.takeIf { oneItem })
+      val passed = sample.fromIndex < 0 && sample.listHeight > 0 &&
+        abs(sample.deltaY) >= sample.listHeight * MIN_PASS
+      return FeedMatch(FeedKind.SHORT_VIDEO, sample.fromIndex.takeIf { oneItem }, passed)
     }
 
     // Sem deslocamento informado não dá para saber se é um carrossel de lado.

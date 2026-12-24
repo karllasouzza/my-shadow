@@ -16,7 +16,7 @@ class FeedRulesTest {
     dy: Int = 900,
     height: Float = 0.9f,
     known: Boolean = false,
-  ) = ScrollSample(ids, from, to, count, dx, dy, height, known)
+  ) = ScrollSample(ids, from, to, count, dx, dy, height, 2000, known)
 
   private fun classify(sample: ScrollSample, textField: Boolean = false) =
     FeedClassifier.classify(sample) { textField }
@@ -40,6 +40,17 @@ class FeedRulesTest {
   fun `usa o id conhecido mesmo sem posicao`() {
     val match = classify(sample(ids = listOf("x", "clips_viewer_view_pager"), from = -1, to = -1, dy = 0))
     assertEquals(FeedMatch(FeedKind.SHORT_VIDEO, null), match)
+  }
+
+  @Test
+  fun `conta o video pelo deslocamento quando o app nao informa a posicao`() {
+    // Valores medidos nos Shorts em um Xiaomi com Android 14.
+    val shorts = sample(ids = listOf("reel_recycler"), from = -1, to = -1, count = -1, dy = 1171)
+    val session = FeedSession()
+    session.onFeed(0, null, classify(shorts.copy(deltaY = 15))!!.passedVideo)
+    assertEquals(0, session.videos)
+    session.onFeed(8_000, null, classify(shorts)!!.passedVideo)
+    assertEquals(1, session.videos)
   }
 
   @Test

@@ -23,12 +23,13 @@ class FeedSession {
   var videoList: Int? = null
   private var quietUntil = 0L
 
-  fun onFeed(now: Long, videoIndex: Int?): FeedProgress {
+  fun onFeed(now: Long, videoIndex: Int?, passedVideo: Boolean = false): FeedProgress {
     val gap = lastAt?.let { now - it }
     if (gap == null || gap > BREAK_MS) restart()
 
     val added = if (gap == null || gap > BREAK_MS || paused) 0L else gap.coerceIn(0, MAX_GAP_MS)
-    val newVideo = videoIndex != null && lastVideoIndex != null && videoIndex != lastVideoIndex
+    val newVideo = passedVideo ||
+      (videoIndex != null && lastVideoIndex != null && videoIndex != lastVideoIndex)
     if (videoIndex != null) lastVideoIndex = videoIndex
 
     activeMs += added

@@ -70,11 +70,16 @@ class FeedWatchService : AccessibilityService() {
     val session = sessions.getOrPut(packageName, ::FeedSession)
 
     if (event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+      if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "$packageName outra janela")
       session.onElsewhere()
       return
     }
 
-    val source = event.source ?: return
+    val source = event.source
+    if (source == null) {
+      if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "$packageName rolagem sem origem, deltaY=${event.scrollDeltaY}")
+      return
+    }
     val sample = sample(event, source, session)
     val match = FeedClassifier.classify(sample) { hasTextField(source.windowId) }
     // Para descobrir por que um app deixou de ser reconhecido. Só mostra a estrutura:
@@ -89,7 +94,7 @@ class FeedWatchService : AccessibilityService() {
     if (match.kind == FeedKind.SHORT_VIDEO) session.videoList = source.hashCode()
     val now = SystemClock.elapsedRealtime()
     val today = System.currentTimeMillis()
-    val progress = session.onFeed(now, match.videoIndex)
+    val progress = session.onFeed(now, match.videoIndex, match.passedVideo)
     store.addScroll(packageName, progress.addedMs, progress.addedVideos, today)
 
     val limit = config.scrollMinutes * 60_000L
@@ -152,6 +157,7 @@ class FeedWatchService : AccessibilityService() {
       deltaX = if (hasDelta) event.scrollDeltaX else 0,
       deltaY = if (hasDelta) event.scrollDeltaY else 0,
       heightRatio = bounds.height().toFloat() / resources.displayMetrics.heightPixels,
+      listHeight = bounds.height(),
       knownVideoList = session.videoList == source.hashCode(),
     )
   }
