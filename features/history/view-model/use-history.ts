@@ -1,7 +1,7 @@
 import chatState$ from "@/database/chat";
 import { ChatConversation } from "@/database/chat/types";
 import { getTextEngine } from "@/shared/ai/text-generation";
-import { deleteDocumentsFrom } from "@/shared/documents";
+import { removeDocumentsFrom } from "@/features/documents/utils/remove-document";
 import { forgetConversation } from "@/shared/memory";
 import { useValue } from "@legendapp/state/react";
 import { useCallback, useMemo } from "react";
@@ -34,7 +34,7 @@ export function useHistory() {
         return newPrev;
       });
       forgetConversation(id);
-      deleteDocumentsFrom(id);
+      removeDocumentsFrom(id);
 
       void getTextEngine().forgetConversation(id);
 

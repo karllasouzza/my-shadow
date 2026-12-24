@@ -11,6 +11,7 @@ const { cacheRoot } = fileSystem;
 const GB = 1024 ** 3;
 let clears = 0;
 let toolCalls: object[] = [];
+let documentsInConversation = 0;
 const chatState$ = observable({
   conversations: {} as Record<string, { id: string }>,
 });
@@ -27,7 +28,7 @@ mock.module("@/shared/ai/log", () => ({
 mock.module("@/shared/memory", () => ({ forgetConversation() {} }));
 mock.module("@/shared/documents", () => ({
   deleteDocument() {},
-  deleteDocumentsFrom() {},
+  deleteDocumentsFrom: () => documentsInConversation,
 }));
 mock.module("@/shared/random-id", () => ({ generateUUID: () => "0" }));
 mock.module("@/shared/device", () => ({
@@ -118,6 +119,7 @@ describe("context-cache", () => {
     expect(saved()).toEqual(["m1", "m1"]);
 
     clears = 0;
+    documentsInConversation = 0;
     deleteFromHistory("a");
     await engine.persistCache(); // waits for the deletion
     expect(saved()).toEqual(["m1"]);
@@ -146,6 +148,16 @@ describe("context-cache", () => {
     await ask("a");
     await engine.persistCache();
     expect(saved()).toEqual(["m1"]);
+  });
+
+  it("apaga o que outra conversa leu dos documentos de uma conversa apagada", async () => {
+    await ask("a");
+    await ask("b");
+    documentsInConversation = 1;
+    deleteFromHistory("a");
+    documentsInConversation = 0;
+    await engine.persistCache();
+    expect(saved()).toEqual([]);
   });
 
   it("apaga a conversa que está usando uma ferramenta", async () => {
