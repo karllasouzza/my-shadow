@@ -24,8 +24,10 @@ import {
   cancelsEcho,
   holdSpeaking,
   loadSpeech,
+  play,
   releaseSpeech,
   resumeSpeaking,
+  synthesize,
   transcribe,
 } from "@/shared/ai/speech";
 import {
@@ -205,6 +207,24 @@ export async function runStories({ engine, emit }: VoiceRun): Promise<void> {
 /** Loudness from which the detector may take a sound for a voice. */
 const HEARD_LEVEL = 0.01;
 
+/** The held sound has to take as much longer as the hold lasted. */
+async function playWithHold(): Promise<object> {
+  const say = async (holdMs: number) => {
+    const sound = await synthesize("Uma frase para testar a pausa da voz.", 7);
+    const start = Date.now();
+    const done = play(sound!);
+    if (holdMs) {
+      await wait(600);
+      holdSpeaking();
+      await wait(holdMs);
+      resumeSpeaking();
+    }
+    const result = await done;
+    return { ms: since(start), result };
+  };
+  return { straight: await say(0), held: await say(1_000) };
+}
+
 /**
  * The real microphone and the real loudspeaker, for some minutes of stories. In
  * silence nothing may interrupt; with a person, each time they talk over her is
@@ -297,6 +317,7 @@ export async function runTalkOver(
     onChange: () => {},
   });
   report("começou", { hasOverlap, listening: loaded.data });
+  report("som depois da pausa", await playWithHold());
   session.start();
   while (since(start) < minutes * 60_000) await wait(1_000);
   session.pause();

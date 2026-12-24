@@ -6,7 +6,9 @@ import {
 } from "@/features/voice/model/live-voice-session";
 import { afterEach, describe, expect, it } from "bun:test";
 
-const AUDIO = new Int16Array([1]);
+/** One second of voice, and a clap that fades at once. */
+const AUDIO = new Int16Array(16_000).fill(5_000);
+const CLAP = new Int16Array(16_000).fill(9_000, 1_600, 4_000);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 let session: LiveVoiceSession;
@@ -58,10 +60,10 @@ function setup(hasOverlap = true) {
       if (at.phases.at(-1) !== phase) at.phases.push(phase);
     },
   });
-  const say = async (text: string) => {
+  const say = async (text: string, audio = AUDIO) => {
     at.listen!.onSpeechStart();
     at.understood = text;
-    at.endTurn(AUDIO);
+    at.endTurn(audio);
     await settle();
   };
   return { at, say };
@@ -109,9 +111,9 @@ describe("falar por cima da Sombra", () => {
   it("cancela assim que entende uma palavra, sem esperar o fim (INT-03)", async () => {
     const { at } = await speaking();
     at.listen!.onSpeechStart();
-    at.listen!.onText!("Aham");
+    at.listen!.onText!("Aham", AUDIO);
     expect(at.aborted).toBe(0);
-    at.listen!.onText!("Aham, mas espera");
+    at.listen!.onText!("Aham, mas espera", AUDIO);
     expect(at.aborted).toBe(1);
     expect(session.getState()).toMatchObject({
       phase: "hearing",
@@ -142,6 +144,17 @@ describe("falar por cima da Sombra", () => {
     at.listen!.onSpeechStart();
     at.listen!.onNoise();
     expect(at.calls).toEqual(["hold", "resume"]);
+    expect(session.getState().phase).toBe("speaking");
+  });
+
+  it("retoma depois de uma palma que virou palavra (INT-05)", async () => {
+    const { at, say } = await speaking();
+    at.listen!.onSpeechStart();
+    at.listen!.onText!("Já tá", CLAP);
+    expect(at.aborted).toBe(0);
+    await say("Já tá", CLAP);
+    expect(at.aborted).toBe(0);
+    expect(at.calls.at(-1)).toBe("resume");
     expect(session.getState().phase).toBe("speaking");
   });
 
@@ -205,8 +218,12 @@ describe("falar por cima da Sombra", () => {
 });
 
 it("só palavras de verdade interrompem", () => {
-  expect(["Para", "Não", "ah, não", "E o gato?"].every(isInterruption)).toBe(
-    true,
-  );
-  expect(["", "...", "Ahã", "Hmm", "Mm-hmm"].some(isInterruption)).toBe(false);
+  const asks = (text: string) => isInterruption(text, AUDIO);
+  expect(["Muda", "Não", "ah, não", "E o gato?"].every(asks)).toBe(true);
+  expect(["", "...", "Ahã", "Hmm", "Mm-hmm", "Oh."].some(asks)).toBe(false);
+});
+
+it("um som curto só interrompe com um comando", () => {
+  expect(isInterruption("Já.", CLAP)).toBe(false);
+  expect(isInterruption("Para!", CLAP)).toBe(true);
 });
