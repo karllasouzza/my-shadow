@@ -1,5 +1,12 @@
 import { keywords, normalize } from "@/shared/memory/text";
-import { splitPassages, type Passage } from "./passages";
+import {
+  bestPassage,
+  coverage,
+  readPart,
+  splitPassages,
+  type Passage,
+  type TextPart,
+} from "./passages";
 import type { DeviceFile, FileSource } from "./types";
 
 const MAX_MATCHES = 4;
@@ -11,7 +18,6 @@ const FILES_AT_ONCE = 3;
 /** Passages kept in memory, never on disk, so the next search is faster. */
 const MAX_CACHED_PASSAGES = 5_000;
 
-const PARTS_PASSAGES = 6;
 const READ_CHARS = 200_000;
 
 /** Words that ask for a kind of file instead of a subject. */
@@ -45,11 +51,8 @@ export interface FileSearch {
   readonly total: number;
 }
 
-export interface FilePart {
+export interface FilePart extends TextPart {
   readonly file: DeviceFile;
-  readonly text: string;
-  readonly part: number;
-  readonly parts: number;
   /** The file goes on past the last part. */
   readonly truncated: boolean;
 }
@@ -78,33 +81,6 @@ function parseQuery(query: string): Query {
 
 const nameWords = ({ name, folder }: DeviceFile): Set<string> =>
   new Set(keywords(`${withoutExtension(name)} ${folder}`));
-
-/** How much of the search is in the name or in one same passage, from 0 to 1. */
-function coverage(
-  words: readonly string[],
-  name: ReadonlySet<string>,
-  passage?: Passage,
-): number {
-  const found = words.filter((w) => name.has(w) || passage?.words.has(w));
-  return words.length === 0 ? 0 : found.length / words.length;
-}
-
-function bestPassage(
-  words: readonly string[],
-  passages: readonly Passage[],
-): number {
-  const none = new Set<string>();
-  let best = 0;
-  let bestScore = 0;
-  passages.forEach((passage, index) => {
-    const score = coverage(words, none, passage);
-    if (score > bestScore) {
-      best = index;
-      bestScore = score;
-    }
-  });
-  return best;
-}
 
 export function createFileSearch(source: FileSource, now = Date.now) {
   const cache = new Map<string, readonly Passage[]>();
@@ -240,24 +216,8 @@ export function createFileSearch(source: FileSource, now = Date.now) {
     const file = await findByName(name);
     if (!file) return null;
     const { text, truncated } = await source.readText(file.id, READ_CHARS);
-    const passages = splitPassages(text);
-    const parts = Math.ceil(passages.length / PARTS_PASSAGES);
     const { words } = parseQuery(about);
-    const wanted =
-      words.length > 0
-        ? Math.floor(bestPassage(words, passages) / PARTS_PASSAGES) + 1
-        : Math.min(Math.max(1, Math.trunc(part) || 1), Math.max(1, parts));
-    const start = (wanted - 1) * PARTS_PASSAGES;
-    return {
-      file,
-      text: passages
-        .slice(start, start + PARTS_PASSAGES)
-        .map((passage) => passage.text)
-        .join("\n"),
-      part: wanted,
-      parts,
-      truncated,
-    };
+    return { file, ...readPart(text, words, part), truncated };
   }
 
   return { search, read };

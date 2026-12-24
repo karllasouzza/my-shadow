@@ -19,6 +19,7 @@ type FooterProps = {
   timings?: RuntimeTimings | undefined;
   onRetry?: () => void;
   onCopy?: () => void;
+  onSave?: () => void;
 };
 
 export function AIBubbleFooter({
@@ -27,6 +28,7 @@ export function AIBubbleFooter({
   timings,
   onRetry,
   onCopy,
+  onSave,
 }: FooterProps) {
   const formattedTime = createdAt ? formatTime(createdAt) : undefined;
   const itemValue = `${modelDisplayName ?? "model"}-${formattedTime ?? "no-time"}`;
@@ -56,7 +58,7 @@ export function AIBubbleFooter({
           </View>
         </AccordionContent>
       </AccordionItem>
-      <AIBubbleAction onRetry={onRetry} onCopy={onCopy} />
+      <AIBubbleAction onRetry={onRetry} onCopy={onCopy} onSave={onSave} />
     </Accordion>
   );
 }

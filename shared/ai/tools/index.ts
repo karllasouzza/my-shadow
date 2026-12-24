@@ -11,6 +11,7 @@ export {
   BROWSER_HEADERS, fetchUrl, fetchUrlDefinition, USER_AGENT_POOL
 } from "./handlers/fetch-url";
 export { createFileTools, FILE_TOOLS } from "./handlers/device-files";
+export { DOCUMENT_TOOLS, documentTools } from "./handlers/documents";
 export { webSearchDefinition, webSearchHandler } from "./handlers/web-search";
 export {
   DEFAULT_EXECUTOR_CONFIG, toLlamaToolFormat, toolFail, toolOk

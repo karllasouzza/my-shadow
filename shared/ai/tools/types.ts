@@ -87,6 +87,8 @@ export type ToolHandler = (
 
 // ─── Execution Context ───
 export interface ExecutionContext {
+  /** The conversation that asked for the tool. */
+  readonly conversationId?: string;
   readonly signal?: AbortSignal;
   /** Without it, tools with `requiresConsent` are always declined. */
   readonly requestConsent?: (
