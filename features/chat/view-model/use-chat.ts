@@ -138,7 +138,9 @@ export function useChat() {
         onComplete: (text, reasoning, messageId, timings) => {
           const assistantMessage = createChatMessage(
             "assistant",
-            text,
+            action?.kind === "ask_model" && action.ending
+              ? text.trimEnd() + action.ending
+              : text,
             reasoning,
             modelId,
           );

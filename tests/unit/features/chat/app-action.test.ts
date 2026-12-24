@@ -59,7 +59,22 @@ describe("arquivos", () => {
     const { prompt } = action as { prompt: string };
     expect(prompt).toContain("contrato.docx");
     expect(prompt).toContain("Multa: 7%");
-    expect(prompt).toContain("procure nos meus arquivos a multa do contrato");
+    expect(prompt).toEndWith("Pedido: a multa do contrato");
+    // The person can check the answer, even when the model changes a number.
+    expect((action as { ending: string }).ending).toBe(
+      "\n\n> Multa: 7%\n\n_Arquivo: contrato.docx_",
+    );
+  });
+
+  test("só ler um arquivo não passa pelo modelo", async () => {
+    toolResult = {
+      success: true,
+      data: { name: "receita.csv", text: "Maracujá;3", parts: 1 },
+    };
+    expect(await ask("leia receita.csv")).toMatchObject({
+      kind: "answer",
+      text: "Maracujá;3\n\n_Arquivo: receita.csv_",
+    });
   });
 
   test("o app responde quando não acha ou quando a pessoa recusa", async () => {

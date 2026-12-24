@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { parseChatRequest } from "@/features/chat/model/chat-request";
+import {
+  parseChatRequest,
+  questionIn,
+  writingPrompt,
+} from "@/features/chat/model/chat-request";
 
 const DOCUMENTS = [
   { id: "conto", title: "O gato do farol", conversationId: "c1" },
@@ -156,4 +160,28 @@ test.each([
   "Quero ler mais, mas toda noite acabo no celular.",
 ])("não é um pedido para o app: %s", (text) => {
   expect(parse(text)).toBeNull();
+});
+
+test.each([
+  [
+    "Qual a multa por atraso no contrato? Procure nos meus arquivos.",
+    "Qual a multa por atraso no contrato?",
+  ],
+  [
+    "leia o arquivo gastos_teste.xlsx e diga quanto gastei em fevereiro",
+    "diga quanto gastei em fevereiro",
+  ],
+  ["ache o pdf do boleto", "ache o pdf do boleto"],
+])("a pergunta ao modelo vai sem o que o app já fez: %s", (text, question) => {
+  expect(questionIn(text)).toBe(question);
+});
+
+test("o modelo não fica sabendo que o app guarda o texto", () => {
+  for (const text of [
+    "Escreva uma história sobre a lua e guarde em um documento.",
+    "Crie um documento com ideias de presente",
+    "Guarde em um documento uma receita de bolo",
+  ]) {
+    expect(writingPrompt(text)).not.toMatch(/guard|documento/i);
+  }
 });
