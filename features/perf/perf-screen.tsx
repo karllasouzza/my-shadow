@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { runChecks, runReopened, runSession, type Emit } from "./scenarios";
 
-const PAUSE_MS = 2500;
+const PAUSE_MS = 3000;
 
 /** Opened by scripts/perf/android.mjs, which reads the events in the log. */
 export function PerfScreen() {

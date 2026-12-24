@@ -40,6 +40,7 @@ type PerfEvent = import("@/features/perf/scenarios").PerfEvent;
 function fakeEngine() {
   const sent: string[] = [];
   const engine = {
+    getContext: () => ({ tokenize: async () => ({ tokens: [1, 2, 3] }) }),
     persistCache: async () => {},
     forgetConversation: async () => {},
     generate: async (
@@ -86,7 +87,11 @@ async function runAll() {
 describe("perf", () => {
   it("usa só conversas fictícias", async () => {
     const { sent } = await runAll();
-    const invented = [...all.map((m) => m.content), "resposta", "Claro."];
+    const invented = [...all.map((m) => m.content), "resposta"].concat([
+      "Claro.",
+      "Certo.",
+      "Pronto.",
+    ]);
     expect(sent.length).toBeGreaterThan(0);
     expect(sent.filter((content) => !invented.includes(content))).toEqual([]);
   });
@@ -98,6 +103,7 @@ describe("perf", () => {
       "primeira mensagem",
       "conversa longa sem cache",
       "turno seguinte",
+      "turno seguinte após uma pausa",
       "segunda volta de ferramenta",
       "volta após reabrir",
     ]);

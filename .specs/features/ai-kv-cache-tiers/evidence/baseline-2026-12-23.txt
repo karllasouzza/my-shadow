@@ -38,3 +38,18 @@ kv th=5 np=1024 kv=q8_0 cold_ms=49225 hot_ms=3250 disk_ms=3423(load 175) save_ms
 # RAM em repouso sem modelo, release, rodadas alternadas, PSS em KB
 # My Shadow (Expo, com.myshadow.app.perf): 181682 168008 168034
 # app mínimo Kotlin/Compose: 68686 67807 67516
+
+# Tipo do KV e tamanho do bloco com 768 tokens no contexto, 0.13.0, aparelho a 40 °C
+speed th=2 np=768 ub=32 rep=1 kv=q8_0 fa=1 load_ms=1365 prefill_ms=19233 prefill_tps=39.9 gen_tps=15.9 rss=858MB
+speed th=2 np=768 ub=128 rep=1 kv=f16 fa=1 load_ms=1335 prefill_ms=11723 prefill_tps=65.5 gen_tps=14.2 rss=913MB
+speed th=2 np=768 ub=128 rep=1 kv=q8_0 fa=1 load_ms=1329 prefill_ms=19709 prefill_tps=39.0 gen_tps=14.9 rss=863MB
+speed th=2 np=768 ub=128 rep=1 kv=f16 fa=0 load_ms=1389 prefill_ms=19783 prefill_tps=38.8 gen_tps=13.9 rss=916MB
+speed th=2 np=768 ub=64 rep=1 kv=f16 fa=1 load_ms=1350 prefill_ms=11696 prefill_tps=65.7 gen_tps=14.4 rss=909MB
+speed th=2 np=768 ub=32 rep=1 kv=f16 fa=1 load_ms=1332 prefill_ms=19153 prefill_tps=40.1 gen_tps=13.4 rss=907MB
+speed th=2 np=768 ub=128 rep=1 kv=f16 fa=1 load_ms=1426 prefill_ms=12672 prefill_tps=60.6 gen_tps=11.5 rss=912MB
+speed th=2 np=768 ub=64 rep=1 kv=f16 fa=1 load_ms=1428 prefill_ms=12656 prefill_tps=60.7 gen_tps=13.5 rss=909MB
+
+# Diferença do resultado conforme a forma de ler o mesmo pedido, contra a leitura de uma vez (kl = divergência KL)
+# f16: lote menor 0.000009 0.000451 0.000002 | em 2 idas 0.000022 0.000320 0.000003 | após cancelar 0.000022 0.000320 0.000003
+# q8_0: lote menor 0.000000 0.000000 0.000000 | em 2 idas 0.000054 0.000391 0.000002 | após cancelar 0.000054 0.000391 0.000002
+# o token mais provável foi igual em todos os casos
