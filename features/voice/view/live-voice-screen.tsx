@@ -1,12 +1,17 @@
+import { FileAccessConsent } from "@/features/chat/components/file-access-consent";
+import { HelpContacts } from "@/features/chat/components/help-contacts";
+import { VOICE_PACK_BYTES } from "@/shared/ai/models";
 import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
+import { openConversation } from "@/features/chat/navigation";
+import type { Caption } from "@/features/voice/model/captions";
 import {
-  openConversation,
-  startConversation,
-} from "@/features/chat/navigation";
-import type { VoicePhase } from "@/features/voice/model/live-voice-session";
+  NOTICES,
+  type VoicePhase,
+} from "@/features/voice/model/live-voice-session";
 import {
   useLiveVoice,
   type VoiceBlocker,
@@ -14,6 +19,7 @@ import {
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { router, useLocalSearchParams } from "expo-router";
 import { MessageCircle, X } from "lucide-react-native";
+import { useRef } from "react";
 import { Linking, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -55,16 +61,15 @@ const BLOCKERS: Record<
     action: "Escolher modelo",
   },
   voice: {
-    title: "Ainda não sei ouvir",
-    message:
-      "Baixe um modelo de voz para eu entender sua fala dentro do celular. O Whisper Tiny é o mais leve.",
-    action: "Escolher modelo de voz",
+    title: "Ainda não tenho voz",
+    message: `Baixe a escuta e a voz uma vez, ${Math.round(VOICE_PACK_BYTES / 1024 ** 2)} MB, para conversarmos sem internet.`,
+    action: "Ver o download",
   },
-  speech: {
-    title: "Ainda não consigo falar",
+  memory: {
+    title: "Falta memória livre",
     message:
-      "Não encontrei neste celular uma voz em português que funcione sem internet. Por enquanto, dá para conversar por escrito.",
-    action: "Conversar por escrito",
+      "Não há memória livre para conversar por voz. Feche outros apps e tente de novo.",
+    action: "Tentar de novo",
   },
   "load-failed": {
     title: "Não consegui me preparar",
@@ -108,6 +113,21 @@ function VoiceHalo({ level }: { level: SharedValue<number> }) {
   );
 }
 
+/** The line being said comes first and stands out. */
+function VoiceCaption({ lines: [now, next] }: { lines: Caption }) {
+  const line = "text-center text-xl leading-8";
+  return (
+    <View className="min-h-16">
+      <Text className={cn(line, "font-bold")} numberOfLines={1}>
+        {now}
+      </Text>
+      <Text className={cn(line, "text-muted-foreground")} numberOfLines={1}>
+        {next}
+      </Text>
+    </View>
+  );
+}
+
 export function LiveVoiceScreen() {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
@@ -122,6 +142,10 @@ export function LiveVoiceScreen() {
     question,
   });
   const { state, blocker } = voice;
+  const textRef = useRef<ScrollView>(null);
+
+  // Help has to be read at once, and without sound only the text is left
+  const isReplyWhole = !!voice.helpRisk || state?.notice === NOTICES.speech;
 
   const close = () => {
     const id = voice.getConversationId();
@@ -130,15 +154,8 @@ export function LiveVoiceScreen() {
     else router.replace("/");
   };
 
-  const writeInstead = () => {
-    const id = voice.getConversationId();
-    if (id) openConversation(id);
-    else startConversation();
-  };
-
   const solveBlocker = () => {
     if (blocker === "text" || blocker === "voice") router.replace("/models");
-    else if (blocker === "speech") writeInstead();
     else if (blocker === "microphone-blocked") void Linking.openSettings();
     else voice.retry();
   };
@@ -174,7 +191,7 @@ export function LiveVoiceScreen() {
         >
           <Icon as={X} className="size-6 text-wall-foreground" />
         </Button>
-        {(state?.heard || conversationId) && (
+        {voice.getConversationId() && (
           <Button variant="ghost" onPress={close}>
             <Icon as={MessageCircle} className="size-5 text-wall-foreground" />
             <Text className="text-wall-foreground">Ver por escrito</Text>
@@ -208,17 +225,32 @@ export function LiveVoiceScreen() {
         </View>
 
         <ScrollView
+          ref={textRef}
           className="mt-4 flex-1"
+          onContentSizeChange={() => {
+            // The newest words stay in sight while the person talks
+            if (state?.phase === "hearing") textRef.current?.scrollToEnd();
+          }}
           contentContainerStyle={{ paddingHorizontal: 24, gap: 12 }}
         >
           {!blocker && state?.heard ? (
-            <Text className="text-center text-muted-foreground">
+            <Text
+              className="text-center text-muted-foreground"
+              numberOfLines={state.phase === "hearing" ? undefined : 2}
+            >
               {`Você: ${state.heard}`}
             </Text>
           ) : null}
           {!blocker && state?.reply ? (
-            <Text className="text-center text-xl leading-8">{state.reply}</Text>
+            isReplyWhole ? (
+              <Text className="text-center text-xl leading-8">
+                {state.reply}
+              </Text>
+            ) : (
+              <VoiceCaption lines={state.caption} />
+            )
           ) : null}
+          {voice.helpRisk && <HelpContacts risk={voice.helpRisk} />}
         </ScrollView>
 
         <View className="gap-3 px-5 pt-3">
@@ -233,6 +265,7 @@ export function LiveVoiceScreen() {
           </Text>
         </View>
       </View>
+      <FileAccessConsent />
     </View>
   );
 }

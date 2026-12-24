@@ -1,0 +1,197 @@
+[
+  {
+    "event": "check",
+    "name": "gato visível",
+    "value": {
+      "ms": 1016
+    },
+    "pssMb": 225,
+    "rssMb": 319,
+    "temperature": 36
+  },
+  {
+    "event": "loaded",
+    "ms": 3521,
+    "config": {
+      "n_ctx": 2816,
+      "no_extra_bufts": false,
+      "cache_type_k": "f16",
+      "cache_type_v": "f16",
+      "n_batch": 64,
+      "n_ubatch": 64,
+      "n_threads": 2,
+      "n_gpu_layers": 0,
+      "flash_attn": false,
+      "flash_attn_type": "auto",
+      "use_mlock": false,
+      "use_mmap": false,
+      "ctx_shift": false,
+      "n_parallel": 1
+    },
+    "pssMb": 1024,
+    "rssMb": 1120,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "carga base.bin",
+    "value": {
+      "ms": 576
+    },
+    "pssMb": 1206,
+    "rssMb": 1301,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-1.wav 4 threads",
+    "value": {
+      "ms": 4063,
+      "audioMs": 3574,
+      "text": "(23 caracteres, texto removido)"
+    },
+    "pssMb": 1268,
+    "rssMb": 1363,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-2.wav 4 threads",
+    "value": {
+      "ms": 4798,
+      "audioMs": 5554,
+      "text": "(80 caracteres, texto removido)"
+    },
+    "pssMb": 1269,
+    "rssMb": 1364,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-3.wav 4 threads",
+    "value": {
+      "ms": 4932,
+      "audioMs": 12174,
+      "text": "(190 caracteres, texto removido)"
+    },
+    "pssMb": 1267,
+    "rssMb": 1362,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-1.wav 2 threads",
+    "value": {
+      "ms": 3760,
+      "audioMs": 3574,
+      "text": "(23 caracteres, texto removido)"
+    },
+    "pssMb": 1266,
+    "rssMb": 1361,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-2.wav 2 threads",
+    "value": {
+      "ms": 3957,
+      "audioMs": 5554,
+      "text": "(80 caracteres, texto removido)"
+    },
+    "pssMb": 1268,
+    "rssMb": 1363,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-3.wav 2 threads",
+    "value": {
+      "ms": 4327,
+      "audioMs": 12174,
+      "text": "(190 caracteres, texto removido)"
+    },
+    "pssMb": 1263,
+    "rssMb": 1358,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "resposta por voz, conversa nova",
+    "value": {
+      "firstTokenMs": 1159,
+      "firstSentenceMs": 0,
+      "promptTokens": 113,
+      "cachedTokens": 0,
+      "generatedTokens": 14,
+      "totalMs": 1691.214,
+      "tokensPerSecond": 25.59845531606779,
+      "timeToFirstToken": 1156,
+      "text": "(52 caracteres, texto removido)"
+    },
+    "pssMb": 1263,
+    "rssMb": 1358,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "resposta por voz, conversa longa",
+    "value": {
+      "firstTokenMs": 13773,
+      "firstSentenceMs": 15721,
+      "promptTokens": 1039,
+      "cachedTokens": 90,
+      "generatedTokens": 95,
+      "totalMs": 21537.695,
+      "tokensPerSecond": 12.206472874133532,
+      "timeToFirstToken": 13765,
+      "text": "(313 caracteres, texto removido)"
+    },
+    "pssMb": 1268,
+    "rssMb": 1363,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "busca da voz",
+    "value": {
+      "ms": 243,
+      "found": true
+    },
+    "pssMb": 1265,
+    "rssMb": 1360,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "início da fala 1",
+    "value": {
+      "soundMs": 52,
+      "totalMs": 3147
+    },
+    "pssMb": 1265,
+    "rssMb": 1360,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "início da fala 2",
+    "value": {
+      "soundMs": 160,
+      "totalMs": 3377
+    },
+    "pssMb": 1269,
+    "rssMb": 1364,
+    "temperature": 36
+  },
+  {
+    "event": "check",
+    "name": "início da fala 3",
+    "value": {
+      "soundMs": 30,
+      "totalMs": 3158
+    },
+    "pssMb": 1266,
+    "rssMb": 1361,
+    "temperature": 36
+  }
+]

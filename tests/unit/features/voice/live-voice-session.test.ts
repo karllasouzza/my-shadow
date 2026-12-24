@@ -35,7 +35,7 @@ function setup(turns: string[], overrides: Partial<VoiceSessionDeps> = {}) {
     reply: async (_text, _signal, onText) => {
       onText("Primeira frase aqui. ");
       onText("Primeira frase aqui. E a segunda");
-      return { ok: true };
+      return { success: true };
     },
     speak: async (sentence) => {
       spoken.push(sentence);
@@ -97,7 +97,7 @@ describe("LiveVoiceSession", () => {
         replySignal = signal;
         onText("Primeira frase aqui. E a segunda aqui. ");
         await untilAborted(signal);
-        return { ok: false, message: "cancelada" };
+        return { success: false, message: "cancelada" };
       },
       speak: (sentence) => {
         spoken.push(sentence);
@@ -176,5 +176,118 @@ describe("LiveVoiceSession", () => {
       await settle();
       expect(session.getState()).toMatchObject({ phase: "paused", notice });
     }
+  });
+});
+
+describe("live-voice-session", () => {
+  it("fala a primeira frase com a resposta ainda sendo escrita", async () => {
+    let endReply = () => {};
+    const { session, spoken } = setup(["Oi"], {
+      reply: async (_text, _signal, onText) => {
+        onText("Primeira frase aqui. E a seg");
+        await new Promise<void>((resolve) => (endReply = resolve));
+        return { success: true };
+      },
+    });
+    session.start();
+    await settle();
+    expect(spoken).toEqual(["Primeira frase aqui."]);
+    endReply();
+    await settle();
+    session.pause();
+  });
+
+  it("avisa cada frase antes da vez dela", async () => {
+    const prepared: string[] = [];
+    let endFirst = () => {};
+    const { session } = setup(["Oi"], {
+      prepareSpeech: (sentence) => prepared.push(sentence),
+      speak: () => new Promise((resolve) => (endFirst = resolve)),
+    });
+    session.start();
+    await settle();
+    expect(prepared).toEqual(["Primeira frase aqui.", "E a segunda"]);
+    endFirst();
+    session.pause();
+  });
+
+  it("pausa e avisa quando não consegue falar", async () => {
+    const { session } = setup(["Oi"], {
+      speak: () => Promise.reject(new Error()),
+    });
+    session.start();
+    await settle();
+    expect(session.getState()).toMatchObject({
+      phase: "paused",
+      notice: "Não consegui falar em voz alta. O texto ficou na tela.",
+      reply: "Primeira frase aqui. E a segunda",
+    });
+  });
+
+  it("pede para repetir quando não entende", async () => {
+    const { session } = setup([""]);
+    session.start();
+    await settle();
+    expect(session.getState()).toMatchObject({
+      phase: "listening",
+      notice: "Não entendi. Pode falar de novo?",
+    });
+    session.pause();
+  });
+});
+
+describe("live-voice-session", () => {
+  it("mostra só a linha que está sendo dita e a próxima", async () => {
+    let endSpeech = () => {};
+    const { session } = setup(["Oi"], {
+      reply: async (_text, _signal, onText) => {
+        onText("Primeira frase aqui. E a segunda aqui. Agora vem a terceira.");
+        return { success: true };
+      },
+      speak: () => new Promise((resolve) => (endSpeech = resolve)),
+    });
+    session.start();
+    await settle();
+    const caption = () => session.getState().caption;
+    expect(caption()).toEqual(["Primeira frase aqui.", "E a segunda aqui."]);
+    endSpeech();
+    await settle();
+    expect(caption()).toEqual(["E a segunda aqui.", "Agora vem a terceira."]);
+    endSpeech();
+    await settle();
+    expect(caption()).toEqual(["Agora vem a terceira.", ""]);
+    endSpeech();
+    await settle();
+    // The end of the answer stays while she listens
+    expect(caption()).toEqual(["E a segunda aqui.", "Agora vem a terceira."]);
+    session.pause();
+  });
+
+  it("mostra o que a pessoa diz enquanto ela fala, e desfaz se era ruído", async () => {
+    let options!: Parameters<VoiceSessionDeps["listen"]>[0];
+    const { session } = setup([], {
+      listen: (given) => {
+        options = given;
+        return untilAborted(given.signal);
+      },
+    });
+    session.start("Como foi seu dia?");
+    await settle();
+    options.onSpeechStart();
+    options.onText!("Foi bom");
+    expect(session.getState()).toMatchObject({
+      phase: "hearing",
+      heard: "Foi bom",
+      reply: "",
+    });
+    options.onNoise();
+    expect(session.getState()).toMatchObject({
+      phase: "listening",
+      heard: "",
+      reply: "Como foi seu dia?",
+    });
+    session.pause();
+    options.onText!("tarde demais");
+    expect(session.getState().heard).toBe("");
   });
 });

@@ -46,7 +46,7 @@ describe("web search consent", () => {
     expect(request.params).toEqual({ query: "dor de cabeça" });
 
     answerConsent(request.id, true);
-    expect((await result).ok).toBe(true);
+    expect((await result).success).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const url = new URL(String(fetchSpy.mock.calls[0][0]));
     expect(url.hostname).toBe("html.duckduckgo.com");
@@ -58,7 +58,7 @@ describe("web search consent", () => {
     await tick();
     answerConsent(pendingConsents$.peek()[0].id, false);
     expect(await result).toMatchObject({
-      ok: false,
+      success: false,
       error: { code: "USER_DECLINED" },
     });
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -78,10 +78,10 @@ describe("web search consent", () => {
     answerConsent(a.id, true);
     // A repeated tap on the first dialog must not answer the second.
     answerConsent(a.id, true);
-    expect((await first).ok).toBe(true);
+    expect((await first).success).toBe(true);
     expect(pendingConsents$.peek()).toHaveLength(1);
     answerConsent(b.id, false);
-    expect((await second).ok).toBe(false);
+    expect((await second).success).toBe(false);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -90,7 +90,7 @@ describe("web search consent", () => {
     await tick();
     denyPendingConsents();
     for (const result of await Promise.all(results)) {
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
     }
     expect(pendingConsents$.peek()).toHaveLength(0);
     expect(fetchSpy).not.toHaveBeenCalled();

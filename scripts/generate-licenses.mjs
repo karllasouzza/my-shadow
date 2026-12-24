@@ -23,9 +23,17 @@ const FONTS = [
 
 /** Native code inside the packages, which the bundle does not show. */
 const NATIVE = [
-  ["llama.cpp e ggml", "MIT", "node_modules/llama.rn/cpp/LICENSE"],
+  ["llama.cpp e ggml", "MIT", "node_modules/llama.rn/vendor/llama.cpp/LICENSE"],
   // whisper.rn ships the code of the same authors without the license file.
-  ["whisper.cpp", "MIT", "node_modules/llama.rn/cpp/LICENSE"],
+  ["whisper.cpp", "MIT", "node_modules/llama.rn/vendor/llama.cpp/LICENSE"],
+  ["codec.cpp", "MIT", "node_modules/llama.rn/vendor/codec.cpp/LICENSE"],
+  [
+    "PocketFFT",
+    "BSD-3-Clause",
+    "node_modules/llama.rn/vendor/codec.cpp/src/third_party/pocketfft/LICENSE.md",
+  ],
+  // Its library comes without the file, and the text is the same everywhere.
+  ["sherpa-onnx", "Apache-2.0", "node_modules/@eslint/object-schema/LICENSE"],
 ];
 
 const exported = process.argv[2];
@@ -89,6 +97,13 @@ const libraries = [...folders].map(([name, folder]) => {
 for (const [name, license, path] of NATIVE) {
   libraries.push({ name, license, text: addText(read(path)) });
 }
+// Inside sherpa-onnx, also without the file
+libraries.push({
+  name: "ONNX Runtime",
+  license: "MIT",
+  author: "Microsoft Corporation",
+  text: addText(mitText("Microsoft Corporation")),
+});
 libraries.sort((a, b) => a.name.localeCompare(b.name));
 
 const fonts = FONTS.map(([name, id]) => {

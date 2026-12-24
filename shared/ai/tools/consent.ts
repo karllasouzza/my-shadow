@@ -1,6 +1,6 @@
 import { observable } from "@legendapp/state";
 
-export interface ConsentRequest {
+interface ConsentRequest {
   readonly id: number;
   readonly toolName: string;
   readonly params: Readonly<Record<string, unknown>>;

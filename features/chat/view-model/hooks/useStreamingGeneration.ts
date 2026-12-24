@@ -19,8 +19,28 @@ export interface StreamingMessage extends ChatMessage {
   _isUsingTool?: boolean;
 }
 
+/** What the model reads of a message. */
+type PromptMessage = Pick<
+  ChatMessage,
+  "role" | "content" | "tool_calls" | "tool_call_id"
+>;
+
+/** What the app decided before the model: its own answer, or a new prompt. */
+export type Prepared =
+  | { answer: string }
+  | {
+      messages: PromptMessage[];
+      tools?: ToolDefinitionForEngine[];
+      enableThinking?: boolean;
+    };
+
 interface GenerateOptions {
+  /** The conversation itself, without what was added only to this prompt. */
+  history?: readonly PromptMessage[];
+  conversationId: string;
   modelId: string;
+  /** Runs with the message already on the screen, and can be cancelled. */
+  prepare?: () => Promise<Prepared>;
   enableThinking: boolean;
   tools?: ToolDefinitionForEngine[];
   onUpdate?: (content: string, reasoning: string) => void;
@@ -46,52 +66,63 @@ export function useStreamingGeneration() {
   const [streaming, setStreaming] = useState<StreamingMessage | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const abortRef = useRef<AbortController | null>(null);
-  const contentRef = useRef("");
-  const reasoningRef = useRef("");
+  /** Oldest messages the model did not read in the last request. */
+  const [cut, setCut] = useState({ conversationId: "", messages: 0 });
 
+  const abortRef = useRef<AbortController | null>(null);
   const clearStreamingState = useCallback(() => {
     setStreaming(null);
     setIsGenerating(false);
   }, []);
 
   const generate = useCallback(
-    async (messages: ChatMessage[], options: GenerateOptions) => {
+    async (messages: PromptMessage[], options: GenerateOptions) => {
       const abortController = new AbortController();
       abortRef.current = abortController;
-      contentRef.current = "";
-      reasoningRef.current = "";
+      // A cancelled request may still be ending when the next one starts
+      const contentRef = { current: "" };
+      const reasoningRef = { current: "" };
 
       const messageId = generateUUID();
       const base = createStreamingBase(messageId);
       setIsGenerating(true);
       setStreaming(base);
 
+      const prepared = await prepare(messages, options);
+      if (abortController.signal.aborted) {
+        onAborted(messageId, contentRef, reasoningRef, options);
+        return;
+      }
+      if ("answer" in prepared) {
+        abortRef.current = null;
+        clearStreamingState();
+        options.onComplete?.(prepared.answer, undefined, messageId, null);
+        return;
+      }
+
       const result = await getTextEngine().generate(
-        toEngineMessages(messages),
+        toEngineMessages(prepared.messages),
         buildEngineOptions(
-          options,
+          {
+            ...options,
+            tools: prepared.tools,
+            enableThinking: prepared.enableThinking ?? options.enableThinking,
+          },
           abortController,
           base,
           contentRef,
           reasoningRef,
           setStreaming,
+          setCut,
         ),
       );
 
-      abortRef.current = null;
-
       if (abortController.signal.aborted) {
-        onAborted(
-          messageId,
-          contentRef,
-          reasoningRef,
-          options,
-          clearStreamingState,
-        );
+        onAborted(messageId, contentRef, reasoningRef, options);
         return;
       }
-      if (!result.ok) {
+      abortRef.current = null;
+      if (!result.success) {
         onFailed(
           result.error,
           messageId,
@@ -121,12 +152,33 @@ export function useStreamingGeneration() {
   }, [clearStreamingState]);
 
   return useMemo(
-    () => ({ streaming, isGenerating, generate, cancel, clearStreamingState }),
-    [streaming, isGenerating, generate, cancel, clearStreamingState],
+    () => ({
+      streaming,
+      isGenerating,
+      cut,
+      generate,
+      cancel,
+      clearStreamingState,
+    }),
+    [streaming, isGenerating, cut, generate, cancel, clearStreamingState],
   );
 }
 
 // ─── Pure helpers ───
+
+/** A failure of the app must not leave the person without an answer. */
+async function prepare(
+  messages: PromptMessage[],
+  options: GenerateOptions,
+): Promise<Prepared> {
+  const unchanged = { messages, tools: options.tools };
+  try {
+    return (await options.prepare?.()) ?? unchanged;
+  } catch (error) {
+    aiError("INFERENCE:ui:prepare", (error as Error)?.name ?? "unknown");
+    return unchanged;
+  }
+}
 
 function createStreamingBase(messageId: string): StreamingMessage {
   return {
@@ -138,7 +190,7 @@ function createStreamingBase(messageId: string): StreamingMessage {
   };
 }
 
-function toEngineMessages(messages: readonly ChatMessage[]): Message[] {
+function toEngineMessages(messages: readonly PromptMessage[]): Message[] {
   return messages.map((m) => ({
     role: m.role,
     content: m.content,
@@ -164,8 +216,12 @@ function buildEngineOptions(
   contentRef: { current: string },
   reasoningRef: { current: string },
   setStreaming: (msg: StreamingMessage) => void,
+  setCut: (cut: { conversationId: string; messages: number }) => void,
 ): EngineGenerateOptions {
+  const { conversationId } = options;
   return {
+    conversationId,
+    history: options.history && toEngineMessages(options.history),
     enableThinking: options.enableThinking,
     abortSignal: abortController.signal,
     tools: options.tools,
@@ -178,6 +234,9 @@ function buildEngineOptions(
       : undefined,
     onEvent: (event) => {
       if (abortController.signal.aborted) return;
+      if (event.type === "context") {
+        setCut({ conversationId, messages: event.cutMessages });
+      }
       handleStreamEvent(
         event,
         base,
@@ -223,10 +282,8 @@ function onAborted(
   contentRef: { current: string },
   reasoningRef: { current: string },
   options: GenerateOptions,
-  clearStreamingState: () => void,
 ): void {
   aiInfo("INFERENCE:ui:aborted", `messageId=${messageId}`);
-  clearStreamingState();
   options.onError?.(
     "ABORTED",
     contentRef.current,

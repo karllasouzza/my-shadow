@@ -1,41 +1,48 @@
+import { Captions, type Caption } from "./captions";
 import { SentenceReader } from "./speech-text";
 
 export type VoicePhase =
-  | "listening"
-  | "hearing"
-  | "transcribing"
-  | "thinking"
-  | "speaking"
-  | "paused";
+  "listening" | "hearing" | "transcribing" | "thinking" | "speaking" | "paused";
 
 export interface VoiceState {
   phase: VoicePhase;
   /** What the person said last. */
   heard: string;
   reply: string;
+  /** The part of the answer that is being said. */
+  caption: Caption;
   /** Something the person should know, such as an error. */
   notice: string | null;
 }
 
-export type ReplyResult = { ok: true } | { ok: false; message: string };
+export type ReplyResult =
+  { success: true } | { success: false; message: string };
 
 export interface ListenOptions {
   signal: AbortSignal;
   /** Aborted when the person taps to say that they are done talking. */
   finish: AbortSignal;
   onSpeechStart: () => void;
+  /** What seemed a voice was only noise, and the microphone is still open. */
+  onNoise: () => void;
+  /** Everything understood so far, while the person is still talking. */
+  onText?: (text: string) => void;
 }
 
 export interface VoiceSessionDeps {
   /** Resolves with one spoken turn, or null when nobody talked for a while. */
   listen: (options: ListenOptions) => Promise<Int16Array | null>;
   transcribe: (audio: Int16Array, signal: AbortSignal) => Promise<string>;
-  /** Calls `onText` with the whole answer so far as it is written. */
+  /**
+   * Calls `onText` with the whole answer so far as it is written.
+   */
   reply: (
     text: string,
     signal: AbortSignal,
     onText: (text: string) => void,
   ) => Promise<ReplyResult>;
+  /** Called as soon as a sentence is written, before its turn to be said. */
+  prepareSpeech?: (sentence: string) => void;
   /**
    * Resolves when the sentence ends or is cut short by `stopSpeaking`, and
    * rejects when it could not be said aloud.
@@ -51,6 +58,7 @@ export const NOTICES = {
   microphone: "Não consegui usar o microfone.",
   transcription: "Não consegui entender o áudio.",
   reply: "Não consegui responder agora.",
+  lightListening: "Pouca memória livre. Posso entender um pouco pior.",
   speech: "Não consegui falar em voz alta. O texto ficou na tela.",
 } as const;
 
@@ -63,8 +71,12 @@ export class LiveVoiceSession {
     phase: "paused",
     heard: "",
     reply: "",
+    caption: ["", ""],
     notice: null,
   };
+  private readonly captions = new Captions((caption) =>
+    this.update({ caption }),
+  );
   private run: AbortController | null = null;
   private turn: AbortController | null = null;
   private finish: AbortController | null = null;
@@ -76,11 +88,11 @@ export class LiveVoiceSession {
   }
 
   /** `opening` is said aloud before the first turn. */
-  start(opening?: string): void {
+  start(opening?: string, notice: string | null = null): void {
     if (this.run) return;
     const run = new AbortController();
     this.run = run;
-    void this.loop(run.signal, opening);
+    void this.loop(run.signal, opening, notice);
   }
 
   /** Closes the microphone and stops the voice until `start`. */
@@ -89,6 +101,7 @@ export class LiveVoiceSession {
     this.run.abort();
     this.run = null;
     this.turn?.abort();
+    this.captions.reset();
     this.deps.stopSpeaking();
     this.update({ phase: "paused", notice });
   }
@@ -96,6 +109,7 @@ export class LiveVoiceSession {
   /** Cuts the answer short and goes back to listening. */
   interrupt(): void {
     this.turn?.abort();
+    this.captions.reset();
     this.deps.stopSpeaking();
   }
 
@@ -109,15 +123,22 @@ export class LiveVoiceSession {
     this.deps.onChange(this.state);
   }
 
-  private async loop(signal: AbortSignal, opening?: string): Promise<void> {
+  private async loop(
+    signal: AbortSignal,
+    opening: string | undefined,
+    notice: string | null,
+  ): Promise<void> {
     if (opening) {
       this.update({ phase: "speaking", reply: opening, notice: null });
+      this.captions.reset();
+      this.captions.add(opening);
+      this.captions.start();
       const spoken = await this.speak(opening);
       if (signal.aborted) return;
+      this.captions.finish();
       if (!spoken) return this.pause(NOTICES.speech);
     }
 
-    let notice: string | null = null;
     while (!signal.aborted) {
       this.update({ phase: "listening", notice });
 
@@ -147,12 +168,20 @@ export class LiveVoiceSession {
   ): Promise<Int16Array | null | "failed"> {
     const finish = new AbortController();
     this.finish = finish;
+    const { heard, reply } = this.state;
     try {
       return await this.deps.listen({
         signal,
         finish: finish.signal,
         onSpeechStart: () => {
           if (!signal.aborted) this.update({ phase: "hearing", notice: null });
+        },
+        onNoise: () => {
+          if (!signal.aborted)
+            this.update({ phase: "listening", heard, reply });
+        },
+        onText: (text) => {
+          if (!signal.aborted) this.update({ heard: text, reply: "" });
         },
       });
     } catch {
@@ -182,11 +211,12 @@ export class LiveVoiceSession {
     }
   }
 
-  /** Speaks each sentence as soon as it is written. Returns what went wrong. */
+  /** Speaks each piece as soon as it is written. Returns what went wrong. */
   private async answer(text: string): Promise<string | null> {
     const turn = new AbortController();
     this.turn = turn;
     this.update({ phase: "thinking", heard: text, reply: "" });
+    this.captions.reset();
 
     const reader = new SentenceReader();
     let written = "";
@@ -194,13 +224,17 @@ export class LiveVoiceSession {
     let isMute = false;
     const say = (sentences: string[]) => {
       for (const sentence of sentences) {
+        this.deps.prepareSpeech?.(sentence);
+        this.captions.add(sentence);
         speech = speech.then(async () => {
           if (turn.signal.aborted || isMute) return;
           this.update({ phase: "speaking" });
+          this.captions.start();
           isMute = !(await this.speak(sentence));
           // The rest of the answer is still being written.
-          if (isMute && !turn.signal.aborted)
+          if (isMute && !turn.signal.aborted) {
             this.update({ phase: "thinking" });
+          }
         });
       }
     };
@@ -214,7 +248,7 @@ export class LiveVoiceSession {
         say(reader.read(reply));
       });
     } catch {
-      result = { ok: false, message: NOTICES.reply };
+      result = { success: false, message: NOTICES.reply };
     }
 
     if (!turn.signal.aborted) say(reader.finish(written));
@@ -222,7 +256,8 @@ export class LiveVoiceSession {
 
     if (this.turn === turn) this.turn = null;
     if (turn.signal.aborted) return null;
-    if (!result.ok) return result.message;
+    this.captions.finish();
+    if (!result.success) return result.message;
     return isMute ? NOTICES.speech : null;
   }
 }

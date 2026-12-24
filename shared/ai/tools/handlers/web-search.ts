@@ -1,11 +1,10 @@
 import { aiDebug, aiError } from "../../log";
 import type {
-    ExecutionContext,
-    FetchUrlFailure,
-    SearchResult,
-    ToolRegistration,
-    ToolResult,
-    WebSearchParams,
+  ExecutionContext,
+  SearchResult,
+  ToolRegistration,
+  ToolResult,
+  WebSearchParams,
 } from "../types";
 import { toolFail, toolOk } from "../types";
 import { decodeHtmlEntities } from "../utils/html-parser";
@@ -14,7 +13,7 @@ import { fetchUrl } from "./fetch-url";
 export const webSearchDefinition: ToolRegistration = {
   name: "web_search",
   description:
-    "Search the web via DuckDuckGo. Returns titles, URLs, and snippets.",
+    "Search public pages on the internet via DuckDuckGo. Never use it for the user's own files. Returns titles, URLs, and snippets.",
   inputSchema: {
     type: "object",
     properties: {
@@ -52,12 +51,9 @@ export async function webSearchHandler(
       maxSizeBytes: 3 * 1024 * 1024,
     });
 
-    if (!fetchResult.ok) {
-      const failure = fetchResult as FetchUrlFailure;
-      return mapFetchError(failure.error);
-    }
+    if (!fetchResult.success) return mapFetchError(fetchResult.error);
 
-    const results = extractResults(fetchResult.html, count ?? 10);
+    const results = extractResults(fetchResult.data.html, count ?? 10);
     if (results.length === 0) {
       return toolOk({
         results: [],

@@ -1,22 +1,15 @@
 import { cleanTranscript } from "@/features/voice/model/speech-text";
-import { getActiveContext } from "@/shared/ai/stt";
+import { soundsFinished } from "@/features/voice/model/turn-end";
+import { hasReliablePeriods, transcribe } from "@/shared/ai/speech";
 
 export async function transcribeTurn(
   audio: Int16Array,
   signal: AbortSignal,
 ): Promise<string> {
-  const context = getActiveContext();
-  if (!context.success) throw new Error(context.error.message);
+  return cleanTranscript(await transcribe(audio, signal));
+}
 
-  const job = context.data.transcribeData(audio.buffer as ArrayBuffer, {
-    language: "pt",
-  });
-  const stop = () => void job.stop();
-  signal.addEventListener("abort", stop);
-  try {
-    const { result } = await job.promise;
-    return cleanTranscript(result ?? "");
-  } finally {
-    signal.removeEventListener("abort", stop);
-  }
+/** Whether to wait less in silence before answering. */
+export function isTurnFinished(text: string): boolean {
+  return hasReliablePeriods() && soundsFinished(text);
 }

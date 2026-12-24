@@ -16,7 +16,7 @@ function emits(...tokens: string[]) {
 
 async function loadedEngine() {
   const engine = new TextEngine();
-  expect((await engine.loadModel("m", PATH, GB)).ok).toBe(true);
+  expect((await engine.loadModel("m", PATH, GB)).success).toBe(true);
   return engine;
 }
 
@@ -37,26 +37,29 @@ describe("TextEngine.loadModel", () => {
     native.llama.initError = new Error("arquivo corrompido");
     const engine = new TextEngine();
     expect(await engine.loadModel("m", PATH, GB)).toMatchObject({
-      ok: false,
+      success: false,
       error: { code: "LOAD_FAILED" },
     });
     expect(engine.isReady()).toBe(false);
   });
 
   it("mede a memória de novo depois que o usuário libera espaço", async () => {
-    native.device.usedMemory = 15.5 * GB;
     const engine = new TextEngine();
-    expect((await engine.loadModel("m", PATH, GB)).ok).toBe(false);
-
+    native.device.usedMemory = 15 * GB;
+    await engine.loadModel("m", PATH, GB);
+    await engine.unloadModel();
     native.device.usedMemory = 2 * GB;
-    expect((await engine.loadModel("m", PATH, GB)).ok).toBe(true);
+    await engine.loadModel("m", PATH, GB);
+
+    const [before, after] = native.llama.inits.map(({ n_ctx }) => n_ctx);
+    expect(Number(after)).toBeGreaterThan(Number(before));
   });
 });
 
 describe("TextEngine.generate", () => {
   it("exige um modelo carregado", async () => {
     expect(await new TextEngine().generate(messages, {})).toMatchObject({
-      ok: false,
+      success: false,
       error: { code: "MODEL_NOT_LOADED" },
     });
   });
@@ -68,12 +71,13 @@ describe("TextEngine.generate", () => {
     const result = await engine.generate(messages, {
       onEvent: (event) => events.push(event),
     });
-    expect(events.flatMap((e) => (e.type === "text" ? [e.token] : []))).toEqual([
-      "Olá",
-      ", ",
-      "Karlla",
-    ]);
-    expect(result).toMatchObject({ ok: true, data: { text: "Olá, Karlla" } });
+    expect(events.flatMap((e) => (e.type === "text" ? [e.token] : []))).toEqual(
+      ["Olá", ", ", "Karlla"],
+    );
+    expect(result).toMatchObject({
+      success: true,
+      data: { text: "Olá, Karlla" },
+    });
   });
 
   it("não tenta de novo em erro comum", async () => {
@@ -82,7 +86,7 @@ describe("TextEngine.generate", () => {
       throw new Error("falha qualquer");
     };
     expect(await engine.generate(messages, {})).toMatchObject({
-      ok: false,
+      success: false,
       error: { code: "GENERATION_FAILED" },
     });
     expect(native.llama.completions).toHaveLength(1);
@@ -112,7 +116,7 @@ describe("TextEngine.generate", () => {
     expect(native.llama.stops).toBe(1);
     finish();
     expect(await generation).toMatchObject({
-      ok: false,
+      success: false,
       error: { code: "ABORTED" },
     });
   });

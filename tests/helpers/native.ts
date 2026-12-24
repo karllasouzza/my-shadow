@@ -48,6 +48,10 @@ const fileSystem = {
       .filter((f) => f.startsWith(uri) && f !== uri)
       .map((f) => f.slice(uri.length)),
   deleteAsync: async (uri: string) => void files.delete(uri),
+  moveAsync: async ({ from, to }: { from: string; to: string }) => {
+    files.delete(from);
+    files.add(to);
+  },
   createDownloadResumable: (
     url: string,
     destUri: string,
@@ -56,13 +60,15 @@ const fileSystem = {
   ) => {
     let finish!: () => void;
     let fail!: (error: Error) => void;
-    const done = new Promise<{ uri: string }>((resolve, reject) => {
-      finish = () => {
-        files.add(destUri);
-        resolve({ uri: destUri });
-      };
-      fail = reject;
-    });
+    const done = new Promise<{ uri: string; status: number }>(
+      (resolve, reject) => {
+        finish = () => {
+          files.add(destUri);
+          resolve({ uri: destUri, status: 200 });
+        };
+        fail = reject;
+      },
+    );
     downloads.push({
       url,
       destUri,
@@ -91,22 +97,21 @@ const llama = {
     return {
       model: {},
       release: async () => void llama.releases++,
-      /** Só o aquecimento usa a geração fora do modo paralelo. */
-      completion: async () => ({}),
-      parallel: {
-        enable: async () => true,
-        disable: async () => {},
-        completion: async (
-          completionParams: Record<string, unknown>,
-          onToken: (requestId: number, data: TokenData) => void,
-        ) => {
-          llama.completions.push(completionParams);
-          const promise = llama.generation((data) => onToken(1, data));
-          return {
-            promise: promise.then(() => ({ timings: { predicted_n: 1 } })),
-            stop: async () => void llama.stops++,
-          };
-        },
+      clearCache: async () => {},
+      stopCompletion: async () => void llama.stops++,
+      getFormattedChat: async (messages: { content: string }[]) => ({
+        prompt: messages.map(({ content }) => content).join(""),
+      }),
+      tokenize: async (text: string) => ({ tokens: [...text] }),
+      completion: async (
+        completionParams: Record<string, unknown>,
+        onToken: (data: TokenData) => void,
+      ) => {
+        const isWarmup = completionParams.n_predict === 1;
+        if (isWarmup) return {};
+        llama.completions.push(completionParams);
+        await llama.generation(onToken);
+        return { timings: { predicted_n: 1 } };
       },
     };
   },

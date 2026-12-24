@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.ainative'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.ainative"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    consumerProguardFiles "consumer-rules.pro"
+  }
+  testOptions.unitTests.all {
+    testLogging { events "passed", "failed" }
+  }
+}
+
+dependencies {
+  implementation project(':ai-native$sherpa-onnx')
+  testImplementation 'junit:junit:4.13.2'
+}

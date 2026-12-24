@@ -34,7 +34,7 @@ describe("ToolEngine", () => {
           properties: { query: { type: "string" } },
           required: ["query"],
         },
-        handler: async () => ({ ok: true, data: {} }),
+        handler: async () => ({ success: true, data: {} }),
       });
 
       expect(registry.size).toBe(1);
@@ -47,16 +47,16 @@ describe("ToolEngine", () => {
         name: "test_tool",
         description: "A test tool",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
 
       const result = registry.register({
         name: "test_tool",
         description: "Duplicate",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
       expect(result.error.message).toContain('Tool "test_tool" is already registered');
     });
 
@@ -66,9 +66,9 @@ describe("ToolEngine", () => {
         name: "Invalid-Name",
         description: "Bad name",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
       expect(result.error.message).toMatch(/Invalid tool name/);
     });
 
@@ -78,7 +78,7 @@ describe("ToolEngine", () => {
         name: "my_test_tool_1",
         description: "Valid name",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
       expect(registry.size).toBe(1);
     });
@@ -91,7 +91,7 @@ describe("ToolEngine", () => {
         name: "test_tool",
         description: "A test tool",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
 
       registry.unregister("test_tool");
@@ -112,7 +112,7 @@ describe("ToolEngine", () => {
         name: "test_tool",
         description: "A test tool",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
 
       expect(registry.isEnabled("test_tool")).toBe(true);
@@ -124,7 +124,7 @@ describe("ToolEngine", () => {
         name: "test_tool",
         description: "A test tool",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
 
       registry.disable("test_tool");
@@ -140,13 +140,13 @@ describe("ToolEngine", () => {
         name: "tool_a",
         description: "Tool A",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
       registry.register({
         name: "tool_b",
         description: "Tool B",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
 
       registry.disable("tool_b");
@@ -165,13 +165,13 @@ describe("ToolEngine", () => {
           properties: { q: { type: "string" } },
           required: ["q"],
         },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
       registry.register({
         name: "tool_b",
         description: "Tool B",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
 
       registry.disable("tool_b");
@@ -188,7 +188,7 @@ describe("ToolEngine", () => {
         name: "test_tool",
         description: "Test",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
 
       expect(registry.hasEnabledTools()).toBe(true);
@@ -208,14 +208,14 @@ describe("ToolEngine", () => {
           properties: { msg: { type: "string" } },
         },
         handler: async (params: Record<string, unknown>) => ({
-          ok: true,
+          success: true,
           data: params,
           source: "echo",
         }),
       });
 
       const result = await registry.execute("echo", { msg: "hello" });
-      expect(result.ok).toBe(true);
+      expect(result.success).toBe(true);
       expect((result.data as any).msg).toBe("hello");
       expect(result.source).toBe("echo");
     });
@@ -223,7 +223,7 @@ describe("ToolEngine", () => {
     it("returns error for unknown tool", async () => {
       const registry = new ToolEngine();
       const result = await registry.execute("nonexistent", {});
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
       expect(result.error.message).toContain("not found");
     });
 
@@ -233,12 +233,12 @@ describe("ToolEngine", () => {
         name: "test_tool",
         description: "Test",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true, data: {} }),
+        handler: async () => ({ success: true, data: {} }),
       });
 
       registry.disable("test_tool");
       const result = await registry.execute("test_tool", {});
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
       expect(result.error.message).toContain("disabled");
     });
 
@@ -254,7 +254,7 @@ describe("ToolEngine", () => {
       });
 
       const result = await registry.execute("failing_tool", {});
-      expect(result.ok).toBe(false);
+      expect(result.success).toBe(false);
       expect(result.error.message).toContain("Something went wrong");
     });
   });
@@ -266,13 +266,13 @@ describe("ToolEngine", () => {
         name: "tool_a",
         description: "A",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
       registry.register({
         name: "tool_b",
         description: "B",
         inputSchema: { type: "object", properties: {} },
-        handler: async () => ({ ok: true }),
+        handler: async () => ({ success: true }),
       });
 
       registry.disable("tool_b");

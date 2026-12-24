@@ -1,5 +1,5 @@
 import { useModels } from "@/features/model-management/view-model/use-models";
-import { invalidateDownloadedModelsCache } from "@/shared/ai/manager";
+import { invalidateDownloadedModelsCache } from "@/shared/ai/models/downloads";
 import { MODELS_DIR, native } from "@/tests/helpers/native";
 import { renderHook } from "@/tests/helpers/render-hook";
 import { beforeEach, describe, expect, it } from "bun:test";

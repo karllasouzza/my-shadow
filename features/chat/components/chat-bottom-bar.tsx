@@ -115,8 +115,8 @@ function ChatBottomBar({
           <View className="flex-row items-end gap-1">
             {/* Text Input — shows partial transcript (italic/dimmed) while recording */}
             <AutoResizingInput
-              value={isRecording ? partialTranscript : value}
-              onChangeText={isRecording ? () => {} : onChangeText}
+              value={isVoiceBusy ? partialTranscript : value}
+              onChangeText={isVoiceBusy ? () => {} : onChangeText}
               minHeight={24}
               placeholder={
                 isGenerating
@@ -180,9 +180,15 @@ function ChatBottomBar({
               <Text className="text-muted-foreground text-xs">
                 {`Gravando… ${formatDuration(recordingDurationSeconds)}`}
               </Text>
-              <Text className="ml-auto mr-2 text-muted-foreground text-xs">
-                Toque no quadrado para terminar
-              </Text>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto"
+                onPress={voiceInput.cancel}
+                accessibilityLabel="Descartar gravação"
+              >
+                <Text>Descartar</Text>
+              </Button>
             </View>
           )}
 

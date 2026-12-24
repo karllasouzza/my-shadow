@@ -70,9 +70,9 @@ mock.module("@/shared/ai/text-generation", () => ({
     getState: () => ({ modelId: null }),
     loadModel: async (modelId: string, path: string, fileSizeBytes: number) => {
       aiRuntimeLoadModelCalls.push({ modelId, path, fileSizeBytes });
-      return { ok: true, data: { id: modelId } };
+      return { success: true, data: { id: modelId } };
     },
-    unloadModel: async () => ({ ok: true }),
+    unloadModel: async () => ({ success: true }),
   }),
 }));
 
@@ -104,15 +104,17 @@ mock.module("expo-file-system/legacy", () => ({
   makeDirectoryAsync: async () => {},
   readDirectoryAsync: async () => [],
   deleteAsync: async () => {},
+  moveAsync: async () => {},
   createDownloadResumable: (
     url: string,
-    destUri: string,
+    target: string,
     _opts: unknown,
     cb: (p: {
       totalBytesWritten: number;
       totalBytesExpectedToWrite: number;
     }) => void,
   ) => {
+    const destUri = target.replace(/\.partial$/, "");
     const modelId =
       destUri
         .split("/")
@@ -128,7 +130,7 @@ mock.module("expo-file-system/legacy", () => ({
         downloadModelCalls.push({ modelId, link: url, modelType });
         // Simulate successful download
         cb({ totalBytesWritten: 1000, totalBytesExpectedToWrite: 1000 });
-        return { uri: destUri };
+        return { uri: target, status: 200 };
       },
       pauseAsync: async () => {},
     };
@@ -277,14 +279,14 @@ describe("Property 2.3: LLM loading independence", () => {
 
           // EXPECTED BEHAVIOR (baseline to preserve):
           // 1. LLM loading should succeed
-          expect(result.ok).toBe(true);
+          expect(result.success).toBe(true);
 
           // 2. TextEngine.loadModel should be called
           expect(aiRuntimeLoadModelCalls.length).toBeGreaterThan(0);
           expect(aiRuntimeLoadModelCalls[0].modelId).toBe(modelId);
 
           // 3. This should work regardless of Whisper module state
-          expect(result.ok).toBe(true);
+          expect(result.success).toBe(true);
         },
       ),
       { numRuns: 15 },
@@ -316,7 +318,7 @@ describe("Property 2.4: Model downloading preservation", () => {
 
           // Lazy load manager to ensure mocks are applied
           // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const manager = require("@/shared/ai/manager");
+          const manager = require("@/shared/ai/models/downloads");
 
           const link = `https://example.com/${modelId}.${modelType}`;
           const result = await manager.downloadModelById(
@@ -370,7 +372,7 @@ describe("Property 2.5: Model detection preservation", () => {
 
           // Lazy load manager to ensure mocks are applied
           // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const manager = require("@/shared/ai/manager");
+          const manager = require("@/shared/ai/models/downloads");
 
           const isDownloaded = await manager.isModelDownloaded(modelId);
 
@@ -418,7 +420,7 @@ describe("Property 2.6: Non-Whisper operations preservation", () => {
 
           // Lazy load modules
           // eslint-disable-next-line @typescript-eslint/no-require-imports
-          const manager = require("@/shared/ai/manager");
+          const manager = require("@/shared/ai/models/downloads");
           const {
             getTextEngine,
           } = require("@/shared/ai/text-generation");
@@ -433,7 +435,7 @@ describe("Property 2.6: Non-Whisper operations preservation", () => {
               "file:///documents/models/test-model.gguf",
               1000000,
             );
-            operationSucceeded = result.ok;
+            operationSucceeded = result.success;
           } else if (operation === "model-download") {
             const result = await manager.downloadModelById(
               "test-model",

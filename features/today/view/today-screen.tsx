@@ -7,7 +7,7 @@ import {
   startVoiceConversation,
 } from "@/features/chat/navigation";
 import { greetingForHour } from "@/features/today/greeting";
-import { getAvailableModels } from "@/shared/ai/model-loader";
+import { getAvailableModels } from "@/shared/ai/models";
 import { Link, router, useFocusEffect } from "expo-router";
 import {
   AudioLines,

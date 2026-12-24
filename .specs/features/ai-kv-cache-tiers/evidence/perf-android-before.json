@@ -1,0 +1,103 @@
+{
+  "measurements": [
+    {
+      "round": 1,
+      "scenario": "primeira mensagem",
+      "firstTokenMs": 732,
+      "nativeFirstTokenMs": 724,
+      "totalMs": 8251,
+      "nativeTotalMs": 8244,
+      "cachedTokens": 0,
+      "promptTokens": 26,
+      "generatedTokens": 96,
+      "tokensPerSecond": 12.765743552701114,
+      "text": "Claro! Aqui está uma ideia de **almoço rápido e prático**:\n\n- **Cena de café da manhã:**  \n  - Corte um **pão integral** (como o **pão de maní** ou o **pão de arroz**) e coloque-o na **sopa de arroz**.  \n  - Adicione um **salmão frito** (com sal e pimenta) para a",
+      "appFirstTokenMs": 8,
+      "pssMb": 791,
+      "rssMb": 885,
+      "startTemperature": 41,
+      "endTemperature": 41
+    },
+    {
+      "round": 1,
+      "scenario": "conversa longa sem cache",
+      "firstTokenMs": 0,
+      "nativeFirstTokenMs": 0,
+      "totalMs": 15,
+      "nativeTotalMs": 0,
+      "cachedTokens": 0,
+      "promptTokens": 0,
+      "generatedTokens": 0,
+      "tokensPerSecond": 0,
+      "text": "",
+      "appFirstTokenMs": 0,
+      "pssMb": 791,
+      "rssMb": 886,
+      "startTemperature": 41,
+      "endTemperature": 41
+    },
+    {
+      "round": 1,
+      "scenario": "turno seguinte",
+      "firstTokenMs": 61150,
+      "nativeFirstTokenMs": 61140,
+      "totalMs": 70839,
+      "nativeTotalMs": 70718,
+      "cachedTokens": 0,
+      "promptTokens": 1166,
+      "generatedTokens": 87,
+      "tokensPerSecond": 9.083332054358419,
+      "text": "O passo que leva mais tempo para ficar pronto é o **passo 1: Comprando terra e composto orgânico**. Isso envolve a preparação do solo, o uso de materiais essenciais para plantar, e a montagem do vaso. A outra etapa, que envolve a plantação e o início da rotina de regar, é mais rápida.",
+      "appFirstTokenMs": 10,
+      "pssMb": 801,
+      "rssMb": 895,
+      "startTemperature": 41,
+      "endTemperature": 41
+    },
+    {
+      "round": 1,
+      "scenario": "turno seguinte após uma pausa",
+      "firstTokenMs": 60998,
+      "nativeFirstTokenMs": 60983,
+      "totalMs": 70649,
+      "nativeTotalMs": 70523,
+      "cachedTokens": 0,
+      "promptTokens": 1166,
+      "generatedTokens": 87,
+      "tokensPerSecond": 9.119758785524866,
+      "text": "O passo que leva mais tempo para ficar pronto é o **passo 1: Comprando terra e composto orgânico**. Isso envolve a preparação do solo, o uso de materiais essenciais para plantar, e a montagem do vaso. A outra etapa, que envolve a plantação e o início da rotina de regar, é mais rápida.",
+      "appFirstTokenMs": 15,
+      "pssMb": 801,
+      "rssMb": 895,
+      "startTemperature": 41,
+      "endTemperature": 41
+    }
+  ],
+  "checks": {
+    "turno seguinte": {
+      "limit": 50
+    }
+  },
+  "loads": [
+    {
+      "round": 1,
+      "event": "loaded",
+      "ms": 944,
+      "config": {
+        "n_ctx": 2048,
+        "n_batch": 256,
+        "n_ubatch": 128,
+        "use_mlock": false,
+        "use_mmap": true,
+        "n_threads": 5,
+        "n_gpu_layers": 0,
+        "flash_attn": false,
+        "flash_attn_type": "auto",
+        "n_parallel": 1,
+        "no_extra_bufts": true,
+        "cache_type_k": "q8_0",
+        "cache_type_v": "q8_0"
+      }
+    }
+  ]
+}

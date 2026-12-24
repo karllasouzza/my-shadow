@@ -77,10 +77,11 @@ describe("voice-settings", () => {
     expect(states.at(-1)).toEqual({ playing: null, hasFailed: true });
   });
 
-  it("credits both models with their licenses and the rules of use", () => {
+  it("credits the models with their licenses and the rules of use", () => {
     expect(VOICE_CREDITS.map(({ name }) => name)).toEqual([
       "Supertonic 3",
       "Parakeet TDT 0.6B v3",
+      "FastConformer Hybrid Large PC (português)",
     ]);
     for (const credit of VOICE_CREDITS) {
       expect(credit.author).not.toBe("");

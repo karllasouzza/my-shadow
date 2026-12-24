@@ -10,10 +10,13 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
+    "postinstall": "node scripts/get-sherpa.mjs",
     "ci": "bun install --frozen-lockfile",
     "test": "bun test --isolate",
     "test:unit": "bun test --isolate tests/unit",
-    "test:watch": "bun test --isolate --watch"
+    "test:watch": "bun test --isolate --watch",
+    "perf:android": "node scripts/perf/android.mjs",
+    "perf:check": "node scripts/perf/check.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/gabarito": "^0.4.2",
@@ -70,16 +73,16 @@
     "expo-keep-awake": "~55.0.8",
     "expo-linking": "~55.0.15",
     "expo-local-authentication": "~55.0.13",
+    "expo-network": "~55.0.18",
     "expo-router": "~55.0.14",
     "expo-secure-store": "~55.0.13",
-    "expo-speech": "~55.0.18",
     "expo-splash-screen": "~55.0.20",
     "expo-sqlite": "~55.0.15",
     "expo-status-bar": "~55.0.6",
     "expo-symbols": "~55.0.8",
     "expo-system-ui": "~55.0.17",
     "expo-web-browser": "~55.0.15",
-    "llama.rn": "^0.12.0-rc.9",
+    "llama.rn": "0.13.0",
     "lucide-react-native": "^1.14.0",
     "nativewind": "^4.2.3",
     "react": "19.2.0",
@@ -132,6 +135,7 @@
   ],
   "private": true,
   "patchedDependencies": {
+    "llama.rn@0.13.0": "patches/llama.rn@0.13.0.patch",
     "whisper.rn@0.5.5": "patches/whisper.rn@0.5.5.patch",
     "react-native-markdown-stream@0.1.4": "patches/react-native-markdown-stream@0.1.4.patch"
   }

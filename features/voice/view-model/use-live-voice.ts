@@ -1,5 +1,16 @@
+import type { ChatMessage } from "@/database/chat/types";
+import {
+  asksForStory,
+  continuesStory,
+  findRepetition,
+  toStoryMessages,
+} from "@/features/voice/model/story-request";
 import chatState$ from "@/database/chat";
 import { createChatMessage } from "@/features/chat/model/chat-message";
+import {
+  runAppAction,
+  withLastMessage,
+} from "@/features/chat/model/app-action";
 import { useConversation } from "@/features/chat/view-model/hooks/useConversation";
 import {
   LiveVoiceSession,
@@ -7,56 +18,54 @@ import {
   type ReplyResult,
   type VoiceState,
 } from "@/features/voice/model/live-voice-session";
-import { toVoiceMessages } from "@/features/voice/model/voice-messages";
-import { listenForTurn } from "@/features/voice/service/microphone";
-import { prepareSpeaker } from "@/features/voice/service/speaker";
-import { transcribeTurn } from "@/features/voice/service/transcriber";
+import {
+  toVoiceMessages,
+  toWritingMessages,
+} from "@/features/voice/model/voice-messages";
+import { keepStory, lastStory } from "@/features/voice/service/keep-story";
+import { createEars } from "@/features/voice/service/microphone";
+import {
+  askForMicrophone,
+  setRecordingMode,
+  type MicrophoneBlocker,
+} from "@/features/voice/service/microphone-access";
+import { createSpeaker } from "@/features/voice/service/speaker";
+import {
+  isTurnFinished,
+  transcribeTurn,
+} from "@/features/voice/service/transcriber";
 import {
   loadVoiceModels,
-  releaseVoiceModel,
   type MissingModel,
 } from "@/features/voice/service/voice-models";
-import { getWhisperRuntime } from "@/shared/ai/stt";
-import { getTextEngine } from "@/shared/ai/text-generation";
-import { AudioModule } from "expo-audio";
+import { releaseSpeech } from "@/shared/ai/speech";
+import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
+import { denyPendingConsents } from "@/shared/ai/tools";
+import { recall } from "@/shared/memory";
+import { checkForHelp, type Risk } from "@/shared/safety";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
-export type VoiceBlocker =
-  | MissingModel
-  | "speech"
-  | "microphone-denied"
-  | "microphone-blocked";
+export type VoiceBlocker = MissingModel | MicrophoneBlocker;
 
 const KEEP_AWAKE_TAG = "live-voice";
-const MAX_REPLY_TOKENS = 220;
 const ENGINE_POLL_MS = 200;
-
-async function askForMicrophone(): Promise<VoiceBlocker | null> {
-  const current = await AudioModule.getRecordingPermissionsAsync();
-  if (current.granted) return null;
-  if (!current.canAskAgain) return "microphone-blocked";
-  const answer = await AudioModule.requestRecordingPermissionsAsync();
-  if (answer.granted) return null;
-  return answer.canAskAgain ? "microphone-denied" : "microphone-blocked";
-}
-
-/** On iPhone, an open microphone sends the sound to the quiet ear speaker. */
-async function setRecordingMode(allowsRecording: boolean): Promise<void> {
-  if (Platform.OS !== "ios") return;
-  await AudioModule.setAudioModeAsync({
-    allowsRecording,
-    playsInSilentMode: true,
-  });
-}
 
 /** The chat tab may still be writing an answer with the same engine. */
 async function waitForEngine(signal: AbortSignal): Promise<void> {
   while (getTextEngine().getState().isGenerating && !signal.aborted) {
     await new Promise((resolve) => setTimeout(resolve, ENGINE_POLL_MS));
   }
+}
+
+/** Enough of a story for the model to continue it. */
+const STORY_TAIL = 1_200;
+
+function wasStory(history: readonly ChatMessage[], storyId?: string): boolean {
+  const last = history.findLast(({ role }) => role === "assistant");
+  return !!storyId && !!last?.documentIds?.includes(storyId);
 }
 
 interface LiveVoiceOptions {
@@ -72,12 +81,16 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       ? conversationId
       : null,
   );
+  /** Oldest messages the model did not read in the last answer. */
+  const cutRef = useRef({ id: "", messages: 0 });
   const sessionRef = useRef<LiveVoiceSession | null>(null);
   const level = useSharedValue(0);
 
   const [state, setState] = useState<VoiceState | null>(null);
   const [blocker, setBlocker] = useState<VoiceBlocker | null>(null);
   const [attempt, setAttempt] = useState(0);
+  /** Shows who to call while the last answer was help. */
+  const [helpRisk, setHelpRisk] = useState<Risk | null>(null);
 
   const reply = useCallback(
     async (
@@ -91,65 +104,177 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       conversationRef.current = id;
       addMessage(id, createChatMessage("user", text));
 
+      // Small models gave dangerous answers to people in danger
+      const help = checkForHelp(getMessages(id));
+      setHelpRisk(help?.risk ?? null);
+      if (help) {
+        addMessage(id, {
+          ...createChatMessage("assistant", help.text),
+          helpRisk: help.risk,
+        });
+        onText(help.text);
+        return { success: true };
+      }
+
+      const history = getMessages(id);
+      // A request to leave the screen also answers the question about files
+      signal.addEventListener("abort", denyPendingConsents, { once: true });
+      const action = await runAppAction(history, id).catch(() => null);
+      signal.removeEventListener("abort", denyPendingConsents);
+      if (action?.kind === "answer") {
+        const { documentIds, text: said } = action;
+        addMessage(id, {
+          ...createChatMessage("assistant", said),
+          ...(documentIds?.length && { documentIds }),
+        });
+        onText(said);
+        return { success: true };
+      }
+      if (signal.aborted) return { success: true };
+
+      const story = lastStory(id);
+      const isAfterStory = wasStory(history, story?.id);
+      // Reading or asking about a saved story is not a request for a new one
+      const isStory =
+        (!action || !!action.onAnswer) && asksForStory(text, isAfterStory);
+      const isMore = isStory && continuesStory(text, isAfterStory);
+      const continued = isMore ? story : undefined;
+      // Without the documents, the story is only in the conversation
+      const told =
+        continued?.text ??
+        history.findLast(({ role }) => role === "assistant")?.content;
+      const isWriting = !isStory && !!action?.onAnswer;
+
       await waitForEngine(signal);
+      const { messages: prompt, memoryIds } = recall(
+        history,
+        id,
+        cutRef.current.id === id ? cutRef.current.messages : 0,
+      );
+      const enough = new AbortController();
+      const stop = () => enough.abort();
+      signal.addEventListener("abort", stop);
+      if (signal.aborted) stop();
+
+      const asked = action ? withLastMessage(prompt, action.prompt) : prompt;
+      const isLong = isStory || isWriting;
+
+      /** The app saves what it asked the model to write. */
+      const keep = (
+        whole: string,
+      ): { documentIds?: string[]; problem?: string } => {
+        if (signal.aborted || !isLong) return {};
+        if (isStory) return keepStory(text, whole, id, continued);
+        const documentIds = action!.onAnswer!(whole);
+        return documentIds.length > 0
+          ? { documentIds }
+          : { problem: "Não consegui guardar esse texto nos documentos." };
+      };
+
       let written = "";
       const result = await engine.generate(
-        toVoiceMessages(getMessages(id), question),
+        isStory
+          ? toStoryMessages(text, isMore ? told?.slice(-STORY_TAIL) : undefined)
+          : isWriting
+            ? toWritingMessages(asked)
+            : toVoiceMessages(asked, question),
         {
+          ...(isLong
+            ? { isLongReply: true }
+            : {
+                conversationId: voiceCacheId(id),
+                history: toVoiceMessages(history, question),
+              }),
           enableThinking: false,
-          maxTokens: MAX_REPLY_TOKENS,
-          abortSignal: signal,
+          maxTokens: -1,
+          abortSignal: enough.signal,
           onEvent: (event) => {
-            if (event.type !== "text" || signal.aborted) return;
+            if (event.type === "context" && !isLong) {
+              cutRef.current = { id, messages: event.cutMessages };
+            }
+            if (event.type !== "text" || enough.signal.aborted) return;
             written += event.token;
+            const repeatedAt = findRepetition(written);
+            if (repeatedAt !== null) {
+              written = written.slice(0, repeatedAt);
+              stop();
+            }
             onText(written);
           },
         },
       );
+      signal.removeEventListener("abort", stop);
 
-      if (!written && result.ok && result.data.text && !signal.aborted) {
+      if (!written && result.success && result.data.text && !signal.aborted) {
         written = result.data.text;
         onText(written);
       }
       if (written.trim()) {
-        addMessage(
-          id,
-          createChatMessage("assistant", written.trim(), undefined, modelId),
-        );
+        const { documentIds, problem } = keep(written.trim());
+        // Where the answer came from is only for reading
+        const ending = action?.ending ?? "";
+        addMessage(id, {
+          ...createChatMessage(
+            "assistant",
+            written.trim() + ending,
+            undefined,
+            modelId,
+          ),
+          ...(memoryIds.length > 0 && !isLong && { memoryIds }),
+          ...(documentIds?.length && { documentIds }),
+        });
+        if (problem) onText(`${written}\n\n${problem}`);
       }
-      return result.ok || written.trim()
-        ? { ok: true }
-        : { ok: false, message: NOTICES.reply };
+      return result.success || written.trim()
+        ? { success: true }
+        : { success: false, message: NOTICES.reply };
     },
     [addMessage, create, getMessages, question],
   );
 
   useEffect(() => {
     let active = true;
-    const voiceWasLoaded = getWhisperRuntime().isModelLoaded();
 
     const prepare = async () => {
       const microphoneProblem = await askForMicrophone();
       if (!active) return;
       if (microphoneProblem) return setBlocker(microphoneProblem);
 
-      const speaker = await prepareSpeaker();
-      if (!active) return;
-      if (!speaker) return setBlocker("speech");
+      const models = await loadVoiceModels(() => active);
+      if (!active || !models) return;
+      if ("missing" in models) return setBlocker(models.missing);
 
-      const missingModel = await loadVoiceModels();
-      if (!active) return;
-      if (missingModel) return setBlocker(missingModel);
+      // The first answer does not wait for the whole conversation to be read
+      const id = conversationRef.current;
+      void getTextEngine().prepareConversation(
+        toVoiceMessages(id ? getMessages(id) : [], question),
+        {
+          conversationId: id ? voiceCacheId(id) : undefined,
+          enableThinking: false,
+        },
+      );
 
+      const speaker = createSpeaker(() => sessionRef.current?.pause());
+      const ears = createEars(
+        transcribeTurn,
+        (value) => level.set(value),
+        undefined,
+        isTurnFinished,
+      );
       const session = new LiveVoiceSession({
         listen: async (options) => {
+          speaker.rest();
           await setRecordingMode(true);
-          return listenForTurn(options, (value) => {
-            level.set(value);
-          });
+          // Whisper is too slow to follow the person
+          return ears.listen(
+            models.listening === "light"
+              ? { ...options, onText: undefined }
+              : options,
+          );
         },
-        transcribe: transcribeTurn,
+        transcribe: ears.understand,
         reply,
+        prepareSpeech: speaker.prepare,
         speak: async (sentence) => {
           await setRecordingMode(false);
           await speaker.speak(sentence);
@@ -163,7 +288,10 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       if (AppState.currentState === "background") {
         setState(session.getState());
       } else {
-        session.start(question);
+        session.start(
+          question,
+          models.listening === "light" ? NOTICES.lightListening : null,
+        );
       }
     };
 
@@ -175,9 +303,9 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       active = false;
       sessionRef.current?.pause();
       sessionRef.current = null;
-      if (!voiceWasLoaded) void releaseVoiceModel();
+      void releaseSpeech();
     };
-  }, [attempt, level, question, reply]);
+  }, [attempt, getMessages, level, question, reply]);
 
   // The microphone never stays open while the app is out of sight.
   useEffect(() => {
@@ -214,6 +342,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   return {
     state,
     blocker,
+    helpRisk,
     level,
     getConversationId: useCallback(() => conversationRef.current, []),
     resume: useCallback(() => sessionRef.current?.start(), []),

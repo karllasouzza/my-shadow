@@ -1,0 +1,433 @@
+[
+  {
+    "event": "loaded",
+    "ms": 1905,
+    "config": {
+      "n_ctx": 2304,
+      "no_extra_bufts": false,
+      "cache_type_k": "f16",
+      "cache_type_v": "f16",
+      "n_batch": 64,
+      "n_ubatch": 64,
+      "n_threads": 2,
+      "n_gpu_layers": 0,
+      "flash_attn": false,
+      "flash_attn_type": "auto",
+      "use_mlock": false,
+      "use_mmap": false,
+      "ctx_shift": false,
+      "n_parallel": 1
+    },
+    "pssMb": 928,
+    "rssMb": 1015,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "carga base-acft.bin",
+    "value": {
+      "ms": 1452
+    },
+    "pssMb": 1045,
+    "rssMb": 1131,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base-acft.bin karlla-1.wav 4 threads",
+    "value": {
+      "ms": 4503,
+      "audioMs": 3574,
+      "text": "(23 caracteres, texto removido)"
+    },
+    "pssMb": 1134,
+    "rssMb": 1217,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base-acft.bin karlla-2.wav 4 threads",
+    "value": {
+      "ms": 4395,
+      "audioMs": 5554,
+      "text": "(86 caracteres, texto removido)"
+    },
+    "pssMb": 1136,
+    "rssMb": 1220,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base-acft.bin karlla-3.wav 4 threads",
+    "value": {
+      "ms": 4665,
+      "audioMs": 12174,
+      "text": "(187 caracteres, texto removido)"
+    },
+    "pssMb": 1135,
+    "rssMb": 1218,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base-acft.bin karlla-1.wav 2 threads",
+    "value": {
+      "ms": 4776,
+      "audioMs": 3574,
+      "text": "(23 caracteres, texto removido)"
+    },
+    "pssMb": 1135,
+    "rssMb": 1218,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base-acft.bin karlla-2.wav 2 threads",
+    "value": {
+      "ms": 4460,
+      "audioMs": 5554,
+      "text": "(86 caracteres, texto removido)"
+    },
+    "pssMb": 1137,
+    "rssMb": 1221,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base-acft.bin karlla-3.wav 2 threads",
+    "value": {
+      "ms": 4730,
+      "audioMs": 12174,
+      "text": "(187 caracteres, texto removido)"
+    },
+    "pssMb": 1007,
+    "rssMb": 1090,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "carga base.bin",
+    "value": {
+      "ms": 519
+    },
+    "pssMb": 1164,
+    "rssMb": 1242,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-1.wav 4 threads",
+    "value": {
+      "ms": 4772,
+      "audioMs": 3574,
+      "text": "(23 caracteres, texto removido)"
+    },
+    "pssMb": 1256,
+    "rssMb": 1335,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-2.wav 4 threads",
+    "value": {
+      "ms": 3844,
+      "audioMs": 5554,
+      "text": "(80 caracteres, texto removido)"
+    },
+    "pssMb": 1261,
+    "rssMb": 1339,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-3.wav 4 threads",
+    "value": {
+      "ms": 4169,
+      "audioMs": 12174,
+      "text": "(191 caracteres, texto removido)"
+    },
+    "pssMb": 1259,
+    "rssMb": 1337,
+    "temperature": 34
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-1.wav 2 threads",
+    "value": {
+      "ms": 3228,
+      "audioMs": 3574,
+      "text": "(23 caracteres, texto removido)"
+    },
+    "pssMb": 1259,
+    "rssMb": 1337,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-2.wav 2 threads",
+    "value": {
+      "ms": 3415,
+      "audioMs": 5554,
+      "text": "(80 caracteres, texto removido)"
+    },
+    "pssMb": 1261,
+    "rssMb": 1339,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição base.bin karlla-3.wav 2 threads",
+    "value": {
+      "ms": 3769,
+      "audioMs": 12174,
+      "text": "(191 caracteres, texto removido)"
+    },
+    "pssMb": 969,
+    "rssMb": 1047,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "carga tiny-acft.bin",
+    "value": {
+      "ms": 251
+    },
+    "pssMb": 1029,
+    "rssMb": 1107,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny-acft.bin karlla-1.wav 4 threads",
+    "value": {
+      "ms": 2127,
+      "audioMs": 3574,
+      "text": "(24 caracteres, texto removido)"
+    },
+    "pssMb": 1127,
+    "rssMb": 1206,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny-acft.bin karlla-2.wav 4 threads",
+    "value": {
+      "ms": 2613,
+      "audioMs": 5554,
+      "text": "(80 caracteres, texto removido)"
+    },
+    "pssMb": 1127,
+    "rssMb": 1205,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny-acft.bin karlla-3.wav 4 threads",
+    "value": {
+      "ms": 2257,
+      "audioMs": 12174,
+      "text": "(195 caracteres, texto removido)"
+    },
+    "pssMb": 1127,
+    "rssMb": 1205,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny-acft.bin karlla-1.wav 2 threads",
+    "value": {
+      "ms": 2139,
+      "audioMs": 3574,
+      "text": "(24 caracteres, texto removido)"
+    },
+    "pssMb": 1127,
+    "rssMb": 1205,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny-acft.bin karlla-2.wav 2 threads",
+    "value": {
+      "ms": 2574,
+      "audioMs": 5554,
+      "text": "(80 caracteres, texto removido)"
+    },
+    "pssMb": 1126,
+    "rssMb": 1205,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny-acft.bin karlla-3.wav 2 threads",
+    "value": {
+      "ms": 2096,
+      "audioMs": 12174,
+      "text": "(195 caracteres, texto removido)"
+    },
+    "pssMb": 1005,
+    "rssMb": 1084,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "carga tiny.bin",
+    "value": {
+      "ms": 337
+    },
+    "pssMb": 1088,
+    "rssMb": 1167,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny.bin karlla-1.wav 4 threads",
+    "value": {
+      "ms": 1919,
+      "audioMs": 3574,
+      "text": "(24 caracteres, texto removido)"
+    },
+    "pssMb": 1156,
+    "rssMb": 1235,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny.bin karlla-2.wav 4 threads",
+    "value": {
+      "ms": 2403,
+      "audioMs": 5554,
+      "text": "(79 caracteres, texto removido)"
+    },
+    "pssMb": 1157,
+    "rssMb": 1236,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny.bin karlla-3.wav 4 threads",
+    "value": {
+      "ms": 2190,
+      "audioMs": 12174,
+      "text": "(198 caracteres, texto removido)"
+    },
+    "pssMb": 1159,
+    "rssMb": 1238,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny.bin karlla-1.wav 2 threads",
+    "value": {
+      "ms": 1790,
+      "audioMs": 3574,
+      "text": "(24 caracteres, texto removido)"
+    },
+    "pssMb": 1155,
+    "rssMb": 1234,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny.bin karlla-2.wav 2 threads",
+    "value": {
+      "ms": 2161,
+      "audioMs": 5554,
+      "text": "(79 caracteres, texto removido)"
+    },
+    "pssMb": 1154,
+    "rssMb": 1233,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "transcrição tiny.bin karlla-3.wav 2 threads",
+    "value": {
+      "ms": 1997,
+      "audioMs": 12174,
+      "text": "(198 caracteres, texto removido)"
+    },
+    "pssMb": 1149,
+    "rssMb": 1227,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "resposta por voz, conversa nova",
+    "value": {
+      "firstTokenMs": 1146,
+      "firstSentenceMs": 0,
+      "promptTokens": 113,
+      "cachedTokens": 0,
+      "generatedTokens": 14,
+      "totalMs": 1667.81,
+      "tokensPerSecond": 26.436143495386894,
+      "timeToFirstToken": 1142,
+      "text": "(52 caracteres, texto removido)"
+    },
+    "pssMb": 1151,
+    "rssMb": 1229,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "resposta por voz, conversa longa",
+    "value": {
+      "firstTokenMs": 13477,
+      "firstSentenceMs": 15260,
+      "promptTokens": 1039,
+      "cachedTokens": 90,
+      "generatedTokens": 95,
+      "totalMs": 20647.290999999997,
+      "tokensPerSecond": 13.21937949902448,
+      "timeToFirstToken": 13469,
+      "text": "(313 caracteres, texto removido)"
+    },
+    "pssMb": 1155,
+    "rssMb": 1234,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "busca da voz",
+    "value": {
+      "ms": 566,
+      "found": true
+    },
+    "pssMb": 1161,
+    "rssMb": 1240,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "início da fala 1",
+    "value": {
+      "soundMs": 1453,
+      "totalMs": 4481
+    },
+    "pssMb": 1161,
+    "rssMb": 1241,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "início da fala 2",
+    "value": {
+      "soundMs": 56,
+      "totalMs": 2877
+    },
+    "pssMb": 1157,
+    "rssMb": 1237,
+    "temperature": 35
+  },
+  {
+    "event": "check",
+    "name": "início da fala 3",
+    "value": {
+      "soundMs": 47,
+      "totalMs": 2880
+    },
+    "pssMb": 1156,
+    "rssMb": 1235,
+    "temperature": 35
+  }
+]

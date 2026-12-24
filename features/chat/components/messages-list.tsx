@@ -17,6 +17,7 @@ import { View } from "react-native";
 
 interface MessagesListProps {
   chat: {
+    conversationId: string | null;
     displayMessages: ChatMessage[];
     isGenerating: boolean;
     conversationError: string | null;
@@ -147,11 +148,13 @@ export const MessagesList = observer(function MessagesList({
           ) : msg.role === "user" ? (
             <UserBubble
               message={msg}
+              conversationId={chat.conversationId}
               onRetry={() => chat.retryLastUserMessage?.()}
             />
           ) : (
             <AIBubble
               message={msg}
+              conversationId={chat.conversationId}
               onRetry={() => chat.retryLastUserMessage?.()}
               isReasonEnabled={chat.reasoningEnabled}
             />

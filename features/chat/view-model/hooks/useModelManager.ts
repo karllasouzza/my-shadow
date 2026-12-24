@@ -1,14 +1,14 @@
-import { isModelDownloaded } from "@/shared/ai/manager";
 import {
   autoLoadLastModel,
   getAvailableModels,
   getSelectedModelId,
+  isModelDownloaded,
   loadModel,
   unloadModel,
-} from "@/shared/ai/model-loader";
-import { getWhisperRuntime } from "@/shared/ai/stt/runtime";
+  type AvailableModel,
+} from "@/shared/ai/models";
+import { getWhisperRuntime } from "@/shared/ai/stt";
 import { getTextEngine } from "@/shared/ai/text-generation";
-import type { AvailableModel } from "@/shared/ai/types/model-loader";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 export function useModelManager() {
