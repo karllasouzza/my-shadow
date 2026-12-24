@@ -24,8 +24,8 @@ class DeviceFiles(private val context: Context) {
         MediaStore.Files.FileColumns.DATE_MODIFIED,
       ),
       // LIKE não diferencia maiúsculas em ASCII, então ".PDF" também entra.
-      extensions.joinToString(" OR ", "(", ")") { "$name LIKE ?" } +
-        " AND ${MediaStore.Files.FileColumns.SIZE} > 0",
+      // Sem filtro de tamanho: o índice pode não ter o dos arquivos copiados pelo cabo.
+      extensions.joinToString(" OR ") { "$name LIKE ?" },
       extensions.map { "%.$it" }.toTypedArray(),
       "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC",
     )?.use { cursor ->
@@ -43,7 +43,7 @@ class DeviceFiles(private val context: Context) {
     return files
   }
 
-  fun readText(id: Long, maxChars: Int): ExtractedText {
+  fun readText(id: Long, maxChars: Int, maxMs: Long): ExtractedText {
     val uri = ContentUris.withAppendedId(MediaStore.Files.getContentUri(VOLUME), id)
     val resolver = context.contentResolver
     val name = resolver
@@ -51,7 +51,7 @@ class DeviceFiles(private val context: Context) {
       ?.use { if (it.moveToFirst()) it.getString(0) else null }
       ?: throw FileNotFoundException("The file is gone")
     val input = resolver.openInputStream(uri) ?: throw FileNotFoundException("The file is gone")
-    return input.use { TextExtractor(context).extract(name, it, maxChars) }
+    return input.use { TextExtractor(context).extract(name, it, maxChars, maxMs) }
   }
 
   /** Pastas com ponto guardam cache e lixeira de outros apps, não documentos da pessoa. */

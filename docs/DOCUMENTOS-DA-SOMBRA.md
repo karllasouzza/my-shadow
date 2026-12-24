@@ -32,3 +32,5 @@ As funções devolvem `{ ok: false, reason }` em vez de lançar erro.
 Em 2026-12-24, medimos no PC três ferramentas (criar, ler e editar), com 5 tentativas em cada um de 10 casos. O Qwen3 0.6B acertou 20 de 50, e o Qwen3.5 0.8B, 9 de 50. Os dois não editaram nenhuma vez, e o 0.6B disse que guardou textos que não guardou. As ferramentas também levavam o pedido a cerca de 780 tokens, de um contexto de 2.048.
 
 Por isso, o app executa e só afirma o que fez. Uma frase que ele não reconhece segue para o modelo como conversa comum. O mesmo vale para procurar e ler arquivos do celular, mas ali as ferramentas do modelo continuam como segunda opção.
+
+O resumo de uma conversa junta as frases da pessoa, em ordem, sem o modelo. Medido no PC com o Qwen3 0.6B, em 10 tentativas por pedido, o melhor pedido deixou assuntos de fora em 2 e trocou o sentido em outras. Rever com um modelo maior.

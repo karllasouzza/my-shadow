@@ -236,3 +236,48 @@ export function parseChatRequest(
   }
   return null;
 }
+
+const PLACE_OF_FILES =
+  "(?:n[oa]s?|em)\\s+(?:meus?\\s+)?(?:arquivos?|celular|documentos)(?:\\s+(?:do|no)\\s+(?:meu\\s+)?celular)?";
+
+/** Takes out what the app already did: "procure nos meus arquivos", "leia x.pdf e". */
+export function questionIn(request: string): string {
+  const question = request
+    .replace(
+      new RegExp(
+        `(?:por favor,?\\s+)?(?:procur|busqu|busc|ach|encontr|pesquis)\\p{L}*\\s+(?:isso\\s+)?${PLACE_OF_FILES}`,
+        "iu",
+      ),
+      "",
+    )
+    .replace(
+      /^\s*(?:leia|lê|ler|abr[ae]|veja|olhe)\s+(?:n?[oa]\s+)?(?:arquivo\s+|pdf\s+|planilha\s+)?\S+\.\p{L}+\s*(?:,|e\s)?\s*/iu,
+      "",
+    )
+    .replace(/^[\s.,;]+|[\s,;]+$/g, "")
+    .replace(/(?<=[?!])[\s.]+$/, "");
+  return question || request;
+}
+
+const LONG_TEXT = /\b(historias?|contos?|roteiros?)\b/;
+const SUMMARY = /\bresum\w*\b.*\bconversa\b/;
+
+export const asksForSummary = (request: string): boolean =>
+  SUMMARY.test(normalize(request));
+
+/** What to write, without the part about saving, which confuses the model. */
+export function writingPrompt(request: string): string {
+  const task = withoutEnd(
+    request
+      .replace(
+        /\s*,?\s+e\s+(?:guard|salv|anot|registr)\p{L}*(?:\s+(?:isso|tudo|ela|ele))?(?=\s+em\s|\s+n[oa]\s|[.,!]|$)/iu,
+        "",
+      )
+      .replace(/\s+em\s+um\s+(?:novo\s+)?documento/iu, "")
+      .replace(/(cri|fa[çc]|escrev|mont|prepar)(\p{L}*)\s+um\s+(?:novo\s+)?documento\s+(?:com|sobre)/iu, "Escreva sobre")
+      .replace(/^(?:guard|salv|anot|registr)\p{L}*/iu, "Escreva"),
+  );
+  return LONG_TEXT.test(normalize(task))
+    ? `${task}. Escreva pelo menos três parágrafos, sem títulos.`
+    : `${task}. Escreva só o texto, sem comentários.`;
+}

@@ -10,10 +10,15 @@ import {
 import type { DeviceFile, FileSource } from "./types";
 
 const MAX_MATCHES = 4;
-/** Below half of the words, the match is usually a coincidence. */
+/** Up to half of the words, the match is usually a coincidence. */
 const MIN_COVERAGE = 0.5;
+/** How far from the best match a file can be and still help. */
+const MAX_DISTANCE = 0.25;
 const SEARCH_CHARS = 60_000;
 const SEARCH_MS = 8_000;
+/** For one file, so that a big one does not hold the phone after the answer. */
+const SEARCH_FILE_MS = 1_500;
+const READ_MS = 10_000;
 const FILES_AT_ONCE = 3;
 /** Passages kept in memory, never on disk, so the next search is faster. */
 const MAX_CACHED_PASSAGES = 5_000;
@@ -91,7 +96,7 @@ export function createFileSearch(source: FileSource, now = Date.now) {
     const cached = cache.get(key);
     if (cached) return cached;
     // A file that cannot be opened can still be found by its name.
-    const passages = await source.readText(file.id, SEARCH_CHARS).then(
+    const passages = await source.readText(file.id, SEARCH_CHARS, SEARCH_FILE_MS).then(
       ({ text }) => splitPassages(text),
       () => [],
     );
@@ -171,8 +176,11 @@ export function createFileSearch(source: FileSource, now = Date.now) {
     clearTimeout(timer);
     isOver = true;
 
+    const best = Math.max(0, ...candidates.map(({ score }) => score));
     const matches = candidates
-      .filter(({ score }) => score >= MIN_COVERAGE)
+      .filter(
+        ({ score }) => score > MIN_COVERAGE && score >= best - MAX_DISTANCE,
+      )
       .sort((a, b) => b.score - a.score || b.byName - a.byName)
       .slice(0, MAX_MATCHES)
       .map(({ file, excerpt }) => ({ file, excerpt }));
@@ -215,7 +223,11 @@ export function createFileSearch(source: FileSource, now = Date.now) {
   ): Promise<FilePart | null> {
     const file = await findByName(name);
     if (!file) return null;
-    const { text, truncated } = await source.readText(file.id, READ_CHARS);
+    const { text, truncated } = await source.readText(
+      file.id,
+      READ_CHARS,
+      READ_MS,
+    );
     const { words } = parseQuery(about);
     return { file, ...readPart(text, words, part), truncated };
   }

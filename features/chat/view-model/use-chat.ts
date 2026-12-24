@@ -8,6 +8,7 @@ import { useValue } from "@legendapp/state/react";
 import { useCallback, useEffect, useMemo } from "react";
 import { toast } from "sonner-native";
 import {
+  needsNoModel,
   runAppAction,
   withLastMessage,
   type AppAction,
@@ -101,8 +102,14 @@ export function useChat() {
   /** Whether the person got help instead of an answer from the model. */
   const answerWithHelp = useCallback(
     (conversationId: string) => {
-      const help = checkForHelp(conversation.getMessages(conversationId));
+      const messages = conversation.getMessages(conversationId);
+      const help = checkForHelp(messages);
       if (!help) return false;
+      // "What did the doctor prescribe? Look in my files": only the model is
+      // kept away from health questions, not the person from their own files.
+      if (help.risk === "health" && needsNoModel(messages, conversationId)) {
+        return false;
+      }
       conversation.addMessage(conversationId, {
         ...createChatMessage("assistant", help.text),
         helpRisk: help.risk,
@@ -120,6 +127,8 @@ export function useChat() {
         conversationId,
         stream.cut.conversationId === conversationId ? stream.cut.messages : 0,
       );
+      const tools = chatTools(messages);
+      const withoutModel = checkForHelp(messages)?.risk === "health";
       let action: AppAction | null = null;
 
       aiInfo(
@@ -132,19 +141,25 @@ export function useChat() {
         conversationId,
         modelId,
         enableThinking: reasoningEnabled,
-        tools: chatTools(messages),
+        tools,
         onToolCall: runChatTool,
         prepare: async () => {
-          action = await runAppAction(messages, conversationId);
-          if (!action) return { messages: prompt, tools: chatTools(messages) };
+          action = await runAppAction(messages, conversationId, withoutModel);
+          if (!action) return { messages: prompt, tools };
           if (action.kind === "answer") return { answer: action.text };
           // What the app already found leaves no reason to offer the tools.
-          return { messages: withLastMessage(prompt, action.prompt) };
+          // Thinking took minutes on the phone, for text that is already there.
+          return {
+            messages: withLastMessage(prompt, action.prompt),
+            enableThinking: false,
+          };
         },
         onComplete: (text, reasoning, messageId, timings) => {
           const assistantMessage = createChatMessage(
             "assistant",
-            text,
+            action?.kind === "ask_model" && action.ending
+              ? text.trimEnd() + action.ending
+              : text,
             reasoning,
             modelId,
           );

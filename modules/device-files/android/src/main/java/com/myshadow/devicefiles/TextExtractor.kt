@@ -16,8 +16,9 @@ data class ExtractedText(val text: String, val truncated: Boolean)
 
 /** Tira o texto de um arquivo dentro do aparelho. O formato vem da extensão do nome. */
 class TextExtractor(private val context: Context) {
-  fun extract(name: String, input: InputStream, maxChars: Int): ExtractedText {
-    val writer = LimitedWriter(maxChars)
+  /** Depois de [maxMs], devolve o que já leu, para não ocupar o celular com um arquivo grande. */
+  fun extract(name: String, input: InputStream, maxChars: Int, maxMs: Long): ExtractedText {
+    val writer = LimitedWriter(maxChars, maxMs)
     try {
       when (val extension = name.substringAfterLast('.').lowercase()) {
         "pdf" -> writePdf(input, writer)
@@ -89,15 +90,16 @@ class TextExtractor(private val context: Context) {
 internal class LimitReached : RuntimeException()
 
 /** Interrompe a leitura quando já há texto suficiente, em vez de ler o arquivo até o fim. */
-internal class LimitedWriter(private val limit: Int) : Writer() {
+internal class LimitedWriter(private val limit: Int, maxMs: Long) : Writer() {
   private val text = StringBuilder()
+  private val end = System.nanoTime() + maxMs * 1_000_000
   var isFull = false
     private set
 
   override fun write(buffer: CharArray, offset: Int, length: Int) {
     val room = limit - text.length
     text.append(buffer, offset, minOf(length, room))
-    if (length > room) {
+    if (length > room || System.nanoTime() > end) {
       isFull = true
       throw LimitReached()
     }

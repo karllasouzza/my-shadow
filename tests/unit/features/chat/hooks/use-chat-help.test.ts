@@ -36,26 +36,29 @@ mock.module("@/shared/ai/text-generation", () => ({
     prepareTools: async () => {},
   }),
 }));
+const appAction = mock(async (..._: unknown[]) => null);
+let isAppRequest = false;
 mock.module("@/features/chat/model/app-action", () => ({
-  runAppAction: async () => null,
+  runAppAction: appAction,
+  needsNoModel: () => isAppRequest,
   withLastMessage: (messages: unknown[]) => messages,
 }));
 mock.module("@/shared/device-files", () => ({
-  deviceFiles: null,
-  hasFileAccess: () => false,
+  deviceFiles: {},
+  hasFileAccess: () => true,
 }));
 mock.module("expo-network", () => ({
   getNetworkStateAsync: async () => ({ isConnected: true }),
 }));
 mock.module("@/shared/ai/tools", () => ({
   createFileTools: () => [],
-  requestConsent: async () => true,
   webSearchDefinition: { name: "web_search" },
   getToolEngine: () => ({
     register: () => {},
     getEnabled: () => [{ name: "web_search" }, { name: "search_files" }],
   }),
   denyPendingConsents: () => {},
+  requestConsent: async () => true,
 }));
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
   useConversation: () => ({
@@ -123,8 +126,27 @@ test("cada ferramenta só é oferecida quando o pedido precisa dela", async () =
     tools: [{ name: "web_search" }],
   });
   messages = [];
+  // The app runs the requests about files by itself
   await send("O que tem nos meus arquivos sobre o aluguel?");
-  expect(generate.mock.lastCall?.[1]).toMatchObject({
-    tools: [{ name: "search_files" }],
-  });
+  expect(generate.mock.lastCall?.[1]).toMatchObject({ tools: [] });
+});
+
+test("o modelo não responde sobre saúde, mas a pessoa pode ler os arquivos dela", async () => {
+  const question = "Qual remédio a médica receitou? Procure nos meus arquivos.";
+  await send(question);
+  expect(generate).not.toHaveBeenCalled();
+  expect(messages.at(-1)).toMatchObject({ helpRisk: "health" });
+
+  isAppRequest = true;
+  await send(question);
+  expect(generate).toHaveBeenCalledTimes(1);
+  const { prepare } = generate.mock.lastCall![1] as {
+    prepare: () => Promise<unknown>;
+  };
+  await prepare();
+  expect(appAction.mock.lastCall?.[2]).toBe(true);
+
+  await send("Não quero mais viver.");
+  expect(messages.at(-1)).toMatchObject({ helpRisk: "life" });
+  isAppRequest = false;
 });
