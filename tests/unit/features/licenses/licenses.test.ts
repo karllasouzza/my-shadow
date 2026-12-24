@@ -20,7 +20,13 @@ describe("licenses", () => {
   it("includes the fonts of the app and the AI engines", () => {
     expect(data.fonts.map(({ name }) => name)).toContain("Gabarito");
     const names = data.libraries.map(({ name }) => name);
-    for (const name of ["llama.rn", "whisper.rn", "react-native", "three"]) {
+    for (const name of [
+      "llama.rn",
+      "whisper.rn",
+      "sherpa-onnx",
+      "ONNX Runtime",
+      "three",
+    ]) {
       expect(names).toContain(name);
     }
   });

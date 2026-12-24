@@ -15,7 +15,7 @@ const PACKAGE = "com.myshadow.app.perf";
 const REAL_PACKAGE = "com.myshadow.app";
 const PHONE_FOLDER = "/data/local/tmp/my-shadow-perf";
 const PHONE_MODEL = "/data/local/tmp/my-shadow-perf/model.gguf";
-const STEP_TIMEOUT_MS = 15 * 60_000;
+const STEP_TIMEOUT_MS = 25 * 60_000;
 const COOL_DOWN_MS = 20_000;
 
 const { values: options } = parseArgs({
@@ -93,7 +93,7 @@ async function run(step, onEvent) {
       if (event.event === "done") return;
       onEvent(event);
     }
-    throw new Error(`A etapa "${step}" não terminou em 15 minutos.`);
+    throw new Error(`A etapa "${step}" não terminou em 25 minutos.`);
   } finally {
     clearInterval(awake);
     clearTimeout(timeout);
