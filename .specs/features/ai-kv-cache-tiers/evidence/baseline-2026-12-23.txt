@@ -24,3 +24,14 @@ kv th=2 np=1024 kv=q8_0 cold_ms=30598 hot_ms=2104 disk_ms=2310(load 203) save_ms
 kv th=2 np=256 kv=q8_0 cold_ms=5282 hot_ms=1031 disk_ms=1082(load 50) save_ms=17 fsync_ms=141 file=14.88MB bytes_tok=60947 same_tok=1/1 ok=1 n=256
 speed th=5 np=256 ub=128 rep=0 kv=q8_0 fa=1 load_ms=1382 prefill_ms=5887 prefill_tps=43.5 gen_tps=14.4 rss=663MB
 kv th=5 np=512 kv=q8_0 cold_ms=16937 hot_ms=1801 disk_ms=1947(load 111) save_ms=33 fsync_ms=258 file=29.76MB bytes_tok=60945 same_tok=1/1 ok=1 n=512
+# llama.rn 0.12.0-rc.9 (a) e 0.13.0 (b), rodadas alternadas
+a speed th=2 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=1188 prefill_ms=1534 prefill_tps=83.5 gen_tps=27.2 rss=858MB
+b speed th=2 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=1095 prefill_ms=1389 prefill_tps=92.1 gen_tps=28.0 rss=919MB
+a speed th=2 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=1171 prefill_ms=1547 prefill_tps=82.7 gen_tps=27.2 rss=909MB
+b speed th=2 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=995 prefill_ms=1352 prefill_tps=94.7 gen_tps=28.4 rss=919MB
+a speed th=2 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=1221 prefill_ms=1530 prefill_tps=83.7 gen_tps=27.5 rss=909MB
+b speed th=2 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=999 prefill_ms=1516 prefill_tps=84.4 gen_tps=27.1 rss=919MB
+b kv th=2 np=256 kv=q8_0 cold_ms=4434 hot_ms=881 disk_ms=947(load 60) save_ms=16 fsync_ms=200 file=14.88MB bytes_tok=60947 same_tok=1/1 ok=1 n=256
+# repetição com o aparelho mais frio, 0.12.0-rc.9
+kv th=5 np=1024 kv=q8_0 cold_ms=49225 hot_ms=3250 disk_ms=3423(load 175) save_ms=83 fsync_ms=270 file=59.52MB bytes_tok=60945 same_tok=1/1 ok=1 n=1024
+# RAM em repouso, app mínimo Kotlin/Compose release (com.myshadow.composeperf), PSS em KB: 77317 76240 52652 60353

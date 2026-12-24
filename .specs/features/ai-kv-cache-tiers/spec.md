@@ -24,7 +24,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | Rust | O tempo medido está no motor C++. Reavaliar se mais de 10% do tempo até o primeiro token ficar fora dele |
 | KV no armazenamento durante a geração (KVSwap) | O KV de 4.096 tokens ocupa 238 MB no Qwen3 0.6B e cabe na RAM |
 | Várias conversas quentes na RAM | Voltar do arquivo custa cerca de 0,2 s a mais |
-| Threads diferentes para leitura e geração | O llama.rn 0.12 não expõe essa opção |
+| Threads diferentes para leitura e geração | Com o cache, a leitura fica curta e o ganho seria pequeno |
 | Geração especulativa | Outra frente de ganho, a medir depois desta |
 | GPU e NPU | O processador do aparelho não atende ao requisito da biblioteca OpenCL do llama.rn |
 | Projeto e build de iOS | Não há aparelho iOS para medir. O código compartilhado continua compatível |
@@ -44,7 +44,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | Recusa de modelo grande demais | O limite efetivo de hoje, baseado na RAM total | Usar a memória livre real na recusa bloquearia modelos que hoje carregam | n |
 | Base do trabalho | PR 182 | Traz o motor que esta refatoração altera | n |
 | Voz, ferramentas e downloads | Reorganizar sem mudar comportamento | O pedido é a refatoração completa, com foco em performance de texto | n |
-| Versão do llama.rn | 0.12.0-rc.9 no P1; 0.13.0 no P2, medida à parte | Separa o ganho do cache do efeito da atualização | n |
+| Versão do llama.rn | 0.13.0 desde a primeira tarefa | A 0.12.0-rc.9 deixa no cache um token não avaliado depois de cancelar ou atingir o limite, o que quebraria KVT-04. Medida no aparelho, a 0.13.0 leu 9% mais rápido e gerou na mesma velocidade | n |
+| Expo ou app nativo | Manter o Expo | A diferença publicada é de 90 a 116 MB, e o motor usa 907 MB. Falta confirmar com a versão release no aparelho | n |
 
 **Open questions:** none - all resolved or logged above.
 
