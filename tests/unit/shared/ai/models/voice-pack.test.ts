@@ -189,4 +189,15 @@ describe("voice-pack", () => {
     expect(pack.isCompactListeningDownloaded()).toBe(false);
     expect(pack.getListeningModel()).toBeNull();
   });
+
+  it("não parece baixada quando o app fecha no meio do download", async () => {
+    await pack.downloadCompactListening();
+    const encoder = `${pack.getVoicePath("listening-compact")}/encoder.int8.onnx`;
+    // What stays on the phone when the app is closed at this point
+    fs.renameSync(encoder, `${encoder}.partial`);
+    expect(pack.isCompactListeningDownloaded()).toBe(false);
+
+    expect((await pack.downloadCompactListening()).success).toBe(true);
+    expect(files("listening-compact")).toHaveLength(4);
+  });
 });
