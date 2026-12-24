@@ -1,15 +1,15 @@
 import AutoResizingInput from "@/components/ui/auto-resizing-input";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { formatDuration } from "@/features/chat/utils/format-duration";
 import type { UseVoiceInputResult } from "@/features/chat/view-model/hooks/useVoiceInput";
 import { useVoiceInput } from "@/features/chat/view-model/hooks/useVoiceInput";
 import { cn } from "@/lib/utils";
-import { AvailableModel } from "@/shared/ai/types/model-loader";
-import React, { useMemo } from "react";
+import { AudioLines } from "lucide-react-native";
+import React from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
-import { ModelSelector } from "./model-selector";
 import QuickActions from "./quick-actions";
-import { ReasoningToggle } from "./reasoning-toggle";
 import { RecordingIndicator } from "./recording-indicator";
 import { SendButton } from "./send-button";
 import { VoiceInputButton } from "./voice-input-button";
@@ -25,15 +25,8 @@ interface ChatBottomBarProps {
   isModelLoading?: boolean;
   className?: string;
 
-  selectedModel: string | null;
-  selectedWhisperModel: string | null;
-  availableModels: AvailableModel[];
-  modelError: string | null;
-  handleModelSelect: (modelId: string) => void;
-  handleWhisperModelSelect: (modelId: string) => void;
-
-  reasoningEnabled: boolean;
-  toggleReasoning: () => void;
+  /** Opens the live voice conversation. */
+  onVoiceConversation: () => void;
 
   /** Optional: pass a pre-created voiceInput result (useful for testing) */
   voiceInput?: UseVoiceInputResult;
@@ -55,15 +48,7 @@ function ChatBottomBar({
   className,
 
   isModelLoading,
-  selectedModel,
-  selectedWhisperModel,
-  availableModels,
-  modelError,
-  handleModelSelect,
-  handleWhisperModelSelect,
-
-  reasoningEnabled,
-  toggleReasoning,
+  onVoiceConversation,
 
   voiceInput: voiceInputProp,
   onNavigateToModelDownload,
@@ -98,41 +83,66 @@ function ChatBottomBar({
     onSend();
   };
 
-  const modelSupportsReasoning = useMemo(() => {
-    if (!selectedModel) return false;
-    const model = availableModels.find((m) => m.id === selectedModel);
-    return model?.supportsReasoning || false;
-  }, [selectedModel, availableModels]);
-
   return (
     <View className={cn("flex gap-3 bg-transparent p-3 w-full", className)}>
-      {!hasContent && isModelReady && <QuickActions onSelect={onChangeText} />}
+      {!hasContent && isModelReady && !value && (
+        <QuickActions onSelect={onChangeText} />
+      )}
 
       <View className="flex bg-transparent p-0 w-full">
-        <View className="bg-card p-3 border border-border rounded-3xl">
-          {/* Text Input — shows partial transcript (italic/dimmed) while recording */}
-          <AutoResizingInput
-            value={isRecording ? partialTranscript : value}
-            onChangeText={isRecording ? () => {} : onChangeText}
-            minHeight={24}
-            placeholder={
-              isGenerating
-                ? "Aguardando resposta..."
-                : !isModelReady
-                  ? "Modelo não carregado"
-                  : "Escreva para a Sombra"
-            }
-            placeholderTextColor={Platform.OS === "ios" ? "#5C5870" : undefined}
-            editable={isModelReady && !isGenerating && !isRecording}
-            onSubmitEditing={handleSend}
-            returnKeyType="send"
-            accessibilityLabel="Campo de mensagem do chat"
-            className={cn(
-              "bg-transparent outline-none w-full text-foreground placeholder:text-muted-foreground",
-              isRecording && "italic opacity-60",
+        <View className="bg-card p-1.5 pl-4 border border-border rounded-3xl">
+          <View className="flex-row items-end gap-1">
+            {/* Text Input — shows partial transcript (italic/dimmed) while recording */}
+            <AutoResizingInput
+              value={isRecording ? partialTranscript : value}
+              onChangeText={isRecording ? () => {} : onChangeText}
+              minHeight={24}
+              placeholder={
+                isGenerating
+                  ? "Aguardando resposta..."
+                  : !isModelReady
+                    ? isModelLoading
+                      ? "Preparando o modelo…"
+                      : "Escolha um modelo"
+                    : "Escreva para a Sombra"
+              }
+              placeholderTextColor={
+                Platform.OS === "ios" ? "#5C5870" : undefined
+              }
+              editable={isModelReady && !isGenerating && !isRecording}
+              onSubmitEditing={handleSend}
+              returnKeyType="send"
+              accessibilityLabel="Campo de mensagem do chat"
+              className={cn(
+                "flex-1 bg-transparent outline-none my-2.5 text-foreground placeholder:text-muted-foreground",
+                isRecording && "italic opacity-60",
+              )}
+            />
+            {showVoiceButton || isRecording || isProcessing ? (
+              <VoiceInputButton
+                status={voiceStatus}
+                isCancelPreview={isCancelPreview}
+                onTap={onTap}
+              />
+            ) : (
+              <SendButton
+                isGenerating={isGenerating}
+                hasMessage={!!value.trim() && isModelReady}
+                onSend={handleSend}
+                onCancel={handleCancel}
+              />
             )}
-          />
-
+            {showVoiceButton && (
+              <Button
+                size="icon"
+                className="bg-eye active:bg-eye/80"
+                onPress={onVoiceConversation}
+                accessibilityLabel="Conversar por voz"
+              >
+                <Icon as={AudioLines} className="size-5 text-eye-foreground" />
+              </Button>
+            )}
+          </View>
           {/* Recording status row: duration + cancel hint + indicator */}
           {isRecording && (
             <View className="flex-row items-center gap-2 pt-1">
@@ -165,42 +175,6 @@ function ChatBottomBar({
               {errorMessage}
             </Text>
           )}
-
-          <View className="flex-row justify-between items-center pt-1">
-            <View className="flex-row items-center gap-2">
-              <ModelSelector
-                models={availableModels}
-                selectedModelId={selectedModel}
-                selectedWhisperModelId={selectedWhisperModel}
-                isLoading={isModelLoading ?? false}
-                error={modelError}
-                onSelectLlm={handleModelSelect}
-                onSelectWhisper={handleWhisperModelSelect}
-              />
-              {modelSupportsReasoning && (
-                <ReasoningToggle
-                  enabled={reasoningEnabled}
-                  onToggle={toggleReasoning}
-                />
-              )}
-            </View>
-
-            {/* Conditionally render VoiceInputButton or SendButton */}
-            {showVoiceButton ? (
-              <VoiceInputButton
-                status={voiceStatus}
-                isCancelPreview={isCancelPreview}
-                onTap={onTap}
-              />
-            ) : (
-              <SendButton
-                isGenerating={isGenerating}
-                hasMessage={!!value.trim() && isModelReady}
-                onSend={handleSend}
-                onCancel={handleCancel}
-              />
-            )}
-          </View>
         </View>
       </View>
 

@@ -33,17 +33,16 @@ export function VoiceInputButton({
       onPress={onTap}
       disabled={isDisabled}
       accessibilityLabel={ACCESSIBILITY_LABELS[status]}
-      variant={isRecording ? "destructive" : "default"}
+      variant={isRecording ? "destructive" : "ghost"}
       size="icon"
-      className={cn(
-        !isRecording && "bg-eye active:bg-eye/80",
-        isCancelPreview && "opacity-50",
-      )}
+      className={cn(isCancelPreview && "opacity-50")}
     >
       <Icon
         as={Mic}
         size={22}
-        className={isRecording ? "text-destructive-foreground" : "text-eye-foreground"}
+        className={
+          isRecording ? "text-destructive-foreground" : "text-foreground"
+        }
       />
     </Button>
   );

@@ -1,6 +1,7 @@
 import { TopBar } from "@/components/top-bar";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { openConversations } from "@/features/chat/navigation";
 import { useHistory } from "@/features/history/view-model/use-history";
 import { addWidget, canAddWidgets } from "@/features/widgets/widget-task";
 import { QUESTION_WIDGET, VOICE_WIDGET } from "@/features/widgets/widgets";
@@ -62,7 +63,7 @@ export const ControlScreen = observer(function ControlScreen() {
         <Row
           title="Conversas"
           description={conversationCount(conversations.length)}
-          onPress={() => router.push("/history")}
+          onPress={openConversations}
         />
         <Row
           title="Modelos de IA"

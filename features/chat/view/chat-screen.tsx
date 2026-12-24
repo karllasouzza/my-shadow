@@ -3,14 +3,18 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import chatState$ from "@/database/chat";
 import ChatBottomBar from "@/features/chat/components/chat-bottom-bar";
-import { startVoiceConversation } from "@/features/chat/navigation";
+import { ChatOptions } from "@/features/chat/components/chat-options";
+import {
+  leaveConversation,
+  startVoiceConversation,
+} from "@/features/chat/navigation";
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { useChat } from "@/features/chat/view-model/use-chat";
 import { observer } from "@legendapp/state/react";
-import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { AudioLines } from "lucide-react-native";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { EllipsisVertical } from "lucide-react-native";
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Keyboard, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MessagesList } from "../components/messages-list";
@@ -25,6 +29,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
 
   const chat = useChat();
   const [inputText, setInputText] = useState("");
+  const [optionsOpen, setOptionsOpen] = useState(false);
 
   const insets = useSafeAreaInsets();
 
@@ -77,6 +82,19 @@ const ChatScreenInner = observer(function ChatScreenInner() {
     chat.resetChatState();
   }, []);
 
+  const openOptions = useCallback(() => {
+    if (!Keyboard.isVisible()) {
+      setOptionsOpen(true);
+      return;
+    }
+    // The sheet would open behind a keyboard that is still closing.
+    const hidden = Keyboard.addListener("keyboardDidHide", () => {
+      hidden.remove();
+      setOptionsOpen(true);
+    });
+    Keyboard.dismiss();
+  }, []);
+
   const handleVoiceConversation = useCallback(() => {
     chat.cancelGeneration();
     startVoiceConversation(chat.conversationId);
@@ -93,58 +111,23 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         }}
       >
         <TopBar
-          title={chat.hasContent ? chat.conversationTitle : "Conversar"}
+          title={chat.hasContent ? chat.conversationTitle : "Nova conversa"}
+          showBack
+          onBack={leaveConversation}
           rightAction={
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                onPress={handleVoiceConversation}
-                accessibilityLabel="Conversar por voz"
-              >
-                <Icon as={AudioLines} className="size-5 text-foreground" />
-              </Button>
-              <Link href="/models" asChild>
-                <Button variant="ghost" size="sm">
-                  <Icon
-                    as={require("lucide-react-native").Package}
-                    className="stroke-2 p-0 size-5 text-muted-foreground"
-                  />
-                </Button>
-              </Link>
-              {chat.hasContent && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onPress={handleNewConversation}
-                  accessibilityLabel="Iniciar nova conversa"
-                >
-                  <Icon
-                    as={require("lucide-react-native").Plus}
-                    className="stroke-2 p-0 size-6 text-foreground"
-                  />
-                </Button>
-              )}
-            </>
-          }
-          leftAction={
-            <Link href="/history" asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                accessibilityLabel="Ver histórico de conversas"
-              >
-                <Icon
-                  as={require("lucide-react-native").TextAlignStart}
-                  className="stroke-2 p-0 size-5 text-muted-foreground"
-                />
-              </Button>
-            </Link>
+            <Button
+              variant="ghost"
+              size="icon"
+              onPress={openOptions}
+              accessibilityLabel="Opções da conversa"
+            >
+              <Icon as={EllipsisVertical} className="size-5 text-foreground" />
+            </Button>
           }
         />
 
         {/* Messages List (extracted) */}
-        <MessagesList chat={chat} />
+        <MessagesList chat={chat} onChooseModel={openOptions} />
 
         {/* Chat Bottom Bar */}
         <ChatBottomBar
@@ -158,19 +141,24 @@ const ChatScreenInner = observer(function ChatScreenInner() {
           isGenerating={chat.isGenerating}
           isModelReady={chat.isModelReady}
           isModelLoading={chat.isModelLoading}
-          // Model selector props
-          selectedModel={chat.selectedModelId}
-          selectedWhisperModel={chat.selectedWhisperModelId}
-          availableModels={chat.availableModels}
-          handleModelSelect={chat.handleLoadModel}
-          handleWhisperModelSelect={chat.handleLoadWhisperModel}
-          modelError={chat.modelError}
           hasContent={chat.hasContent}
-          // Reasoning toggle props
-          reasoningEnabled={chat.reasoningEnabled}
-          toggleReasoning={chat.toggleReasoning}
+          onVoiceConversation={handleVoiceConversation}
         />
       </ScreenContainer>
+      <ChatOptions
+        open={optionsOpen}
+        onOpenChange={setOptionsOpen}
+        onNewConversation={chat.hasContent ? handleNewConversation : undefined}
+        reasoningEnabled={chat.reasoningEnabled}
+        onToggleReasoning={chat.toggleReasoning}
+        models={chat.availableModels}
+        selectedModelId={chat.selectedModelId}
+        selectedWhisperModelId={chat.selectedWhisperModelId}
+        isLoading={chat.isModelLoading}
+        error={chat.modelError}
+        onSelectLlm={chat.handleLoadModel}
+        onSelectWhisper={chat.handleLoadWhisperModel}
+      />
       <WebSearchConsent />
     </View>
   );
