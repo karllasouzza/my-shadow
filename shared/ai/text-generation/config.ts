@@ -15,8 +15,21 @@ const MIN_CTX = 1024;
 const MAX_CTX = 4096;
 const CTX_STEP = 256;
 
-/** ggml stores blocks of 32 values: 34 bytes in q8_0 and 18 in q4_0. */
-const BYTES_PER_VALUE = { q8_0: 34 / 32, q4_0: 18 / 32 };
+/**
+ * From the fastest to the smallest. With f16 llama.cpp reads the prompt over
+ * 50% faster on the CPU, as long as each batch has 64 tokens. The quantized
+ * ones store blocks of 32 values in 34 and 18 bytes.
+ */
+const CACHE_TYPES = [
+  ["f16", 2],
+  ["q8_0", 34 / 32],
+  ["q4_0", 18 / 32],
+] as const;
+const Q8_BYTES_PER_VALUE = 34 / 32;
+const CPU_BATCH = 64;
+
+/** The cache may grow to a fifth of the memory left, or at least to this. */
+const MIN_CACHE_BUDGET = 256 * 1024 ** 2;
 
 export type ModelMetadata = Record<string, unknown>;
 
@@ -80,25 +93,28 @@ function planMemory(
     return { n_ctx: MIN_CTX, no_extra_bufts: true, cache_type_k: "q8_0" };
   }
 
-  const bytesPerToken = values * BYTES_PER_VALUE.q8_0;
   const free = available - MEMORY_RESERVE;
-  const repack =
-    free >= fileSizeBytes * REPACK_FACTOR + bytesPerToken * MIN_CTX;
-  const forCache = free - fileSizeBytes * (repack ? REPACK_FACTOR : 1);
+  const smallestCache = values * Q8_BYTES_PER_VALUE * MIN_CTX;
+  const repack = free >= fileSizeBytes * REPACK_FACTOR + smallestCache;
+  const left = free - fileSizeBytes * (repack ? REPACK_FACTOR : 1);
+  const budget = Math.min(left, Math.max(MIN_CACHE_BUDGET, left / 5));
 
   const trained = Number(
     metadata[`${metadata["general.architecture"]}.context_length`],
   );
-  const fits = Math.min(
-    Math.floor(forCache / bytesPerToken),
-    MAX_CTX,
-    trained || MAX_CTX,
-  );
+  const maxCtx = Math.min(MAX_CTX, trained || MAX_CTX);
+  const contextFor = (bytesPerValue: number) => {
+    const fits = Math.min(budget / (values * bytesPerValue), maxCtx);
+    return Math.max(MIN_CTX, Math.floor(fits / CTX_STEP) * CTX_STEP);
+  };
+  const [type, bytes] =
+    CACHE_TYPES.find(([, size]) => values * size * MIN_CTX <= left) ??
+    CACHE_TYPES[2];
 
   return {
-    n_ctx: Math.max(MIN_CTX, Math.floor(fits / CTX_STEP) * CTX_STEP),
+    n_ctx: type === "q4_0" ? MIN_CTX : contextFor(bytes),
     no_extra_bufts: !repack,
-    cache_type_k: forCache < bytesPerToken * MIN_CTX ? "q4_0" : "q8_0",
+    cache_type_k: type,
   };
 }
 
@@ -117,8 +133,9 @@ export function buildContextConfig(
   return {
     ...memory,
     cache_type_v: memory.cache_type_k,
-    n_batch: device.hasGPU ? 512 : 256,
-    n_ubatch: device.hasGPU ? 256 : 128,
+    // The engine only stops between batches, so they are as small as f16 allows
+    n_batch: device.hasGPU ? 512 : CPU_BATCH,
+    n_ubatch: device.hasGPU ? 256 : CPU_BATCH,
     n_threads: pickThreads(device.cpuFrequencies),
     n_gpu_layers: device.hasGPU ? 99 : 0,
     flash_attn: device.hasGPU && fileSizeBytes > FLASH_ATTENTION_MIN_BYTES,

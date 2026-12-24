@@ -294,8 +294,8 @@ describe("TextEngine", () => {
         model: {
           modelId: "m",
           modelBytes: GB,
-          cacheTypeK: "q8_0",
-          cacheTypeV: "q8_0",
+          cacheTypeK: "f16",
+          cacheTypeV: "f16",
         },
         cut: 0,
       },
