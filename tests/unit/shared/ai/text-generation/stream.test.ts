@@ -5,7 +5,8 @@ mock.module("@/shared/random-id", () => ({
 }));
 
 mock.module("@/shared/ai/log", () => ({ aiDebug() {}, aiInfo() {} }));
-const { runStream } = await import("@/shared/ai/text-generation/stream");
+const { createStreamConfig, runStream } =
+  await import("@/shared/ai/text-generation/stream");
 
 const messages = [{ role: "user" as const, content: "Oi" }];
 
@@ -69,6 +70,22 @@ describe("stream", () => {
 
     expect(result.ok && result.data.toolCalls.map((c) => c.function)).toEqual([
       { name: "web_search", arguments: '{"query":"x"}' },
+    ]);
+  });
+
+  it("envia as chamadas de ferramenta com o tipo que o motor exige", () => {
+    const call = { id: "1", function: { name: "f", arguments: "{}" } };
+    const params = createStreamConfig(
+      [{ role: "assistant", content: "", tool_calls: [call] }],
+      {},
+      {},
+    );
+    expect(params.messages).toEqual([
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [{ type: "function", ...call }],
+      },
     ]);
   });
 
