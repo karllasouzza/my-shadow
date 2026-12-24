@@ -9,12 +9,11 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
     "ci": "bun install --frozen-lockfile",
     "test": "bun test --isolate",
     "test:unit": "bun test --isolate tests/unit",
-    "test:integration": "bun test tests/integration",
-    "test:e2e": "bun test tests/e2e",
-    "test:watch": "bun test --watch"
+    "test:watch": "bun test --isolate --watch"
   },
   "dependencies": {
     "@expo-google-fonts/gabarito": "^0.4.2",

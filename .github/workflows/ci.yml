@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: ${{ matrix.nome }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: Testes
+            comando: bun run test
+          - nome: Tipos
+            comando: bun run typecheck
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      # Os testes e o tsc não usam os binários nativos (llama.rn etc.),
+      # então os scripts de pós-instalação são dispensáveis aqui.
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: ${{ matrix.comando }}
