@@ -28,12 +28,17 @@ const RESERVE = 512 * MB;
 const phone: Device = {
   usableMemory: 6.4 * GB,
   availableMemory: 1.8 * GB,
-  cpuFrequencies: [1804800, 1804800, 1804800, 1804800, 1804800, 1804800, 2208000, 2208000],
+  cpuFrequencies: [
+    1804800, 1804800, 1804800, 1804800, 1804800, 1804800, 2208000, 2208000,
+  ],
   hasGPU: false,
   isIOS: false,
 };
-const plan = (device: Partial<Device>, file = FILE, metadata: Record<string, unknown> = qwen3) =>
-  buildContextConfig({ ...phone, ...device }, file, metadata);
+const plan = (
+  device: Partial<Device>,
+  file = FILE,
+  metadata: Record<string, unknown> = qwen3,
+) => buildContextConfig({ ...phone, ...device }, file, metadata);
 
 describe("config", () => {
   it("usa os núcleos acima da menor frequência", () => {
@@ -91,8 +96,16 @@ describe("config", () => {
 
   it("usa q4_0 quando q8_0 não cabe", () => {
     const limit = FILE + RESERVE + KV_TOKEN * 1024;
-    expect(plan({ availableMemory: limit })).toMatchObject({ n_ctx: 1024, cache_type_k: "q8_0", cache_type_v: "q8_0" });
-    expect(plan({ availableMemory: limit - 1 })).toMatchObject({ n_ctx: 1024, cache_type_k: "q4_0", cache_type_v: "q4_0" });
+    expect(plan({ availableMemory: limit })).toMatchObject({
+      n_ctx: 1024,
+      cache_type_k: "q8_0",
+      cache_type_v: "q8_0",
+    });
+    expect(plan({ availableMemory: limit - 1 })).toMatchObject({
+      n_ctx: 1024,
+      cache_type_k: "q4_0",
+      cache_type_v: "q4_0",
+    });
   });
 
   it("recusa modelo grande demais", () => {
@@ -102,7 +115,10 @@ describe("config", () => {
   });
 
   it("usa valores seguros sem leitura de memória", () => {
-    expect(plan({ availableMemory: null })).toMatchObject({ n_ctx: 1024, no_extra_bufts: true });
+    expect(plan({ availableMemory: null })).toMatchObject({
+      n_ctx: 1024,
+      no_extra_bufts: true,
+    });
   });
 });
 
@@ -112,10 +128,15 @@ describe("config", () => {
     getAvailableMemory: () => native.memory,
     getCpuMaxFrequencies: () => [1, 2],
   }));
-  mock.module("llama.rn", () => ({ getBackendDevicesInfo: async () => native.devices }));
+  mock.module("llama.rn", () => ({
+    getBackendDevicesInfo: async () => native.devices,
+  }));
   mock.module("react-native", () => ({ Platform: { OS: "android" } }));
   mock.module("react-native-device-info", () => ({
-    default: { getTotalMemory: async () => 8 * GB, getUsedMemory: async () => 1 },
+    default: {
+      getTotalMemory: async () => 8 * GB,
+      getUsedMemory: async () => 1,
+    },
   }));
   afterEach(() => mock.restore());
 

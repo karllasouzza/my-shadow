@@ -200,10 +200,10 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Corte até 50% do contexto, por turnos completos
-- [ ] Mesmo corte enquanto couber
-- [ ] Lista de entrada não muda
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Corte até 50% do contexto, por turnos completos
+- [x] Mesmo corte enquanto couber
+- [x] Lista de entrada não muda
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

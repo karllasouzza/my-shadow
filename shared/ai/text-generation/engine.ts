@@ -8,8 +8,9 @@ import {
   validateContextConfig,
   type ModelMetadata,
 } from "./config";
+import { fitMessages } from "./context-window";
 import { canRetry, degradeConfig, isOOMError } from "./oom-recovery";
-import { runStream } from "./stream";
+import { countPromptTokens, runStream } from "./stream";
 import { runToolPipeline } from "./tool-execution";
 import type {
   CompletionOutput,
@@ -52,6 +53,8 @@ export class TextEngine {
   private wasCancelled = false;
   /** The native call in progress; the context can't be used until it ends. */
   private completion: Promise<unknown> | null = null;
+  /** Where the current conversation is cut to fit the context. */
+  private window: { conversationId?: string; cut: number } = { cut: 0 };
 
   // ─── Lifecycle Methods ───
 
@@ -93,8 +96,10 @@ export class TextEngine {
     const start = Date.now();
     aiInfo("UNLOAD:start", `modelId=${this.state.modelId}`);
     try {
-      await this.cancel();
-      await this.completion;
+      if (this.completion) {
+        await this.cancel();
+        await this.completion;
+      }
       await this.state.context?.release?.().catch(() => {});
       this.resetState();
       const duration = Date.now() - start;
@@ -218,8 +223,7 @@ export class TextEngine {
 
       const catalogEntry = findModelById(modelId);
       const metadata = context.model?.metadata as
-        | Record<string, string>
-        | undefined;
+        Record<string, string> | undefined;
       const templateStr = metadata?.["tokenizer.chat_template"] ?? "";
       const hasThinkInTemplate = templateStr.toLowerCase().includes("think");
       this.state.isThinkingSupported =
@@ -289,7 +293,7 @@ export class TextEngine {
     const trackedOptions: GenerateOptions = {
       ...options,
       onEvent: (event) => {
-        hasOutput = true;
+        hasOutput ||= event.type === "text" || event.type === "thinking";
         options.onEvent?.(event);
       },
     };
@@ -371,15 +375,43 @@ export class TextEngine {
   }
 
   private async complete(
-    ...args: Parameters<typeof runStream>
+    ...args: Parameters<TextEngine["fitAndRun"]>
   ): Promise<Result<CompletionOutput>> {
-    const completion = runStream(...args);
+    const completion = this.fitAndRun(...args);
     this.completion = completion;
     try {
       return await completion;
     } finally {
       this.completion = null;
     }
+  }
+
+  private async fitAndRun(
+    context: LlamaContext,
+    messages: readonly Message[],
+    options: GenerateOptions,
+    config: ContextConfig,
+    toolDefs?: unknown[],
+  ): Promise<Result<CompletionOutput>> {
+    const { conversationId } = options;
+    const isSameConversation = this.window.conversationId === conversationId;
+    const fit = await fitMessages(
+      messages,
+      (candidate) => countPromptTokens(context, candidate, options, toolDefs),
+      config.n_ctx!,
+      isSameConversation ? this.window.cut : 0,
+    );
+    if (!fit) {
+      return messages.at(-1)?.role === "user"
+        ? fail("MESSAGE_TOO_LONG", "A mensagem não cabe no contexto do modelo.")
+        : fail("GENERATION_FAILED", "O resultado da ferramenta não cabe.");
+    }
+    this.window = { conversationId, cut: fit.cut };
+    options.onEvent?.({ type: "context", cutMessages: fit.cut });
+
+    // Stopping has no effect on the engine before the native call starts
+    if (this.isStopping()) return fail("ABORTED", "Generation aborted");
+    return runStream(context, fit.messages, options, config, toolDefs);
   }
 
   private resetState(): void {

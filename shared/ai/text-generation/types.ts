@@ -9,6 +9,7 @@ export type EngineErrorCode =
   | "LOAD_FAILED"
   | "OOM"
   | "BUSY"
+  | "MESSAGE_TOO_LONG"
   | "INSUFFICIENT_MEMORY"
   | "GENERATION_FAILED"
   | "ABORTED"
@@ -43,7 +44,8 @@ export function fail(
 export type StreamEvent =
   | { readonly type: "text"; readonly token: string }
   | { readonly type: "thinking"; readonly token: string }
-  | { readonly type: "tool_call"; readonly call: ToolCall }
+  /** Sent before the answer: oldest messages the model will not read. */
+  | { readonly type: "context"; readonly cutMessages: number }
   | { readonly type: "done"; readonly output: CompletionOutput }
   | { readonly type: "error"; readonly error: EngineError };
 
@@ -86,6 +88,8 @@ export interface EngineState {
 
 // ─── Generation Options ───
 export interface GenerateOptions {
+  /** Requests with the same id share the cache and the point of the cut. */
+  readonly conversationId?: string;
   readonly maxTokens?: number;
   readonly temperature?: number;
   readonly enableThinking?: boolean;

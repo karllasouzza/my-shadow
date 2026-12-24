@@ -12,6 +12,7 @@ let maxActiveLoads = 0;
 let completions: (() => Promise<unknown>)[] = [];
 let streamedBeforeFailure = "";
 let stops = 0;
+let prompts: string[][] = [];
 
 mock.module("react-native", () => ({ Platform: { OS: "ios" } }));
 mock.module("react-native-device-info", () => ({
@@ -48,14 +49,19 @@ mock.module("llama.rn", () => ({
     loads.push(params);
     return {
       model: {},
+      getFormattedChat: async (chat: { content: string }[]) => ({
+        prompt: chat.map((m) => m.content).join(""),
+      }),
+      tokenize: async (text: string) => ({ tokens: [...text] }),
       clearCache: async () => {},
       release: async () => {},
       stopCompletion: async () => void stops++,
       completion: async (
-        params: { n_predict: number },
+        params: { n_predict: number; messages: { content: string }[] },
         onToken: (data: { token: string }) => void,
       ) => {
         if (params.n_predict <= 1) return {}; // warmup
+        prompts.push(params.messages.map((m) => m.content));
         if (streamedBeforeFailure) onToken({ token: streamedBeforeFailure });
         return completions.shift()?.() ?? {};
       },
@@ -68,6 +74,9 @@ mock.module("llama.rn", () => ({
 
 const { TextEngine } = await import("@/shared/ai/text-generation/engine");
 const outOfMemory = () => Promise.reject(new Error("failed to allocate"));
+const engineStarted = async () => {
+  while (prompts.length === 0) await Bun.sleep(1);
+};
 const messages = [{ role: "user" as const, content: "Oi" }];
 
 describe("TextEngine", () => {
@@ -78,6 +87,7 @@ describe("TextEngine", () => {
     completions = [];
     streamedBeforeFailure = "";
     stops = 0;
+    prompts = [];
   });
 
   it("loads one model at a time and ends with the last one requested", async () => {
@@ -164,6 +174,7 @@ describe("TextEngine", () => {
     const second = await engine.generate(messages, {});
     expect(!second.ok && second.error.code).toBe("BUSY");
     expect(engine.getState().isGenerating).toBe(true);
+    await engineStarted();
     expect(stops).toBe(0);
 
     finish();
@@ -182,6 +193,7 @@ describe("TextEngine", () => {
     const abort = new AbortController();
 
     const first = engine.generate(messages, { abortSignal: abort.signal });
+    await engineStarted();
     abort.abort();
     const second = engine.generate(messages, {});
     expect(stops).toBe(1);
@@ -190,6 +202,54 @@ describe("TextEngine", () => {
     const cancelled = await first;
     expect(!cancelled.ok && cancelled.error.code).toBe("ABORTED");
     expect((await second).ok).toBe(true);
+  });
+
+  it("corta por conversa e avisa quantas mensagens saíram", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB); // 4096 tokens
+    const old = "a".repeat(2500);
+    const reply = { role: "assistant" as const, content: "r" };
+    const long = [
+      { role: "user" as const, content: old },
+      reply,
+      { role: "user" as const, content: "b".repeat(1500) },
+    ];
+    const cuts: number[] = [];
+    const ask = (conversationId: string, chat: typeof long | typeof messages) =>
+      engine.generate(chat, {
+        conversationId,
+        onEvent: (e) => e.type === "context" && cuts.push(e.cutMessages),
+      });
+
+    await ask("1", long);
+    // Fits again, but moving the cut back would throw the cache away
+    await ask("1", [long[0], reply, { role: "user", content: "c" }]);
+    await ask("2", [long[0], reply, { role: "user", content: "c" }]);
+
+    expect(cuts).toEqual([2, 2, 0]);
+    expect(prompts.map((p) => p.length)).toEqual([1, 1, 3]);
+  });
+
+  it("recusa mensagem maior que o contexto sem chamar o motor", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    const result = await engine.generate(
+      [{ role: "user", content: "a".repeat(3585) }],
+      {},
+    );
+    expect(!result.ok && result.error.code).toBe("MESSAGE_TOO_LONG");
+    expect(prompts).toHaveLength(0);
+  });
+
+  it("não chama o motor quando o cancelamento vem antes", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    const first = engine.generate(messages, {});
+    await engine.cancel();
+
+    const result = await first;
+    expect(!result.ok && result.error.code).toBe("ABORTED");
+    expect(prompts).toHaveLength(0);
   });
 
   it("does not retry forever, nor after part of the answer was shown", async () => {
