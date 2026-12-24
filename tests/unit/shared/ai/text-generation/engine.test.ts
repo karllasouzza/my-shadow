@@ -325,6 +325,17 @@ describe("TextEngine", () => {
     expect(prompts).toHaveLength(0);
   });
 
+  it("responde sem o texto extra quando ele não cabe", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    const result = await engine.generate(
+      [{ role: "user", content: `${"a".repeat(3585)}Oi` }],
+      { history: messages },
+    );
+    expect(result.success).toBe(true);
+    expect(prompts).toEqual([["Oi"]]);
+  });
+
   it("não chama o motor quando o cancelamento vem antes", async () => {
     const engine = new TextEngine();
     await engine.loadModel("a", "/a.gguf", GB);

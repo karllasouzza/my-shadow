@@ -11,6 +11,8 @@ export interface ChatMessage {
   timings?: CompletionTimings;
   modelId?: string;
   errorCode?: string;
+  /** Memories the model read to write this answer. */
+  memoryIds?: string[];
   createdAt: string;
   updatedAt?: string;
   _isStreaming?: boolean;

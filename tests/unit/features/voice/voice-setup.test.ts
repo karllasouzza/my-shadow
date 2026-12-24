@@ -31,6 +31,16 @@ describe("pickVoice", () => {
 });
 
 describe("toVoiceMessages", () => {
+  it("keeps what the person asked never to forget", () => {
+    const messages = toVoiceMessages([
+      { role: "system", content: "- 12/03/2026: Tenho um gato" },
+      { role: "user", content: "Oi" },
+    ]);
+    expect(messages).toHaveLength(2);
+    expect(messages[0].role).toBe("system");
+    expect(messages[0].content).toEndWith("\n\n- 12/03/2026: Tenho um gato");
+  });
+
   const message = (role: ChatMessage["role"], content: string) =>
     ({ id: content, role, content, createdAt: "" }) as ChatMessage;
 

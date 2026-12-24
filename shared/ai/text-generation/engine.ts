@@ -425,7 +425,11 @@ export class TextEngine {
     try {
       const result = await generation;
       if (result.success)
-        this.prepareWhenIdle(messages, result.data.text, options);
+        this.prepareWhenIdle(
+          options.history ?? messages,
+          result.data.text,
+          options,
+        );
       return result;
     } finally {
       options.abortSignal?.removeEventListener("abort", stop);
@@ -454,6 +458,14 @@ export class TextEngine {
     };
 
     const result = await this.runGeneration(messages, trackedOptions);
+    if (
+      !result.success &&
+      result.error.code === "MESSAGE_TOO_LONG" &&
+      options.history
+    ) {
+      const { history, ...rest } = options;
+      return this.generateWithRecovery(history, rest);
+    }
     if (result.success || !isOOMError(result.error.cause)) return result;
 
     const recovered = await this.reloadWithDegradedConfig();
