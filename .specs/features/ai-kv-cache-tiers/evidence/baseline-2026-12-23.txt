@@ -1,0 +1,26 @@
+speed th=2 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=514 prefill_ms=3649 prefill_tps=35.1 gen_tps=20.0 rss=663MB
+speed th=5 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=514 prefill_ms=2981 prefill_tps=42.9 gen_tps=15.3 rss=663MB
+speed th=4 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=513 prefill_ms=3237 prefill_tps=39.5 gen_tps=18.0 rss=663MB
+speed th=8 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=515 prefill_ms=3176 prefill_tps=40.3 gen_tps=3.4 rss=652MB
+speed th=6 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=523 prefill_ms=2792 prefill_tps=45.9 gen_tps=17.5 rss=657MB
+speed th=2 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=521 prefill_ms=3650 prefill_tps=35.1 gen_tps=20.0 rss=658MB
+speed th=5 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=517 prefill_ms=2982 prefill_tps=42.9 gen_tps=14.8 rss=657MB
+speed th=4 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=513 prefill_ms=3234 prefill_tps=39.6 gen_tps=17.9 rss=657MB
+speed th=8 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=514 prefill_ms=2523 prefill_tps=50.7 gen_tps=17.8 rss=657MB
+speed th=6 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=515 prefill_ms=2734 prefill_tps=46.8 gen_tps=16.7 rss=657MB
+speed th=2 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=1642 prefill_ms=1955 prefill_tps=65.5 gen_tps=24.8 rss=906MB
+speed th=6 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=1473 prefill_ms=1648 prefill_tps=77.7 gen_tps=22.1 rss=907MB
+speed th=6 np=128 ub=512 rep=0 kv=q8_0 fa=1 load_ms=547 prefill_ms=2984 prefill_tps=42.9 gen_tps=16.5 rss=659MB
+speed th=2 np=128 ub=128 rep=0 kv=f16 fa=1 load_ms=552 prefill_ms=3602 prefill_tps=35.5 gen_tps=18.2 rss=762MB
+speed th=2 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=549 prefill_ms=3980 prefill_tps=32.2 gen_tps=18.5 rss=658MB
+speed th=2 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=1468 prefill_ms=2110 prefill_tps=60.7 gen_tps=24.9 rss=907MB
+speed th=6 np=128 ub=128 rep=1 kv=q8_0 fa=1 load_ms=1472 prefill_ms=1652 prefill_tps=77.5 gen_tps=19.9 rss=906MB
+speed th=6 np=128 ub=512 rep=0 kv=q8_0 fa=1 load_ms=548 prefill_ms=2990 prefill_tps=42.8 gen_tps=16.3 rss=660MB
+speed th=2 np=128 ub=128 rep=0 kv=f16 fa=1 load_ms=549 prefill_ms=3611 prefill_tps=35.4 gen_tps=18.2 rss=762MB
+speed th=2 np=128 ub=128 rep=0 kv=q8_0 fa=1 load_ms=547 prefill_ms=3976 prefill_tps=32.2 gen_tps=18.5 rss=657MB
+kv th=5 np=1024 kv=q8_0 cold_ms=52112 hot_ms=3350 disk_ms=3525(load 160) save_ms=93 fsync_ms=150 file=59.52MB bytes_tok=60945 same_tok=1/1 ok=1 n=1024
+kv th=2 np=512 kv=q8_0 cold_ms=11806 hot_ms=1378 disk_ms=1473(load 94) save_ms=35 fsync_ms=237 file=29.76MB bytes_tok=60945 same_tok=1/1 ok=1 n=512
+kv th=2 np=1024 kv=q8_0 cold_ms=30598 hot_ms=2104 disk_ms=2310(load 203) save_ms=75 fsync_ms=299 file=59.52MB bytes_tok=60945 same_tok=1/1 ok=1 n=1024
+kv th=2 np=256 kv=q8_0 cold_ms=5282 hot_ms=1031 disk_ms=1082(load 50) save_ms=17 fsync_ms=141 file=14.88MB bytes_tok=60947 same_tok=1/1 ok=1 n=256
+speed th=5 np=256 ub=128 rep=0 kv=q8_0 fa=1 load_ms=1382 prefill_ms=5887 prefill_tps=43.5 gen_tps=14.4 rss=663MB
+kv th=5 np=512 kv=q8_0 cold_ms=16937 hot_ms=1801 disk_ms=1947(load 111) save_ms=33 fsync_ms=258 file=29.76MB bytes_tok=60945 same_tok=1/1 ok=1 n=512
