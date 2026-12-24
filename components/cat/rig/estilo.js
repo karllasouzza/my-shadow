@@ -4,6 +4,9 @@ const VERT = `
 #include <morphtarget_pars_vertex>
 #include <skinning_pars_vertex>
 uniform float traco, firme; varying vec3 vN, vP;
+#ifdef BRACOS
+  attribute vec3 propria; uniform vec3 eixos; // ossos: peito, braco_E, braco_D
+#endif
 #ifdef PELAGEM
   uniform float parte[22]; varying vec3 vR, vParte; // lugar no gato sentado e a que parte pertence: o desenho acompanha qualquer pose
 #endif
@@ -11,6 +14,14 @@ void main() {
   #include <beginnormal_vertex>
   #include <morphnormal_vertex>
   #include <skinbase_vertex>
+  #ifdef BRACOS
+    // sentado, a normal do braco copia a do peito para os dois se unirem; erguido, vale a do proprio braco
+    if (dot(propria, propria) > 0.) {
+      vec3 paraCima = vec3(0., 1., 0.);
+      float giro = dot(normalize(mat3(getBoneMatrix(eixos.x)) * paraCima), normalize(mat3(getBoneMatrix(position.x < 0. ? eixos.y : eixos.z)) * paraCima));
+      objectNormal = normalize(mix(objectNormal, propria, 1. - smoothstep(.80, .97, giro)));
+    }
+  #endif
   #include <skinnormal_vertex>
   #include <defaultnormal_vertex>
   #include <begin_vertex>
@@ -86,7 +97,11 @@ void main() {
       #ifdef PELAGEM
         if (pelo > 0) { vec2 d = desenho(); c = mix(c, mix(marcaA, marcaB, claro), d.x); c = mix(c, mix(outraA, outraB, claro), d.y); }
       #endif
-      c = mix(c, recorte, smoothstep(.67, .70, borda) * smoothstep(.36, .42, dot(N, normalize(vec3(-.75, .55, -.45)))));
+      float fio = smoothstep(.67, .70, borda) * smoothstep(.36, .42, dot(N, normalize(vec3(-.75, .55, -.45))));
+      #ifdef PELAGEM
+        fio *= 1. - step(.004, vParte.y) * smoothstep(.62, .68, vR.y); // do cotovelo ao ombro o filete viraria mancha
+      #endif
+      c = mix(c, recorte, fio);
     } else {
     c = mix(c, tom, max(corte(.72, luz), corte(.56, luz) * step(.62, risco)));
     c = mix(c, recorte, corte(.60, borda) * corte(.18, dot(N, normalize(vec3(-.8, .55, 0.)))));
@@ -155,14 +170,36 @@ function arredondar(THREE, g) {
   return c;
 }
 
+/** Normal da propria superficie nos vertices do braco; zero no resto do gato. */
+function normaisDosBracos(THREE, m) {
+  const g = m.geometry; if (g.attributes.propria) return;
+  const { position: p, skinIndex: si, skinWeight: sw } = g.attributes, I = g.index.array, n = p.count, a = new Float32Array(n * 3), P = new Float32Array(n * 3), braco = new Uint8Array(n);
+  const parte = m.skeleton.bones.map((b) => PARTE(b.name) === 2), dono = new Uint32Array(n), vistos = new Map();
+  for (let i = 0; i < n; i++) {
+    braco[i] = (parte[si.getX(i)] && sw.getX(i) > 0.02) || (parte[si.getY(i)] && sw.getY(i) > 0.02) || (parte[si.getZ(i)] && sw.getZ(i) > 0.02) || (parte[si.getW(i)] && sw.getW(i) > 0.02) ? 1 : 0;
+    dono[i] = i; if (!braco[i]) continue;
+    const x = (P[i * 3] = p.getX(i)), y = (P[i * 3 + 1] = p.getY(i)), z = (P[i * 3 + 2] = p.getZ(i)), k = (Math.round(x * 1e4) + 5e4) * 1e10 + (Math.round(y * 1e4) + 5e4) * 1e5 + Math.round(z * 1e4) + 5e4; // vertices no mesmo lugar somam juntos
+    const d = vistos.get(k); if (d === undefined) vistos.set(k, i); else dono[i] = d;
+  }
+  for (let t = 0; t < I.length; t += 3) {
+    const A = I[t] * 3, B = I[t + 1] * 3, C = I[t + 2] * 3; if (!braco[I[t]] || !braco[I[t + 1]] || !braco[I[t + 2]]) continue;
+    const ux = P[B] - P[A], uy = P[B + 1] - P[A + 1], uz = P[B + 2] - P[A + 2], vx = P[C] - P[A], vy = P[C + 1] - P[A + 1], vz = P[C + 2] - P[A + 2];
+    for (let q = 0; q < 3; q++) { const d = dono[I[t + q]] * 3; a[d] += uy * vz - uz * vy; a[d + 1] += uz * vx - ux * vz; a[d + 2] += ux * vy - uy * vx; }
+  }
+  for (let i = 0; i < n; i++) if (braco[i] && dono[i] === i) { const d = i * 3, c = Math.hypot(a[d], a[d + 1], a[d + 2]) || 1; a[d] /= c; a[d + 1] /= c; a[d + 2] /= c; }
+  for (let i = 0; i < n; i++) if (dono[i] !== i) a.copyWithin(i * 3, dono[i] * 3, dono[i] * 3 + 3);
+  g.setAttribute('propria', new THREE.BufferAttribute(a, 3));
+}
+
 /** Troca os materiais da cena carregada. density = pixelRatio do renderer. aparencia: como em vestir(). Devolve desfazer(). */
 export function desenhar(THREE, raiz, density = 1, aparencia) {
   const cor = (h) => ({ value: new THREE.Color(h) }), prontos = {}, antes = [], cascas = [];
   const ossos = []; raiz.traverse((o) => { if (o.isSkinnedMesh && !ossos.length) ossos.push(...o.skeleton.bones.map((b) => PARTE(b.name))); });
+  let eixos; raiz.traverse((o) => { if (o.isSkinnedMesh && o.material.name === 'corpo') { normaisDosBracos(THREE, o); eixos ??= new THREE.Vector3(...['peito', 'braco_E', 'braco_D'].map((n) => o.skeleton.bones.findIndex((b) => b.name === n))); } });
   const temPelo = (nome, traco) => !traco && ossos.length > 0 && (nome === 'corpo' || nome === 'palpebra');
-  const mat = (nome, cores, traco) => (prontos[nome + traco] ??= new THREE.ShaderMaterial({ name: traco ? 'contorno' : nome, defines: temPelo(nome, traco) ? { PELAGEM: 1 } : {},
+  const mat = (nome, cores, traco) => (prontos[nome + traco] ??= new THREE.ShaderMaterial({ name: traco ? 'contorno' : nome, defines: { ...(temPelo(nome, traco) && { PELAGEM: 1 }), ...(nome === 'corpo' && eixos && { BRACOS: 1 }) },
     vertexShader: VERT, fragmentShader: FRAG.replace('PASSO', (1.1 / density).toFixed(3)), side: traco ? THREE.BackSide : cores[1] ? THREE.FrontSide : THREE.DoubleSide,
-    uniforms: { base: cor(cores[0]), tom: cor(cores[1] ?? cores[0]), recorte: cor(cores[2] ?? cores[0]), traco: { value: traco }, firme: { value: FIRME[nome] ?? 0 }, ...(temPelo(nome, traco) && { parte: { value: Array.from({ length: 22 }, (_, i) => ossos[i] ?? 0) }, pelo: { value: 0 }, marcaA: cor('#000'), marcaB: cor('#000'), outraA: cor('#000'), outraB: cor('#000') }) },
+    uniforms: { base: cor(cores[0]), tom: cor(cores[1] ?? cores[0]), recorte: cor(cores[2] ?? cores[0]), traco: { value: traco }, firme: { value: FIRME[nome] ?? 0 }, ...(nome === 'corpo' && eixos && { eixos: { value: eixos } }), ...(temPelo(nome, traco) && { parte: { value: Array.from({ length: 22 }, (_, i) => ossos[i] ?? 0) }, pelo: { value: 0 }, marcaA: cor('#000'), marcaB: cor('#000'), outraA: cor('#000'), outraB: cor('#000') }) },
   }));
   const malhas = []; raiz.traverse((o) => o.isMesh && malhas.push(o));
   for (const m of malhas) {
