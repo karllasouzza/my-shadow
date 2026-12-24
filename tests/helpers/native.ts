@@ -46,6 +46,10 @@ const fileSystem = {
       .filter((f) => f.startsWith(uri) && f !== uri)
       .map((f) => f.slice(uri.length)),
   deleteAsync: async (uri: string) => void files.delete(uri),
+  moveAsync: async ({ from, to }: { from: string; to: string }) => {
+    files.delete(from);
+    files.add(to);
+  },
   createDownloadResumable: (
     url: string,
     destUri: string,
@@ -54,13 +58,15 @@ const fileSystem = {
   ) => {
     let finish!: () => void;
     let fail!: (error: Error) => void;
-    const done = new Promise<{ uri: string }>((resolve, reject) => {
-      finish = () => {
-        files.add(destUri);
-        resolve({ uri: destUri });
-      };
-      fail = reject;
-    });
+    const done = new Promise<{ uri: string; status: number }>(
+      (resolve, reject) => {
+        finish = () => {
+          files.add(destUri);
+          resolve({ uri: destUri, status: 200 });
+        };
+        fail = reject;
+      },
+    );
     downloads.push({
       url,
       destUri,

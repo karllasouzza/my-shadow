@@ -22,7 +22,7 @@ let createDownloadResumableCallCount = 0;
 let downloadResumableInstances: MockDownloadResumable[] = [];
 
 interface MockDownloadResumable {
-  downloadAsync: () => Promise<{ uri: string } | null>;
+  downloadAsync: () => Promise<{ uri: string; status: number } | null>;
   pauseAsync: () => Promise<void>;
   _resolve: (uri: string) => void;
   _reject: (err: Error) => void;
@@ -41,10 +41,12 @@ function makeMockResumable(
 ): MockDownloadResumable {
   let _resolve!: (uri: string) => void;
   let _reject!: (err: Error) => void;
-  const promise = new Promise<{ uri: string } | null>((res, rej) => {
-    _resolve = (uri) => res({ uri });
-    _reject = rej;
-  });
+  const promise = new Promise<{ uri: string; status: number } | null>(
+    (res, rej) => {
+      _resolve = (uri) => res({ uri, status: 200 });
+      _reject = rej;
+    },
+  );
   return {
     downloadAsync: () => promise,
     pauseAsync: async () => {},
@@ -74,6 +76,7 @@ mock.module("expo-file-system/legacy", () => ({
   makeDirectoryAsync: async () => {},
   readDirectoryAsync: () => fsReadDirImpl(),
   deleteAsync: async () => {},
+  moveAsync: async () => {},
   createDownloadResumable: (
     _url: string,
     destUri: string,

@@ -84,6 +84,8 @@ async function _doDownload(
     await ensureModelsDirectory();
     const start = Date.now();
     const destUri = getModelPath(modelId, modelType);
+    // With the final name, a download cut by closing the app would look whole
+    const partialUri = `${destUri}.partial`;
     const fileInfo = await FileSystem.getInfoAsync(destUri);
 
     if (fileInfo.exists) {
@@ -100,7 +102,7 @@ async function _doDownload(
 
     const downloadResumable = FileSystem.createDownloadResumable(
       link,
-      destUri,
+      partialUri,
       {},
       (progress) => {
         if (task.abortController.signal.aborted) return;
@@ -122,7 +124,7 @@ async function _doDownload(
 
     // Check if already aborted before starting
     if (task.abortController.signal.aborted) {
-      await _deletePartialFile(destUri);
+      await _deletePartialFile(partialUri);
       activeDownloads.delete(modelId);
       return err(
         createError("STORAGE_ERROR", "Download cancelado.", { modelId }),
@@ -132,38 +134,39 @@ async function _doDownload(
     const result = await downloadResumable.downloadAsync();
 
     if (task.abortController.signal.aborted) {
-      await _deletePartialFile(destUri);
+      await _deletePartialFile(partialUri);
       activeDownloads.delete(modelId);
       return err(
         createError("STORAGE_ERROR", "Download cancelado.", { modelId }),
       );
     }
 
-    if (!result?.uri) {
-      await _deletePartialFile(destUri);
+    // An error page of the server also arrives as a file
+    if (result?.status !== 200) {
+      await _deletePartialFile(partialUri);
       activeDownloads.delete(modelId);
-      aiError("DOWNLOAD:error", `modelId=${modelId} no-uri`);
+      aiError("DOWNLOAD:error", `modelId=${modelId} status=${result?.status}`);
       return err(
         createError("STORAGE_ERROR", "Falha ao baixar o modelo.", { modelId }),
       );
     }
 
+    await FileSystem.moveAsync({ from: partialUri, to: destUri });
+
     const duration = Date.now() - start;
     aiInfo(
       "DOWNLOAD:done",
-      `modelId=${modelId} destUri=${result.uri} duration_ms=${duration}`,
-      { modelId, destUri: result.uri, duration_ms: duration },
+      `modelId=${modelId} destUri=${destUri} duration_ms=${duration}`,
+      { modelId, destUri, duration_ms: duration },
     );
 
-    // Use actual URI from download (may differ from planned path due to redirects)
-    _updateCache(modelId, result.uri, modelType);
+    _updateCache(modelId, destUri, modelType);
     task.progress = 100;
     activeDownloads.delete(modelId);
     onProgress?.({ modelId, progress: 100 });
-    return ok(result.uri);
+    return ok(destUri);
   } catch (error) {
-    const destUri = getModelPath(modelId, modelType);
-    await _deletePartialFile(destUri);
+    await _deletePartialFile(`${getModelPath(modelId, modelType)}.partial`);
     activeDownloads.delete(modelId);
     aiError(
       "DOWNLOAD:error",
