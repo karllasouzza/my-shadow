@@ -326,8 +326,8 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Apagar conversa ou modelo remove os arquivos e limpa a RAM
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Apagar conversa ou modelo remove os arquivos e limpa a RAM
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

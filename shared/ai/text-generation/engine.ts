@@ -147,6 +147,21 @@ export class TextEngine {
     await this.exclusive(() => this.saveCache());
   }
 
+  /** Call it when a conversation is deleted. */
+  async forgetConversation(conversationId: string): Promise<void> {
+    await this.exclusive(async () => {
+      if (this.state.context && this.cache.conversationId === conversationId) {
+        await this.discardCache(this.state.context);
+      }
+      await contextCache.removeConversation(conversationId);
+    });
+  }
+
+  /** Call it when a model is deleted, after unloading it. */
+  async forgetModel(modelId: string): Promise<void> {
+    await this.exclusive(async () => contextCache.removeModel(modelId));
+  }
+
   // ─── Private Methods ───
 
   private exclusive<T>(run: () => Promise<T>): Promise<T> {
