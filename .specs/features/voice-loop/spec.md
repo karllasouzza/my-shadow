@@ -44,7 +44,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | Interrupção | Continua por toque | Falar por cima fica fora do escopo | y |
 | Passos do Supertonic | 5 | Com 3, a primeira palavra se perdeu na conferência. Com 8, demora 50% mais | y |
 | Espera no fim da fala | 0,7 s quando a frase parece terminada e 1,2 s nos outros casos | 1,2 s é a espera de hoje. A redução vale só onde o risco de cortar a pessoa é menor | y |
-| Código GPL | Nenhum componente GPL no app | O pacote pronto do sherpa-onnx embute o espeak-ng (GPL). O design precisa compilar sem ele ou usar o ONNX Runtime direto | y |
+| Código GPL | Nenhum componente GPL no app | O sherpa-onnx retirou o espeak-ng (GPL) na versão 2.0 e é todo Apache 2.0. As versões 1.x ficam de fora | y |
 
 **Open questions:** none - all resolved or logged above.
 
