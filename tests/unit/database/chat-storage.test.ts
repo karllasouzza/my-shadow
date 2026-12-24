@@ -123,7 +123,7 @@ const oldChats = {
     b: conversation("b", "outro segredo"),
   },
   lastModelId: "qwen",
-  lastWhisperModelId: null,
+  lastWhisperModelId: "whisper-base",
   isReasoningEnabled: true,
 };
 
