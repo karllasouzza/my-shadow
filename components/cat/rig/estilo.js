@@ -49,9 +49,10 @@ void main() {
 const CORES = {
   corpo: ['#1B1826', '#2D283E', '#7066BD'], palpebra: ['#1B1826', '#2D283E', '#2D283E'], la: ['#C24E45', '#F0705C', '#FFB199'], papelao: ['#A5744A', '#D9A871', '#F6D9B0'], almofada: ['#8B3F63', '#CC6B80', '#F2A6B0'], madeira: ['#7B4F3C', '#A8704F', '#D9A97F'], papel: ['#C9C3EC', '#FFFFFF', '#FFFFFF'],
   olho: ['#F3E24B'], pupila: ['#15131C'], brilho: ['#FFFFFF'], ambar: ['#DBB329'], lingua: ['#F59DB2'], ouvido: ['#CC8599'], nariz: ['#ED99A8'], boca: ['#B4526E'], tinta: ['#8F87D6'], linha: ['#5F56A3'], bigode: ['#15131C'], bochecha: ['#CC6B80'], efeito: ['#FFFFFF'],
+  mato: ['#2F7A5C', '#4FA473', '#A6DD8E'], mato_longe: ['#7C8FCB', '#8CA3D3', '#8CA3D3'], relva: ['#2B6A56'], petala: ['#FFFFFF'], miolo: ['#F2B63C'], asa: ['#F58A4B'],
 };
-const FIRME = { corpo: 1, palpebra: 1, la: 1, papelao: 1, papel: 1, almofada: 1, madeira: 1 };
-const TINTA = '#15131C', CONTORNO = { corpo: [TINTA, 0.034], la: [TINTA, 0.012], papelao: [TINTA, 0.03], papel: [TINTA, 0.024], almofada: [TINTA, 0.03], madeira: [TINTA, 0.03] };
+const FIRME = { corpo: 1, palpebra: 1, la: 1, papelao: 1, papel: 1, almofada: 1, madeira: 1, mato: 1, mato_longe: 1 };
+const TINTA = '#15131C', CONTORNO = { corpo: [TINTA, 0.034], la: [TINTA, 0.012], papelao: [TINTA, 0.03], papel: [TINTA, 0.024], almofada: [TINTA, 0.03], madeira: [TINTA, 0.03], mato: [TINTA, 0.014] };
 
 /** Copia com a normal media de cada canto. */
 function arredondar(THREE, g) {
