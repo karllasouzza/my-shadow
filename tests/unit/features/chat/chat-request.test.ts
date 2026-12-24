@@ -114,7 +114,7 @@ describe("documentos novos", () => {
       "Resumo da conversa",
     ],
     [
-      'Crie um documento chamado Metas de janeiro com três ideias',
+      "Crie um documento chamado Metas de janeiro com três ideias",
       "Metas de janeiro",
     ],
     ["Crie um documento com três ideias de presente", null],
@@ -146,11 +146,20 @@ describe("documentos novos", () => {
   );
 });
 
+test("a pesquisa na internet não vira busca nos arquivos", () => {
+  expect(parse("Pesquise na internet o preço do arquivo de aço")).toEqual({
+    kind: "search_web",
+    query: "o preço do arquivo de aço",
+  });
+  expect(parse("Pesquise nos meus arquivos o contrato")).toMatchObject({
+    kind: "find_in_files",
+  });
+});
+
 test.each([
   "oi, tudo bem?",
   "Me conte em duas frases uma história sobre o mar.",
   "Escreva uma lista de três ideias para o fim de semana",
-  "Pesquise na internet o preço do arquivo de aço",
   "Minha mãe guarda uma lista de tudo o que eu fiz de errado",
   "Achei um gato na rua hoje",
   "Estou pensando em mudar de emprego por causa do meu chefe",

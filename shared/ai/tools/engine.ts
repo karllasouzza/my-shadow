@@ -111,21 +111,6 @@ export class ToolEngine {
       );
     }
 
-    const needsConsent =
-      typeof tool.requiresConsent === "function"
-        ? tool.requiresConsent()
-        : tool.requiresConsent;
-    if (
-      needsConsent &&
-      (await context?.requestConsent?.(name, params)) !== true
-    ) {
-      aiInfo("TOOL:execute:declined", `name=${name}`);
-      return toolFail(
-        "USER_DECLINED",
-        "The user did not allow this. Answer without it and do not ask again.",
-      );
-    }
-
     const start = Date.now();
     aiDebug("TOOL:execute:start", `name=${name}`, { params });
 
