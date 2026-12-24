@@ -66,3 +66,10 @@ O rascunho `001-local-ai-assistant` pede o ciclo completo em até 8 s. Em conver
 - [Deepgram, detecção de fim de fala](https://deepgram.com/blog/turn-detection-voice-agents-silence-vad-semantic-models)
 - [NVIDIA NeMo, troca de turnos](https://docs.nvidia.com/nemo/labs-voice-agent/about/core-concepts/speech-pipeline/turn-taking-backchannels)
 - [Artigo com a medida do Smart Turn](https://arxiv.org/pdf/2609.05631)
+
+## Decisões da Karlla (24/12/2026)
+- Tudo local: "o foco tem que ser tudo local nada de depender do google ou nuvem".
+- O modo de voz escuta e responde em voz alta, e não só mostra texto.
+- Vozes: Supertonic 3, feminina `sid 0` ("voz 1") e masculina `sid 5` ("voz 8").
+
+O Piper Dii ficou de fora pela licença (CC BY-NC-SA). O Kokoro depende do espeak-ng, que é GPL.
