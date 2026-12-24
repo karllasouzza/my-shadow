@@ -2,19 +2,36 @@ import { CatScene } from "@/components/cat/cat-scene";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { startConversation } from "@/features/chat/navigation";
+import { MemorySuggestions } from "@/features/memory/components/memory-suggestions";
+import { getMemoryStatus, listSuggestions } from "@/shared/memory";
+import { useValue } from "@legendapp/state/react";
 import { ScrollView, View } from "react-native";
 
 export function MirrorScreen() {
+  const suggestions = useValue(() =>
+    getMemoryStatus() === "on" ? listSuggestions() : [],
+  );
+  const count = suggestions.length;
+
   return (
     <ScrollView className="flex-1 bg-background">
       <CatScene
         pose="mirror"
         title="Espelho"
-        message="O que você faz sem notar."
+        message={
+          count === 0
+            ? "O que você faz sem notar."
+            : count === 1
+              ? "Separei uma frase sua."
+              : `Separei ${count} frases suas.`
+        }
       />
 
       <View className="-mt-6 gap-4 rounded-t-3xl bg-background px-5 pb-6 pt-6">
-        <Text variant="h3">Ainda não tenho o que mostrar</Text>
+        {count > 0 && <MemorySuggestions suggestions={suggestions} />}
+        <Text variant="h3" className={count > 0 ? "mt-4" : undefined}>
+          {count > 0 ? "Seus hábitos" : "Ainda não tenho o que mostrar"}
+        </Text>
         <Text className="leading-6">
           Esta parte está sendo construída. Quando você me deixar ver o uso dos
           apps, aqui aparece o que se repete: o que tomou seu tempo, o que você

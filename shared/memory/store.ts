@@ -139,6 +139,10 @@ const findByText = (text: string): Memory | undefined => {
   return listMemories().find((memory) => normalize(memory.text) === wanted);
 };
 
+/** Messages read back from the chat storage carry Date objects, not text. */
+const toIsoText = (date: string | Date): string =>
+  typeof date === "string" ? date : date.toISOString();
+
 /** Saves something the person said. An equal memory only gets the new date. */
 export function remember(
   input: MemorySource & { text: string; quote: string },
@@ -152,7 +156,8 @@ export function remember(
   const problem = checkText(text);
   if (problem) return fail(problem);
 
-  const { conversationId, messageId, saidAt } = input;
+  const { conversationId, messageId } = input;
+  const saidAt = toIsoText(input.saidAt);
   const existing = findByText(text);
   if (existing) {
     // An older message must not replace the date of a newer one.
@@ -264,7 +269,7 @@ export function suggest(
       quote,
       conversationId,
       messageId: source.id,
-      saidAt: source.createdAt,
+      saidAt: toIsoText(source.createdAt),
     });
     added++;
   }

@@ -12,7 +12,7 @@
 | T4: lembranças no pedido do chat | MEM-08, MEM-11 a MEM-14, MEM-16, MEM-47 | `shared/memory/recall.ts`, `use-chat.ts` | Feita |
 | T5: lembranças fixas | MEM-42, MEM-43 | `store.ts`, `recall.ts` | Feita |
 | T6: guardar, confirmar e recusar sugestões | MEM-34, MEM-38 a MEM-40 | `store.ts` | Feita |
-| T7: telas | MEM-01, MEM-18, MEM-19, MEM-22, MEM-26, MEM-37 | Thread do redesign | A fazer |
+| T7: telas | MEM-01, MEM-03 a MEM-05, MEM-18 a MEM-26, MEM-37, MEM-38, MEM-42, MEM-43 | `features/memory` | Feita. Falta ver no celular |
 | T8: voz | MEM-06 | `features/voice`, thread de otimização | A fazer |
 | T9: junção com o cache KV | MEM-14 e MEM-17 depois do corte, MEM-21 nos arquivos de cache, MEM-50 | `engine.ts`, thread de performance | Espera a branch `refactor/ai-kv-cache-tiers` |
 | T10: análise que gera sugestões | MEM-32, MEM-33, MEM-35, MEM-36, MEM-41 | A definir | Espera T9 e a comparação de modelos |
