@@ -27,4 +27,12 @@ describe("voice-screens", () => {
     expect(screen).toMatch(/VOICE_CREDITS\.map/);
     expect(screen).toMatch(/VOICE_RULES\.map/);
   });
+
+  it("mostra inteira a ajuda e a resposta sem som", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toContain(
+      "isReplyWhole = !!voice.helpRisk || state?.notice === NOTICES.speech",
+    );
+    expect(screen).toMatch(/isReplyWhole \? \( <Text[^>]*> \{state\.reply\}/);
+  });
 });

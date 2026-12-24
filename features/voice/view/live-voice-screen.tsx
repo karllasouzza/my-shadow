@@ -5,8 +5,13 @@ import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
 import { openConversation } from "@/features/chat/navigation";
-import type { VoicePhase } from "@/features/voice/model/live-voice-session";
+import type { Caption } from "@/features/voice/model/captions";
+import {
+  NOTICES,
+  type VoicePhase,
+} from "@/features/voice/model/live-voice-session";
 import {
   useLiveVoice,
   type VoiceBlocker,
@@ -108,6 +113,21 @@ function VoiceHalo({ level }: { level: SharedValue<number> }) {
   );
 }
 
+/** The line being said comes first and stands out. */
+function VoiceCaption({ lines: [now, next] }: { lines: Caption }) {
+  const line = "text-center text-xl leading-8";
+  return (
+    <View className="min-h-16">
+      <Text className={cn(line, "font-bold")} numberOfLines={1}>
+        {now}
+      </Text>
+      <Text className={cn(line, "text-muted-foreground")} numberOfLines={1}>
+        {next}
+      </Text>
+    </View>
+  );
+}
+
 export function LiveVoiceScreen() {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
@@ -123,6 +143,9 @@ export function LiveVoiceScreen() {
   });
   const { state, blocker } = voice;
   const textRef = useRef<ScrollView>(null);
+
+  // Help has to be read at once, and without sound only the text is left
+  const isReplyWhole = !!voice.helpRisk || state?.notice === NOTICES.speech;
 
   const close = () => {
     const id = voice.getConversationId();
@@ -211,12 +234,21 @@ export function LiveVoiceScreen() {
           contentContainerStyle={{ paddingHorizontal: 24, gap: 12 }}
         >
           {!blocker && state?.heard ? (
-            <Text className="text-center text-muted-foreground">
+            <Text
+              className="text-center text-muted-foreground"
+              numberOfLines={state.phase === "hearing" ? undefined : 2}
+            >
               {`Você: ${state.heard}`}
             </Text>
           ) : null}
           {!blocker && state?.reply ? (
-            <Text className="text-center text-xl leading-8">{state.reply}</Text>
+            isReplyWhole ? (
+              <Text className="text-center text-xl leading-8">
+                {state.reply}
+              </Text>
+            ) : (
+              <VoiceCaption lines={state.caption} />
+            )
           ) : null}
           {voice.helpRisk && <HelpContacts risk={voice.helpRisk} />}
         </ScrollView>

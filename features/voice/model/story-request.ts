@@ -1,9 +1,5 @@
 import type { Message } from "@/shared/ai/text-generation";
 
-/** Said while the story is written, because it is only read when complete. */
-export const STORY_OPENING =
-  "Estou formulando a história primeiro. Já começo a contar.";
-
 const STORY =
   "(historia|historinha|conto|continho|fabula|lenda|causo|aventura)s?";
 /** What may come between the verb and the story: "me conta, por favor, uma". */

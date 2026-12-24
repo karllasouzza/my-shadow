@@ -31,6 +31,7 @@ const WAV_HEADER_BYTES = 44;
 const FRAME_SAMPLES = (SAMPLE_RATE * FRAME_MS) / 1_000;
 const VOICE_LEVEL = 0.01;
 const REPLY_TOKENS = 96;
+const STORY_TOKENS = 200;
 const ROUNDS = 3;
 /** The person takes a while to start talking after opening a long chat. */
 const SCREEN_OPEN_MS = 20_000;
@@ -63,6 +64,13 @@ export async function runVoice(run: VoiceRun): Promise<void> {
   for (let round = 1; round <= ROUNDS; round++) {
     await measureTurns(run, speeches, round);
   }
+  const told = await speakTurn(
+    run,
+    { id: "voz-historia", history: [] },
+    speeches[0],
+    true,
+  );
+  run.emit({ event: "check", name: "história falada", value: told });
   await measureInterruption(run);
   await measureManyTurns(run, speeches[0]);
   const start = Date.now();
@@ -192,6 +200,7 @@ async function speakTurn(
   { engine }: VoiceRun,
   conversation: Conversation,
   speech: Speech,
+  isStory = false,
 ) {
   const recording = createRecording(speech);
   const at: Partial<
@@ -200,6 +209,8 @@ async function speakTurn(
   let timings: CompletionTimings | null = null;
   let newTokens = 0;
   let liveTexts = 0;
+  const starts: number[] = [];
+  const ends: number[] = [];
   let firstLength = 0;
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
@@ -215,7 +226,10 @@ async function speakTurn(
   );
   const speaker = createSpeaker(
     () => finish(),
-    (startedAt) => (at.sound ??= startedAt),
+    (startedAt) => {
+      at.sound ??= startedAt;
+      starts.push(startedAt);
+    },
   );
   const session = new LiveVoiceSession({
     listen: ears.listen,
@@ -226,12 +240,16 @@ async function speakTurn(
       conversation.history.push({ role: "user", content: heard });
       let written = "";
       const result = await engine.generate(
-        toVoiceMessages(conversation.history as never),
+        isStory
+          ? toStoryMessages(STORIES[0])
+          : toVoiceMessages(conversation.history as never),
         {
-          conversationId: voiceCacheId(conversation.id),
+          ...(isStory
+            ? { isLongReply: true }
+            : { conversationId: voiceCacheId(conversation.id) }),
           enableThinking: false,
           temperature: 0,
-          maxTokens: REPLY_TOKENS,
+          maxTokens: isStory ? STORY_TOKENS : REPLY_TOKENS,
           abortSignal: signal,
           onEvent: (event) => {
             if (event.type !== "text") return;
@@ -251,7 +269,10 @@ async function speakTurn(
       at.sentence ??= Date.now();
       speaker.prepare(sentence);
     },
-    speak: speaker.speak,
+    speak: async (sentence) => {
+      await speaker.speak(sentence);
+      ends.push(Date.now());
+    },
     stopSpeaking: speaker.stop,
     onChange: ({ phase, heard }) => {
       if (phase === "hearing" && heard) {
@@ -287,6 +308,8 @@ async function speakTurn(
     firstSentenceMs: fromEnd(at.sentence!),
     firstSentenceLength: firstLength,
     firstSoundMs: fromEnd(at.sound),
+    // Silence between the pieces, besides the pauses of the text
+    gapsMs: starts.slice(1).map((start, i) => start - ends[i]),
     newTokens,
     ...(timings as CompletionTimings | null),
   };

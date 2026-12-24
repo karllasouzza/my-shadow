@@ -3,7 +3,6 @@ import {
   asksForStory,
   continuesStory,
   findRepetition,
-  STORY_OPENING,
   toStoryMessages,
 } from "@/features/voice/model/story-request";
 import chatState$ from "@/database/chat";
@@ -22,7 +21,6 @@ import {
 import {
   toVoiceMessages,
   toWritingMessages,
-  WRITING_OPENING,
 } from "@/features/voice/model/voice-messages";
 import { keepStory, lastStory } from "@/features/voice/service/keep-story";
 import { createEars } from "@/features/voice/service/microphone";
@@ -107,7 +105,6 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       text: string,
       signal: AbortSignal,
       onText: (text: string) => void,
-      onCompose: (opening: string) => void,
     ): Promise<ReplyResult> => {
       const engine = getTextEngine();
       const modelId = engine.getState().modelId ?? "unknown";
@@ -156,8 +153,6 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         continued?.text ??
         history.findLast(({ role }) => role === "assistant")?.content;
       const isWriting = !isStory && !!action?.onAnswer;
-      if (isStory) onCompose(STORY_OPENING);
-      if (isWriting) onCompose(WRITING_OPENING);
 
       await waitForEngine(signal);
       const { messages: prompt, memoryIds } = recall(
@@ -230,7 +225,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
           ...(memoryIds.length > 0 && !isLong && { memoryIds }),
           ...(documentIds?.length && { documentIds }),
         });
-        if (problem) onText(`${written.trim()}\n\n${problem}`);
+        if (problem) onText(`${written}\n\n${problem}`);
       }
       return result.success || written.trim()
         ? { success: true }
