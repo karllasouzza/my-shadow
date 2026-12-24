@@ -19,6 +19,9 @@ async function importModel(path: string) {
     await import("@/shared/ai/models");
   const source = new File(`file://${path}`);
   const id = source.name.replace(/\.gguf$/, "");
+  // Without reading it first, the saved state would replace the new choice
+  const { default: chatState$ } = await import("@/database/chat");
+  chatState$.lastModelId.get();
   await ensureModelsDirectory();
   const target = new File(getModelPath(id, "gguf"));
   if (target.exists) target.delete();
