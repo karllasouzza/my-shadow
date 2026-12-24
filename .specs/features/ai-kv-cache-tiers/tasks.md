@@ -429,9 +429,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Downloads, carga e catálogo em arquivos próprios
-- [ ] Testes de voz, ferramentas e download com as mesmas verificações
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Downloads, carga e catálogo em arquivos próprios
+- [x] Testes de voz, ferramentas e download com as mesmas verificações
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

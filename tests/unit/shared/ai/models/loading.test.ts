@@ -60,7 +60,7 @@ mock.module("@/shared/ai/stt/runtime", () => ({
 let mockDownloadedModels: Record<string, any> = {};
 let mockModelLocalPath: Record<string, string | null> = {};
 
-mock.module("@/shared/ai/manager", () => ({
+mock.module("@/shared/ai/models/downloads", () => ({
   getModelLocalPath: async (modelId: string) => {
     return mockModelLocalPath[modelId] ?? null;
   },
@@ -84,7 +84,7 @@ let _modelLoaderCache: any = null;
 function getModelLoader(): ModelLoaderAPI {
   if (!_modelLoaderCache) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    _modelLoaderCache = require("@/shared/ai/model-loader");
+    _modelLoaderCache = require("@/shared/ai/models/loading");
   }
   return _modelLoaderCache as ModelLoaderAPI;
 }
@@ -142,7 +142,7 @@ describe("model-loader guard conditions", () => {
 
       // Import catalog to get a real LLM model ID
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { getAllModels } = require("@/shared/ai/text-generation/catalog");
+      const { getAllModels } = require("@/shared/ai/models/catalog");
       const llmModels = getAllModels();
       const llmModelId = llmModels[0].id;
 
@@ -160,7 +160,7 @@ describe("model-loader guard conditions", () => {
 
       // Import catalog to get a real Whisper model ID
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { WHISPER_CATALOG: whisperModels } = require("@/shared/ai/stt/catalog");
+      const { WHISPER_CATALOG: whisperModels } = require("@/shared/ai/models/whisper-catalog");
       const whisperModelId = whisperModels[0].id;
 
       // Mock that the model is NOT downloaded (getModelLocalPath returns null)
@@ -177,7 +177,7 @@ describe("model-loader guard conditions", () => {
 
       // Import catalog to get a real LLM model ID
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { getAllModels } = require("@/shared/ai/text-generation/catalog");
+      const { getAllModels } = require("@/shared/ai/models/catalog");
       const llmModels = getAllModels();
       const llmModelId = llmModels[0].id;
 

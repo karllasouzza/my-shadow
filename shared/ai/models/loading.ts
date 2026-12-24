@@ -1,13 +1,12 @@
 import chatState$ from "@/database/chat";
 import { aiError, aiInfo } from "@/shared/ai/log";
 import { err, ok, type Result } from "@/shared/utils/app-error";
-import { getDownloadedModels, getModelLocalPath } from "./manager";
-import { WHISPER_CATALOG, findWhisperModelById } from "./stt/catalog";
-import { getWhisperRuntime } from "./stt/runtime";
-import { getTextEngine } from "./text-generation";
-import { findModelById, getAllModels } from "./text-generation/catalog";
-import { ModelType } from "./types/manager";
-import { AvailableModel, ModelLoadResult } from "./types/model-loader";
+import { getDownloadedModels, getModelLocalPath } from "./downloads";
+import { WHISPER_CATALOG, findWhisperModelById } from "./whisper-catalog";
+import { getWhisperRuntime } from "@/shared/ai/stt/runtime";
+import { getTextEngine } from "@/shared/ai/text-generation";
+import { findModelById, getAllModels } from "./catalog";
+import type { AvailableModel, ModelLoadResult, ModelType } from "./types";
 
 export async function loadModel(modelId: string): Promise<ModelLoadResult> {
   const llmModel = findModelById(modelId);
@@ -32,6 +31,7 @@ export async function loadModel(modelId: string): Promise<ModelLoadResult> {
       modelId,
       path,
       model.fileSizeBytes,
+      llmModel?.supportsReasoning,
     );
     if (!result.success) {
       aiError(

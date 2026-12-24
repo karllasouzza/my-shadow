@@ -1,4 +1,4 @@
-import { WhisperModel } from "./types";
+import type { WhisperModel } from "./types";
 
 export const WHISPER_CATALOG: readonly WhisperModel[] = [
   {

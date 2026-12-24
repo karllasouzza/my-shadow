@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
-import { AvailableModel } from "@/shared/ai/types/model-loader";
+import { AvailableModel } from "@/shared/ai/models";
 import React, {
   useCallback,
   useEffect,

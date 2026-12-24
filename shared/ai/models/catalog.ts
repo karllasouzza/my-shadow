@@ -1,4 +1,4 @@
-import { Model } from "../types/model";
+import type { Model } from "./types";
 
 export const MODEL_CATALOG: Model[] = [
   // Periquito e Sabiá

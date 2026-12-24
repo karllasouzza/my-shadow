@@ -70,7 +70,7 @@ mock.module("llama.rn", () => ({
 const { getTextEngine } = await import("@/shared/ai/text-generation");
 const { useHistory } =
   await import("@/features/history/view-model/use-history");
-const { removeDownloadedModel } = await import("@/shared/ai/manager");
+const { removeDownloadedModel } = await import("@/shared/ai/models/downloads");
 
 const engine = getTextEngine();
 const ask = (conversationId: string) =>

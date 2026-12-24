@@ -70,7 +70,7 @@ mock.module("@/shared/ai/stt/runtime", () => ({
   }),
 }));
 
-mock.module("@/shared/ai/manager", () => ({
+mock.module("@/shared/ai/models/downloads", () => ({
   getModelLocalPath: async (modelId: string) => {
     // Mock that all models are downloaded
     const isWhisper = modelId.startsWith("whisper-");
@@ -94,7 +94,7 @@ let _modelLoaderCache: any = null;
 function getModelLoader(): ModelLoaderAPI {
   if (!_modelLoaderCache) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    _modelLoaderCache = require("@/shared/ai/model-loader");
+    _modelLoaderCache = require("@/shared/ai/models/loading");
   }
   return _modelLoaderCache as ModelLoaderAPI;
 }
@@ -121,9 +121,9 @@ describe("Property 4: model type routing", () => {
 
     // Import catalogs to get real model IDs
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { getAllModels } = require("@/shared/ai/text-generation/catalog");
+    const { getAllModels } = require("@/shared/ai/models/catalog");
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { WHISPER_CATALOG: whisperModels } = require("@/shared/ai/stt/catalog");
+    const { WHISPER_CATALOG: whisperModels } = require("@/shared/ai/models/whisper-catalog");
 
     const llmModels = getAllModels();
     const allModels = [...llmModels, ...whisperModels];

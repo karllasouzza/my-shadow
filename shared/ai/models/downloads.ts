@@ -8,13 +8,9 @@ import {
   getModelPath,
   getModelsDirectory,
   modelExists,
-} from "./model-paths";
-import { getTextEngine } from "./text-generation";
-import {
-  DownloadedModelInfo,
-  ModelType,
-  OnDownloadProgress,
-} from "./types/manager";
+} from "./paths";
+import { getTextEngine } from "@/shared/ai/text-generation";
+import { DownloadedModelInfo, ModelType, OnDownloadProgress } from "./types";
 
 // In-memory cache for downloaded models to avoid frequent disk reads.
 // Cache is short-lived and updated on download/remove.
@@ -360,17 +356,16 @@ export async function removeDownloadedModel(
 
     await engine.forgetModel(modelId);
 
-    // TODO: Unload from Whisper runtime when stt/runtime.ts is available.
-    // Guard with try/catch since the module may not exist yet.
+    // Loaded here so that downloads work even when the voice library does not
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const sttRuntime = require("./stt/runtime") as {
+      const { getWhisperRuntime } = require("@/shared/ai/stt") as {
         getWhisperRuntime: () => {
           isModelLoaded: (id?: string) => boolean;
           unloadModel: () => Promise<unknown>;
         };
       };
-      const whisperRuntime = sttRuntime.getWhisperRuntime();
+      const whisperRuntime = getWhisperRuntime();
       if (whisperRuntime.isModelLoaded(modelId)) {
         aiDebug(
           "REMOVE:unload",
@@ -379,7 +374,7 @@ export async function removeDownloadedModel(
         await whisperRuntime.unloadModel();
       }
     } catch {
-      // stt/runtime not yet available — skip
+      aiDebug("REMOVE:unload", "Whisper runtime not available");
     }
 
     // Try to find and delete the file (both extensions)

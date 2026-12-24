@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   WHISPER_CATALOG,
   findWhisperModelById,
-} from "../../../../../shared/ai/stt/catalog";
+} from "../../../../../shared/ai/models/whisper-catalog";
 
 describe("WHISPER_CATALOG", () => {
   it("contains exactly three entries", () => {

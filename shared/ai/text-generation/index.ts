@@ -10,6 +10,3 @@ export type {
     MessageRole, ModelId, StreamAccumulator, StreamEvent, ToolCall, ToolDefinitionForEngine,
     ToolResultForEngine
 } from "./types";
-
-// Catalog
-export { findModelById, getAllModels, getModelsByRam } from "./catalog";
