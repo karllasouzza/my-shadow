@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const GB = 1024 ** 3;
 let totalRAM = 16 * GB;
-let loads: { model: string; n_ctx: number; flash_attn: boolean }[] = [];
+let loads: { model: string; n_ctx: number; n_batch: number; flash_attn: boolean }[] = [];
 let activeLoads = 0;
 let maxActiveLoads = 0;
 let completions: (() => Promise<unknown>)[] = [];
@@ -38,7 +38,9 @@ mock.module("llama.rn", () => ({
       completion: async () => ({}),
       release: async () => {},
       parallel: {
-        enable: async () => {},
+        enable: async (config: { n_batch?: number }) => {
+          slotBatches.push(config.n_batch);
+        },
         disable: async () => {},
         completion: async (
           _params: unknown,
@@ -55,6 +57,8 @@ mock.module("llama.rn", () => ({
   },
 }));
 
+let slotBatches: (number | undefined)[] = [];
+
 const { TextEngine } = await import("@/shared/ai/text-generation/engine");
 const outOfMemory = () => Promise.reject(new Error("failed to allocate"));
 const messages = [{ role: "user" as const, content: "Oi" }];
@@ -63,6 +67,7 @@ describe("TextEngine", () => {
   beforeEach(() => {
     totalRAM = 16 * GB;
     loads = [];
+    slotBatches = [];
     maxActiveLoads = 0;
     completions = [];
     streamedBeforeFailure = "";
@@ -88,6 +93,17 @@ describe("TextEngine", () => {
       engine.loadModel("a", "/a.gguf", GB),
     ]);
     expect(loads).toHaveLength(1);
+  });
+
+  it("never sends more text at once than the context accepts", async () => {
+    totalRAM = 8 * GB;
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    completions = [outOfMemory];
+    await engine.generate(messages, {});
+
+    expect(loads).toHaveLength(2);
+    expect(slotBatches).toEqual(loads.map((l) => l.n_batch));
   });
 
   it("reports how much memory is missing", async () => {
