@@ -106,4 +106,37 @@ describe("stream", () => {
     expect(stops()).toBeGreaterThan(0);
     expect(events).toEqual([]);
   });
+
+  const TOOLS = [{ type: "function", function: { name: "search_files" } }];
+
+  it("não mostra o texto cru da chamada de ferramenta", async () => {
+    const shown: string[] = [];
+    const { context } = fakeContext(
+      ["Vou ver. ", "<tool_", "call>", '{"name": "x"}', "</tool_call>"].map(
+        (token) => ({ token }),
+      ),
+      {},
+    );
+    const onEvent = (event: { type: string; token?: string }) => {
+      if (event.type === "text") shown.push(event.token ?? "");
+    };
+    const result = await runStream(context, messages, { onEvent }, {}, TOOLS);
+
+    expect(shown.join("")).toBe("Vou ver. ");
+    expect(result.success && result.data.text).toBe("Vou ver. ");
+  });
+
+  it("mantém uma resposta que termina como o começo de uma chamada", async () => {
+    const { context } = fakeContext([{ token: "2 " }, { token: "<" }], {});
+    const result = await runStream(context, messages, {}, {}, TOOLS);
+    expect(result.success && result.data.text).toBe("2 <");
+  });
+
+  it("dá um id à chamada que veio sem um", async () => {
+    const { context } = fakeContext([], {
+      tool_calls: [{ id: "", function: { name: "f", arguments: "{}" } }],
+    });
+    const result = await runStream(context, messages, {}, {}, TOOLS);
+    expect(result.success && result.data.toolCalls[0].id).toStartWith("tc_");
+  });
 });
