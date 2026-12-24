@@ -2,94 +2,78 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Mesmos valores de lib/themes.ts. */
 @layer base {
   :root {
-    /* === CORE === */
-    --background: 0 0% 98%; /* #FAFAFA - Near white */
-    --foreground: 240 10% 12%; /* #1A1A2E - Dark text */
-    --card: 0 0% 100%; /* #FFFFFF - Pure white */
-    --card-foreground: 240 10% 12%;
+    /* Núcleo */
+    --background: 248 67% 97.6%;
+    --foreground: 253 19% 9.2%;
+    /* Superfícies */
+    --card: 0 0% 100%;
+    --card-foreground: 253 19% 9.2%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 12%;
-
-    /* === PRIMARY - Lavender (#999ff3 → HSL 238 78% 83%) === */
-    --primary: 238 78% 73%; /* #999ff3 */
-    --primary-foreground: 240 10% 12%; /* Dark text on lavender for contrast */
-
-    /* === SECONDARY === */
-    --secondary: 240 5% 96%; /* #F5F5F7 - Soft grey */
-    --secondary-foreground: 240 10% 12%;
-
-    /* === MUTED === */
-    --muted: 240 5% 96%;
-    --muted-foreground: 240 5% 50%; /* Medium grey for secondary text */
-
-    /* === ACCENT === */
-    --accent: 238 78% 93%; /* Very light lavender tint */
-    --accent-foreground: 240 10% 12%;
-
-    /* === DESTRUCTIVE === */
-    --destructive: 0 70% 55%;
+    --popover-foreground: 253 19% 9.2%;
+    /* Botão principal */
+    --primary: 253 19% 9.2%;
+    --primary-foreground: 0 0% 100%;
+    /* Superfícies suaves */
+    --secondary: 248 69% 93.7%;
+    --secondary-foreground: 253 19% 9.2%;
+    --muted: 248 69% 93.7%;
+    --muted-foreground: 250 12% 39.2%;
+    --accent: 248 69% 93.7%;
+    --accent-foreground: 253 19% 9.2%;
+    /* Erro */
+    --destructive: 5 72% 37.3%;
     --destructive-foreground: 0 0% 100%;
+    /* Linhas */
+    --border: 249 40% 90.2%;
+    --input: 249 40% 90.2%;
+    --ring: 253 19% 9.2%;
+    /* Cena do gato: parede, luz da janela, chão e olhos */
+    --wall: 245 67% 82.4%;
+    --wall-foreground: 253 19% 9.2%;
+    --beam: 246 100% 92.4%;
+    --floor: 246 53% 72.7%;
+    --eye: 54 87% 62.4%;
+    --eye-foreground: 253 19% 9.2%;
 
-    /* === BORDERS & INPUTS === */
-    --border: 240 5% 90%; /* #E5E5E5 - Light border */
-    --input: 240 5% 90%;
-    --ring: 238 78% 73%; /* Matches primary */
-    --radius: 0.75rem; /* Rounded corners */
-
-    /* === CHART COLORS === */
-    --chart-1: 238 78% 73%; /* Lavender */
-    --chart-2: 200 60% 65%; /* Soft blue */
-    --chart-3: 160 45% 55%; /* Soft green */
-    --chart-4: 40 70% 65%; /* Soft amber */
-    --chart-5: 320 50% 70%; /* Soft pink */
+    --radius: 1rem;
   }
 
   .dark:root {
-    /* === MINIMALIST DARK THEME ===
-     * Inverted for dark mode with lavender accents
-     */
-
-    /* === CORE === */
-    --background: 240 10% 8%; /* #111118 - Near black */
-    --foreground: 0 0% 95%; /* #F2F2F2 - Light text */
-    --card: 240 8% 12%; /* #1A1A24 - Dark card */
-    --card-foreground: 0 0% 95%;
-    --popover: 240 8% 12%;
-    --popover-foreground: 0 0% 95%;
-
-    /* === PRIMARY - Lighter lavender for dark mode === */
-    --primary: 238 78% 78%; /* #A5AAF4 - Slightly brighter */
-    --primary-foreground: 240 10% 12%;
-
-    /* === SECONDARY === */
-    --secondary: 240 5% 16%; /* #28282F */
-    --secondary-foreground: 0 0% 95%;
-
-    /* === MUTED === */
-    --muted: 240 5% 16%;
-    --muted-foreground: 240 5% 55%;
-
-    /* === ACCENT === */
-    --accent: 238 78% 20%; /* Subtle lavender tint on dark */
-    --accent-foreground: 0 0% 95%;
-
-    /* === DESTRUCTIVE === */
-    --destructive: 0 70% 55%;
-    --destructive-foreground: 0 0% 100%;
-
-    /* === BORDERS & INPUTS === */
-    --border: 240 5% 20%; /* #333340 */
-    --input: 240 5% 20%;
-    --ring: 238 78% 78%;
-
-    /* === CHART COLORS === */
-    --chart-1: 238 78% 78%;
-    --chart-2: 200 60% 65%;
-    --chart-3: 160 45% 55%;
-    --chart-4: 40 70% 65%;
-    --chart-5: 320 50% 70%;
+    /* Núcleo */
+    --background: 255 20% 7.8%;
+    --foreground: 251 58% 96.3%;
+    /* Superfícies */
+    --card: 253 21% 13.3%;
+    --card-foreground: 251 58% 96.3%;
+    --popover: 253 21% 13.3%;
+    --popover-foreground: 251 58% 96.3%;
+    /* Botão principal */
+    --primary: 54 87% 62.4%;
+    --primary-foreground: 253 19% 9.2%;
+    /* Superfícies suaves */
+    --secondary: 249 25% 20%;
+    --secondary-foreground: 251 58% 96.3%;
+    --muted: 249 25% 20%;
+    --muted-foreground: 251 19% 70.6%;
+    --accent: 249 25% 20%;
+    --accent-foreground: 251 58% 96.3%;
+    /* Erro */
+    --destructive: 7 100% 77.5%;
+    --destructive-foreground: 253 19% 9.2%;
+    /* Linhas */
+    --border: 251 19% 21.8%;
+    --input: 251 19% 21.8%;
+    --ring: 251 58% 96.3%;
+    /* Cena do gato: parede, luz da janela, chão e olhos */
+    --wall: 247 36% 23.7%;
+    --wall-foreground: 251 58% 96.3%;
+    --beam: 247 36% 36.9%;
+    --floor: 247 37% 17.5%;
+    --eye: 54 87% 62.4%;
+    --eye-foreground: 253 19% 9.2%;
   }
 }
 

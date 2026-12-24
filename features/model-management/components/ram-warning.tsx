@@ -3,8 +3,9 @@
  *
  * Yellow warning banner when device RAM < model estimate.
  */
+import { Text } from "@/components/ui/text";
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import { AlertTriangle } from "lucide-react-native";
 
 interface RamWarningProps {

@@ -1,6 +1,6 @@
 {
   "name": "my-shadow",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "version": "1.0.0",
   "scripts": {
     "start": "expo start",
@@ -9,14 +9,15 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
     "ci": "bun install --frozen-lockfile",
     "test": "bun test --isolate",
     "test:unit": "bun test --isolate tests/unit",
-    "test:integration": "bun test tests/integration",
-    "test:e2e": "bun test tests/e2e",
-    "test:watch": "bun test --watch"
+    "test:watch": "bun test --isolate --watch"
   },
   "dependencies": {
+    "@expo-google-fonts/gabarito": "^0.4.2",
+    "@expo-google-fonts/instrument-sans": "^0.4.2",
     "@expo/vector-icons": "^15.1.1",
     "@fugood/react-native-audio-pcm-stream": "^1.1.4",
     "@legendapp/list": "^2.0.19",
@@ -54,7 +55,7 @@
     "clsx": "^2.1.1",
     "color": "^5.0.3",
     "expo": "^55.0.0",
-    "expo-asset": "~55.0.17",
+    "expo-asset": "~55.0.20",
     "expo-audio": "~55.0.14",
     "expo-build-properties": "~55.0.13",
     "expo-clipboard": "~55.0.13",
@@ -63,12 +64,15 @@
     "expo-dev-client": "~55.0.32",
     "expo-file-system": "~55.0.19",
     "expo-font": "~55.0.7",
+    "expo-gl": "~55.0.18",
     "expo-haptics": "~55.0.14",
     "expo-image": "~55.0.10",
+    "expo-keep-awake": "~55.0.8",
     "expo-linking": "~55.0.15",
     "expo-local-authentication": "~55.0.13",
     "expo-router": "~55.0.14",
     "expo-secure-store": "~55.0.13",
+    "expo-speech": "~55.0.18",
     "expo-splash-screen": "~55.0.20",
     "expo-sqlite": "~55.0.15",
     "expo-status-bar": "~55.0.6",
@@ -81,6 +85,7 @@
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-native": "0.83.6",
+    "react-native-android-widget": "0.26.1",
     "react-native-device-info": "^15.0.2",
     "react-native-edge-to-edge": "^1.8.1",
     "react-native-gesture-handler": "~2.30.1",
@@ -97,6 +102,7 @@
     "sonner-native": "^0.24.0",
     "tailwind-merge": "^3.5.0",
     "tailwindcss-animate": "^1.0.7",
+    "three": "0.180.0",
     "uuid": "^13.0.2",
     "whisper.rn": "^0.5.5",
     "zod": "^4.4.3"
@@ -109,6 +115,7 @@
     "@testing-library/react-native": "^13.3.3",
     "@types/bun": "latest",
     "@types/react": "~19.2.14",
+    "@types/three": "0.180.0",
     "eslint": "^9.39.4",
     "eslint-config-expo": "~55.0.0",
     "fast-check": "^4.7.0",
@@ -123,5 +130,9 @@
     "llama.rn",
     "whisper.rn"
   ],
-  "private": true
+  "private": true,
+  "patchedDependencies": {
+    "whisper.rn@0.5.5": "patches/whisper.rn@0.5.5.patch",
+    "react-native-markdown-stream@0.1.4": "patches/react-native-markdown-stream@0.1.4.patch"
+  }
 }

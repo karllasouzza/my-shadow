@@ -1,9 +1,10 @@
+import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { ChatMessage } from "@/database/chat/types";
 import { AlertCircle } from "lucide-react-native";
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 interface UserBubbleProps {
   message: ChatMessage;
@@ -15,6 +16,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   MODEL_NOT_LOADED: "Nenhum modelo carregado.",
   CONVERSATION_LOAD_FAILED: "Falha ao carregar conversa.",
   GENERATION_FAILED: "Falha ao gerar resposta.",
+  OOM: "Memória insuficiente. Use um modelo menor ou feche outros apps.",
 };
 
 export function UserBubble({ message, onRetry }: UserBubbleProps) {
@@ -24,8 +26,8 @@ export function UserBubble({ message, onRetry }: UserBubbleProps) {
 
   return (
     <View className="self-end max-w-[85%]">
-      <View className="bg-primary rounded-2xl rounded-br-md px-2 py-2">
-        <Text className="text-primary-foreground text-base" selectable>
+      <View className="bg-wall rounded-3xl rounded-br-md px-4 py-3">
+        <Text className="text-wall-foreground text-base" selectable>
           {message.content}
         </Text>
       </View>
@@ -52,7 +54,7 @@ export function UserBubble({ message, onRetry }: UserBubbleProps) {
         </View>
       )}
 
-      <Text className="text-muted-foreground/55 text-xs mt-1 self-end px-1">
+      <Text className="text-muted-foreground text-xs mt-1 self-end px-1">
         {formatTime(message.createdAt ?? new Date().toISOString())}
       </Text>
     </View>
