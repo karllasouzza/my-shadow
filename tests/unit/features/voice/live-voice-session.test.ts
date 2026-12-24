@@ -41,6 +41,8 @@ function setup(turns: string[], overrides: Partial<VoiceSessionDeps> = {}) {
       spoken.push(sentence);
     },
     stopSpeaking: () => {},
+    holdSpeaking: () => {},
+    resumeSpeaking: () => {},
     onChange: ({ phase }) => {
       if (phases.at(-1) !== phase) phases.push(phase);
     },

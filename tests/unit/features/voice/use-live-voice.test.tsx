@@ -89,6 +89,7 @@ mock.module("@/features/voice/service/microphone", () => ({
         });
       });
     },
+    setMuted: (value: boolean) => void log.push(value ? "mute" : "unmute"),
     understand: async () => (hearing ? await hearing : said),
   }),
 }));

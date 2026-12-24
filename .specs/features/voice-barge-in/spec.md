@@ -28,6 +28,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 
 | Assumption / decision             | Chosen default                                                     | Rationale                                                                              | Confirmed? |
 | --------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------- |
+| Continuar depois de pausar        | A fala segue do mesmo ponto                                        | Karlla: "quando eu palso com ele falando e volto ele não retoma a falar"               | y          |
 | Interromper                       | Sem botão: a Sombra para quando ouve a pessoa                      | Karlla: "não tem que ser um botão e sim interromper se ouvir o usuário falar por cima" | y          |
 | Botões enquanto ela fala ou pensa | "Pausar", que para a conversa até a pessoa continuar, e "Encerrar" | Karlla: "sim a opção de pauysar e desligar/encerrar"                                   | y          |
 | Barulho ou "aham"                 | A Sombra se cala, e retoma de onde parou se não entender um pedido | Parar de vez a cada barulho perderia a resposta                                        | y          |
@@ -59,6 +60,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 10. INT-11: WHEN a pessoa toca em "Encerrar", ao lado de "Pausar", THEN o app SHALL parar a voz e a escuta e abrir a conversa por escrito.
 11. INT-12: WHEN a pessoa toca no botão do microfone, no centro, THEN o app SHALL parar de gravar, sem parar a Sombra, e entender o que já tinha sido dito.
 12. INT-13: WHEN a pessoa toca no botão de novo THEN o app SHALL voltar a ouvir, na mesma conversa.
+13. INT-14: WHEN a pessoa toca em "Continuar" depois de pausar a Sombra no meio de uma fala THEN o app SHALL seguir a fala do mesmo ponto.
 
 **Independent Test**: Pedir uma história por voz, falar por cima e ouvir a resposta ao que foi dito.
 
@@ -95,6 +97,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 | INT-11 | Interromper falando | Pending |
 | INT-12 | Interromper falando | Pending |
 | INT-13 | Interromper falando | Pending |
+| INT-14 | Interromper falando | Pending |
 | INT-10 | Abrir direto na voz | Pending |
 
 ## Success Criteria
@@ -145,3 +148,6 @@ Proof: run voz | (pass) microphone > desligado pela pessoa > não fica gravando 
 
 **C13** - Ligado de novo, a mesma conversa segue (INT-13)
 Proof: run voz | (pass) microphone > desligado pela pessoa > para de gravar e volta na mesma escuta (INT-12, INT-13)
+
+**C14** - Continuar segue a fala do mesmo ponto (INT-14)
+Proof: run voz | (pass) falar por cima da Sombra > continua a fala do mesmo ponto depois de pausar (INT-14)
