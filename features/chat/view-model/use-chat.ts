@@ -9,7 +9,7 @@ import type { ToolDefinition } from "@/shared/ai/tools";
 import { getToolEngine, webSearchDefinition } from "@/shared/ai/tools";
 import { denyPendingConsents, requestConsent } from "@/shared/ai/tools/consent";
 import { useValue } from "@legendapp/state/react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { toast } from "sonner-native";
 import { createChatMessage } from "../model/chat-message";
 import { useConversation } from "./hooks/useConversation";
@@ -40,6 +40,13 @@ export function useChat() {
   const model = useModelManager();
   const stream = useStreamingGeneration();
   const reasoningEnabled = useValue(chatState$.isReasoningEnabled) ?? false;
+
+  useEffect(() => {
+    if (!model.isReady) return;
+    void getTextEngine().prepareTools(
+      toEngineToolDefs(toolEngine.getEnabled()),
+    );
+  }, [model.isReady, model.selectedId]);
 
   const resolveCurrentModelId = useCallback(() => {
     return model.selectedId ?? getTextEngine().getState().modelId ?? "unknown";

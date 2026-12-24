@@ -388,9 +388,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Preparação começa após 1 s e é interrompida por um pedido
-- [ ] Definições de ferramentas ficam no cache após a carga
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Preparação começa após 1 s e é interrompida por um pedido
+- [x] Definições de ferramentas ficam no cache após a carga
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
