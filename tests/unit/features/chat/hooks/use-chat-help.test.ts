@@ -34,6 +34,7 @@ mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({ getState: () => ({ modelId: "m" }) }),
 }));
 mock.module("@/shared/ai/tools", () => ({
+  createFileTools: () => [],
   webSearchDefinition: {},
   getToolEngine: () => ({ register: () => {}, getEnabled: () => [] }),
 }));
