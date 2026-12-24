@@ -10,6 +10,7 @@ export { ToolEngine } from "./engine";
 export {
   BROWSER_HEADERS, fetchUrl, fetchUrlDefinition, USER_AGENT_POOL
 } from "./handlers/fetch-url";
+export { createFileTools, FILE_TOOLS } from "./handlers/device-files";
 export { webSearchDefinition, webSearchHandler } from "./handlers/web-search";
 export {
   DEFAULT_EXECUTOR_CONFIG, toLlamaToolFormat, toolFail, toolOk
