@@ -1,10 +1,14 @@
 package expo.modules.ainative
 
+import android.annotation.SuppressLint
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioRecord
 import android.media.AudioTrack
+import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import android.os.Process
 import android.os.SystemClock
 import com.k2fsa.sherpa.onnx.GeneratedAudio
@@ -60,6 +64,9 @@ class SpeechEngine(private val audio: AudioManager) {
 
   /** Changes on every stop, so work that began before it is thrown away. */
   private val stops = AtomicInteger(0)
+
+  /** The sound waits where it is, for as long as this is true. */
+  @Volatile var isHeld = false
 
   @Volatile private var focusLost = false
   private var hasFocus = false
@@ -154,7 +161,7 @@ class SpeechEngine(private val audio: AudioManager) {
       if (isFirst || output?.rate != sound.sampleRate) closeOutput()
       val speaker = output ?: SpeechOutput(sound.sampleRate).also { output = it }
       val startMs = try {
-        speaker.play(sound.samples, mayPlay)
+        speaker.play(sound.samples, mayPlay) { isHeld }
       } catch (error: IllegalStateException) {
         closeOutput()
         throw error
@@ -166,6 +173,7 @@ class SpeechEngine(private val audio: AudioManager) {
 
   fun stopSpeaking() {
     stops.incrementAndGet()
+    isHeld = false
     sounds.clear()
   }
 
@@ -204,6 +212,26 @@ class SpeechEngine(private val audio: AudioManager) {
   private fun outcome(startMs: Long?, lostAudio: Boolean) =
     mapOf("startMs" to startMs?.toDouble(), "lostAudio" to lostAudio)
 }
+
+/**
+ * Having an echo canceler is not enough: Android has to turn it on for this kind
+ * of recording. Needs the microphone permission, and records nothing.
+ */
+@SuppressLint("MissingPermission")
+internal fun cancelsEcho(): Boolean = runCatching {
+  if (!AcousticEchoCanceler.isAvailable()) return false
+  val channel = AudioFormat.CHANNEL_IN_MONO
+  val encoding = AudioFormat.ENCODING_PCM_16BIT
+  val size = AudioRecord.getMinBufferSize(MICROPHONE_RATE, channel, encoding)
+  val source = MediaRecorder.AudioSource.VOICE_COMMUNICATION
+  val recorder = AudioRecord(source, MICROPHONE_RATE, channel, encoding, size)
+  try {
+    val canceler = AcousticEchoCanceler.create(recorder.audioSessionId)
+    canceler?.enabled.also { canceler?.release() } == true
+  } finally {
+    recorder.release()
+  }
+}.getOrDefault(false)
 
 /** Without this check the library ends the whole app when a file is missing. */
 private fun path(directory: String, name: String): String {
@@ -267,7 +295,7 @@ private class SpeechOutput(val rate: Int) {
    * Returns how long the sound took to start, or null if it never did. It returns
    * a moment before the end, so that the next piece arrives in time.
    */
-  fun play(samples: FloatArray, mayPlay: () -> Boolean): Long? {
+  fun play(samples: FloatArray, mayPlay: () -> Boolean, isHeld: () -> Boolean): Long? {
     val asked = SystemClock.elapsedRealtime()
     val first = written
     var startMs: Long? = null
@@ -276,8 +304,19 @@ private class SpeechOutput(val rate: Int) {
         startMs = SystemClock.elapsedRealtime() - asked
       }
     }
+    /** Returns how long the sound was on hold. */
+    fun waitWhileHeld(): Long {
+      if (!isHeld()) return 0
+      val start = SystemClock.elapsedRealtime()
+      track.pause()
+      while (isHeld() && mayPlay()) Thread.sleep(10)
+      if (mayPlay()) track.play()
+      return SystemClock.elapsedRealtime() - start
+    }
     var position = 0
     while (position < samples.size && mayPlay()) {
+      waitWhileHeld()
+      if (!mayPlay()) break
       val size = minOf(piece, samples.size - position)
       val count = track.write(samples, position, size, AudioTrack.WRITE_BLOCKING)
       check(count > 0) { "The audio output failed: $count" }
@@ -285,12 +324,13 @@ private class SpeechOutput(val rate: Int) {
       written += count
       noticeStart()
     }
-    val deadline = SystemClock.elapsedRealtime() + 1_000
+    var deadline = SystemClock.elapsedRealtime() + 1_000
     while (
       mayPlay() &&
       track.playbackHeadPosition < written - rate * EARLY_MS / 1_000 &&
       SystemClock.elapsedRealtime() < deadline
     ) {
+      deadline += waitWhileHeld()
       Thread.sleep(10)
       noticeStart()
     }

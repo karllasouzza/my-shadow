@@ -1,4 +1,5 @@
 import { Captions, type Caption } from "./captions";
+import { asksForPause, isInterruption } from "./interruption";
 import { SentenceReader } from "./speech-text";
 
 export type VoicePhase =
@@ -25,8 +26,14 @@ export interface ListenOptions {
   onSpeechStart: () => void;
   /** What seemed a voice was only noise, and the microphone is still open. */
   onNoise: () => void;
+  /** The microphone is open, and nothing said from now on is lost. */
+  onReady?: () => void;
   /** Everything understood so far, while the person is still talking. */
-  onText?: (text: string) => void;
+  onText?: (text: string, audio: Int16Array) => void;
+  /** The microphone stays open after the turn, until `signal` aborts. */
+  keepOpen?: boolean;
+  /** While true, silence does not end the turn: it is not the person's turn. */
+  isBusy?: () => boolean;
 }
 
 export interface VoiceSessionDeps {
@@ -49,6 +56,16 @@ export interface VoiceSessionDeps {
    */
   speak: (sentence: string) => Promise<void>;
   stopSpeaking: () => void;
+  /** Silences the voice, which can still go on from the same point. */
+  holdSpeaking: () => void;
+  resumeSpeaking: () => void;
+  /** Turns the microphone off, or back on, in the middle of a turn. */
+  pauseMicrophone: (isPaused: boolean) => void;
+  /**
+   * The microphone does not hear the cat. Then it stays open while she talks,
+   * and the person interrupts her by talking.
+   */
+  overlap?: boolean;
   onChange: (state: VoiceState) => void;
 }
 
@@ -59,12 +76,17 @@ export const NOTICES = {
   transcription: "Não consegui entender o áudio.",
   reply: "Não consegui responder agora.",
   lightListening: "Pouca memória livre. Posso entender um pouco pior.",
+  asked: "Pausei. Toque em Continuar quando quiser.",
   speech: "Não consegui falar em voz alta. O texto ficou na tela.",
 } as const;
 
+/** What the person said, or why the conversation has to stop. */
+type Turn = { text: string } | { problem: string } | null;
+
 /**
  * The live conversation: listens, understands, answers aloud and listens again.
- * The microphone stays closed while the cat talks, so it never hears itself.
+ * Without `overlap` the microphone stays closed while the cat talks, so it never
+ * hears itself.
  */
 export class LiveVoiceSession {
   private state: VoiceState = {
@@ -80,6 +102,14 @@ export class LiveVoiceSession {
   private run: AbortController | null = null;
   private turn: AbortController | null = null;
   private finish: AbortController | null = null;
+  /** The cat is answering or saying the opening. */
+  private isTalking = false;
+  /** Someone made a sound over the cat, and it is not clear yet what it was. */
+  private isHeld = false;
+  /** The person paused the cat in the middle of what she was saying. */
+  private isSuspended = false;
+  /** What the cat was doing when she was silenced. */
+  private talkPhase: "thinking" | "speaking" = "thinking";
 
   constructor(private readonly deps: VoiceSessionDeps) {}
 
@@ -95,19 +125,59 @@ export class LiveVoiceSession {
     void this.loop(run.signal, opening, notice);
   }
 
+  /**
+   * Pauses the cat where she is, until `resume`. When she is not talking, it is
+   * the same as `pause`.
+   */
+  suspend(notice: string | null = null): void {
+    // What was just heard may still cancel what she was saying
+    if (!this.isTalking || this.isHeld) return this.pause(notice);
+    this.isSuspended = true;
+    this.hold();
+    this.deps.pauseMicrophone(true);
+    this.update({ phase: "paused", notice });
+  }
+
+  /** Goes on after `suspend`, or listens again after `pause`. */
+  resume(): void {
+    this.deps.pauseMicrophone(false);
+    if (!this.isSuspended) return this.start();
+    this.isSuspended = false;
+    this.unhold();
+    this.update({
+      phase: this.isTalking ? this.talkPhase : "listening",
+      notice: null,
+    });
+  }
+
+  /** Whether `resume` still has something to go on with. */
+  get canGoOn(): boolean {
+    return this.isSuspended;
+  }
+
+  private hold(): void {
+    this.deps.holdSpeaking();
+    this.captions.hold();
+  }
+
+  private unhold(): void {
+    this.deps.resumeSpeaking();
+    this.captions.resume();
+  }
+
   /** Closes the microphone and stops the voice until `start`. */
   pause(notice: string | null = null): void {
     if (!this.run) return;
+    this.isSuspended = false;
     this.run.abort();
     this.run = null;
-    this.turn?.abort();
-    this.captions.reset();
-    this.deps.stopSpeaking();
+    this.interrupt();
     this.update({ phase: "paused", notice });
   }
 
   /** Cuts the answer short and goes back to listening. */
   interrupt(): void {
+    this.isHeld = false;
     this.turn?.abort();
     this.captions.reset();
     this.deps.stopSpeaking();
@@ -128,60 +198,157 @@ export class LiveVoiceSession {
     opening: string | undefined,
     notice: string | null,
   ): Promise<void> {
+    const { overlap } = this.deps;
+    let next: Promise<Turn> | null = null;
     if (opening) {
-      this.update({ phase: "speaking", reply: opening, notice: null });
-      this.captions.reset();
-      this.captions.add(opening);
-      this.captions.start();
-      const spoken = await this.speak(opening);
+      const opened = this.open(opening);
+      if (overlap) next = this.hear(signal);
+      const spoken = await opened;
       if (signal.aborted) return;
-      this.captions.finish();
       if (!spoken) return this.pause(NOTICES.speech);
     }
 
     while (!signal.aborted) {
-      this.update({ phase: "listening", notice });
-
-      const audio = await this.listen(signal);
-      if (signal.aborted) return;
-      if (audio === "failed") return this.pause(NOTICES.microphone);
-      if (!audio) return this.pause(NOTICES.idle);
-
-      this.update({ phase: "transcribing", notice: null });
-      const text = await this.transcribe(audio, signal);
-      if (signal.aborted) return;
-      if (text === null) return this.pause(NOTICES.transcription);
-      if (!text) {
+      const turn: Turn = await (next ?? this.hear(signal, notice));
+      next = null;
+      if (signal.aborted || !turn) return;
+      if ("problem" in turn) return this.pause(turn.problem);
+      if (!turn.text) {
         notice = NOTICES.unclear;
         continue;
       }
 
+      if (asksForPause(turn.text)) return this.pause(NOTICES.asked);
+
       notice = null;
-      const problem = await this.answer(text);
+      const answer = this.answer(turn.text);
+      if (overlap) next = this.hear(signal);
+      const problem = await answer;
       if (signal.aborted) return;
       if (problem) return this.pause(problem);
     }
   }
 
+  /** Says the opening. Returns false when it could not be said aloud. */
+  private async open(opening: string): Promise<boolean> {
+    const turn = new AbortController();
+    this.turn = turn;
+    this.isTalking = true;
+    this.showTalk("speaking", { reply: opening, notice: null });
+    this.captions.reset();
+    this.captions.add(opening);
+    this.captions.start();
+    const spoken = await this.speak(opening);
+    if (!turn.signal.aborted) this.captions.finish();
+    this.finishTalk(turn);
+    return spoken || turn.signal.aborted;
+  }
+
+  /** Keeps what the person sees while the voice is on hold. */
+  private showTalk(
+    phase: "thinking" | "speaking",
+    change: Partial<VoiceState> = {},
+  ): void {
+    this.talkPhase = phase;
+    const isSilenced = this.isHeld || this.isSuspended;
+    this.update(isSilenced ? change : { ...change, phase });
+  }
+
+  private finishTalk(turn: AbortController): void {
+    if (this.turn === turn) this.turn = null;
+    this.isTalking = false;
+    if (this.isHeld) {
+      // The person is still talking, now in their own turn
+      this.isHeld = false;
+      this.unhold();
+    } else if (this.deps.overlap && !turn.signal.aborted && !this.isSuspended) {
+      // The microphone was open all along
+      this.update({ phase: "listening" });
+    }
+  }
+
+  /** It was only a noise, so the cat goes on. */
+  private release(): void {
+    if (!this.isHeld) return;
+    this.isHeld = false;
+    this.unhold();
+    this.update({ phase: this.talkPhase });
+  }
+
+  /** One turn of the person, also when it begins over the cat. */
+  private async hear(
+    signal: AbortSignal,
+    notice: string | null = null,
+  ): Promise<Turn> {
+    while (!signal.aborted) {
+      const audio = await this.listen(signal, notice);
+      if (signal.aborted) return null;
+      if (audio === "failed") return { problem: NOTICES.microphone };
+      if (!audio) return { problem: NOTICES.idle };
+
+      if (!this.isHeld) this.update({ phase: "transcribing", notice: null });
+      const text = await this.transcribe(audio, signal);
+      if (signal.aborted) return null;
+      if (this.isHeld) {
+        if (!text || !isInterruption(text, audio)) {
+          this.release();
+          continue;
+        }
+        if (asksForPause(text)) {
+          this.isHeld = false;
+          this.suspend(NOTICES.asked);
+          continue;
+        }
+        this.interrupt();
+        this.update({ phase: "transcribing", heard: text, reply: "" });
+      }
+      return text === null ? { problem: NOTICES.transcription } : { text };
+    }
+    return null;
+  }
+
   private async listen(
     signal: AbortSignal,
+    notice: string | null,
   ): Promise<Int16Array | null | "failed"> {
     const finish = new AbortController();
     this.finish = finish;
-    const { heard, reply } = this.state;
+    /** What was on the screen before the words of this turn. */
+    let before: Partial<VoiceState> = {};
     try {
       return await this.deps.listen({
         signal,
         finish: finish.signal,
+        keepOpen: !!this.deps.overlap,
+        isBusy: () => this.isTalking,
+        onReady: () => {
+          if (signal.aborted || this.isTalking || this.isSuspended) return;
+          this.update({ phase: "listening", notice });
+        },
         onSpeechStart: () => {
-          if (!signal.aborted) this.update({ phase: "hearing", notice: null });
+          if (signal.aborted) return;
+          before = {};
+          if (this.isTalking) {
+            this.isHeld = true;
+            this.hold();
+          }
+          this.update({ phase: "hearing", notice: null });
         },
         onNoise: () => {
-          if (!signal.aborted)
-            this.update({ phase: "listening", heard, reply });
+          if (signal.aborted) return;
+          if (this.isHeld) this.release();
+          else this.update({ phase: "listening", ...before });
         },
-        onText: (text) => {
-          if (!signal.aborted) this.update({ heard: text, reply: "" });
+        onText: (text, audio) => {
+          if (signal.aborted) return;
+          if (this.isHeld) {
+            // "Espera" may be all, or the beginning of something else
+            if (!isInterruption(text, audio) || asksForPause(text)) return;
+            this.interrupt();
+          }
+          const { heard, reply } = this.state;
+          before = { heard, reply, ...before };
+          this.update({ heard: text, reply: "" });
         },
       });
     } catch {
@@ -215,7 +382,8 @@ export class LiveVoiceSession {
   private async answer(text: string): Promise<string | null> {
     const turn = new AbortController();
     this.turn = turn;
-    this.update({ phase: "thinking", heard: text, reply: "" });
+    this.isTalking = true;
+    this.showTalk("thinking", { heard: text, reply: "" });
     this.captions.reset();
 
     const reader = new SentenceReader();
@@ -228,12 +396,12 @@ export class LiveVoiceSession {
         this.captions.add(sentence);
         speech = speech.then(async () => {
           if (turn.signal.aborted || isMute) return;
-          this.update({ phase: "speaking" });
+          this.showTalk("speaking");
           this.captions.start();
           isMute = !(await this.speak(sentence));
           // The rest of the answer is still being written.
           if (isMute && !turn.signal.aborted) {
-            this.update({ phase: "thinking" });
+            this.showTalk("thinking");
           }
         });
       }
@@ -254,7 +422,7 @@ export class LiveVoiceSession {
     if (!turn.signal.aborted) say(reader.finish(written));
     await speech;
 
-    if (this.turn === turn) this.turn = null;
+    this.finishTalk(turn);
     if (turn.signal.aborted) return null;
     this.captions.finish();
     if (!result.success) return result.message;
