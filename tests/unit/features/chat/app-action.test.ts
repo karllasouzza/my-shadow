@@ -108,6 +108,16 @@ describe("documentos", () => {
     );
   });
 
+  test("diz os títulos no texto, e quantos ficaram de fora", async () => {
+    create("Conto", "a");
+    const list = async () =>
+      ((await ask("quais documentos você tem?")) as { text: string }).text;
+    expect(await list()).toBe("Tenho 1 documento guardado: “Conto”.");
+    for (let n = 0; n < 9; n++) create(`Nota ${n}`, "a");
+    expect(await list()).toStartWith("Tenho 10 documentos guardados: “");
+    expect(await list()).toEndWith("” e mais 2.");
+  });
+
   test("guarda a última resposta", async () => {
     const before = [{ role: "assistant", content: "Beba água.\nDurma cedo." }];
     const action = await ask("guarde isso", before);
