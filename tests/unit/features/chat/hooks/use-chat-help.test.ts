@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 
 let messages: ChatMessage[] = [];
-const generate = mock(async () => {});
+const generate = mock(async (..._: unknown[]) => {});
 
 let lastId = 0;
 mock.module("@/shared/random-id", () => ({
@@ -40,11 +40,21 @@ mock.module("@/features/chat/model/app-action", () => ({
   runAppAction: async () => null,
   withLastMessage: (messages: unknown[]) => messages,
 }));
-mock.module("@/features/chat/model/chat-tools", () => ({
-  chatTools: () => [],
-  runChatTool: async () => ({ success: true }),
+mock.module("@/shared/device-files", () => ({
+  deviceFiles: null,
+  hasFileAccess: () => false,
+}));
+mock.module("expo-network", () => ({
+  getNetworkStateAsync: async () => ({ isConnected: true }),
 }));
 mock.module("@/shared/ai/tools", () => ({
+  createFileTools: () => [],
+  requestConsent: async () => true,
+  webSearchDefinition: { name: "web_search" },
+  getToolEngine: () => ({
+    register: () => {},
+    getEnabled: () => [{ name: "web_search" }],
+  }),
   denyPendingConsents: () => {},
 }));
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
@@ -103,4 +113,13 @@ test("o modelo responde às outras mensagens", async () => {
   await send("Me conta uma história de um gato.");
   expect(generate).toHaveBeenCalledTimes(1);
   expect(messages).toHaveLength(1);
+});
+
+test("a busca só é oferecida quando o pedido precisa dela", async () => {
+  await send("Me conta uma história de um gato.");
+  expect(generate.mock.lastCall?.[1]).toMatchObject({ tools: [] });
+  await send("Pesquisa as notícias de hoje");
+  expect(generate.mock.lastCall?.[1]).toMatchObject({
+    tools: [{ name: "web_search" }],
+  });
 });
