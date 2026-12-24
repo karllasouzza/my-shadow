@@ -153,6 +153,7 @@ export function useChat() {
         { conversationId, modelId: currentModelId },
       );
       await stream.generate(messages, {
+      conversationId,
         modelId: currentModelId,
         enableThinking: reasoningEnabled,
         tools: toEngineToolDefs(toolEngine.getEnabled()),
@@ -231,6 +232,7 @@ export function useChat() {
       { conversationId, modelId: currentModelId },
     );
     await stream.generate(messages, {
+      conversationId,
       modelId: currentModelId,
       enableThinking: reasoningEnabled,
       tools: toEngineToolDefs(toolEngine.getEnabled()),
@@ -324,6 +326,9 @@ export function useChat() {
     [displayMessages],
   );
 
+  const cutMessages =
+    stream.cut.conversationId === conversation.id ? stream.cut.messages : 0;
+
   const selectedModelId = model.selectedId;
   const activeModelName = selectedModelId;
 
@@ -339,6 +344,7 @@ export function useChat() {
       reasoningEnabled,
       displayMessages,
       hasContent,
+      cutMessages,
       activeModelName,
       selectedModelId,
       selectedWhisperModelId: model.selectedWhisperId,
@@ -382,6 +388,7 @@ export function useChat() {
       reasoningEnabled,
       displayMessages,
       hasContent,
+      cutMessages,
       activeModelName,
       selectedModelId,
       model.selectedWhisperId,

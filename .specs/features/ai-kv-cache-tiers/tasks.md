@@ -222,9 +222,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Aviso aparece só com corte maior que zero
-- [ ] Textos iguais aos da spec
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Aviso aparece só com corte maior que zero
+- [x] Textos iguais aos da spec
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
