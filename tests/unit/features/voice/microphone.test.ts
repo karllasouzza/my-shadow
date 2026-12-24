@@ -322,4 +322,79 @@ describe("microphone", () => {
     expect(await turn).toBeNull();
     expect(closed).toBe(1);
   });
+
+  describe("desligado pela pessoa", () => {
+    /** Each opening waits until the test lets it finish. */
+    function setup() {
+      const at = {
+        openings: [] as (() => void)[],
+        closed: 0,
+        frame: (_: Int16Array) => {},
+      };
+      const run = new AbortController();
+      const ears = createEars(
+        transcribe,
+        () => {},
+        (onFrame) =>
+          new Promise((resolve) => {
+            at.frame = onFrame;
+            at.openings.push(() => resolve(() => void at.closed++));
+          }),
+      );
+      const listen = () =>
+        ears.listen({
+          signal: run.signal,
+          finish: new AbortController().signal,
+          onSpeechStart() {},
+          onNoise() {},
+          keepOpen: true,
+        });
+      return { at, run, ears, listen };
+    }
+    const say = (at: { frame: (_: Int16Array) => void }, frames: number) => {
+      for (let i = 0; i < frames; i++)
+        at.frame(new Int16Array(1600).fill(9000));
+    };
+
+    it("para de gravar e volta na mesma escuta (INT-12, INT-13)", async () => {
+      const { at, run, ears, listen } = setup();
+      const turn = listen();
+      at.openings[0]();
+      await settled();
+      ears.setMuted(true);
+      expect(at.closed).toBe(1);
+      ears.setMuted(false);
+      expect(at.openings.length).toBe(2);
+      at.openings[1]();
+      await settled();
+      say(at, 10);
+      ears.setMuted(true);
+      // What was said before still counts
+      expect((await turn)?.length).toBeGreaterThan(1600);
+      // The next turn does not open it
+      void listen();
+      await settled();
+      expect([at.openings.length, at.closed]).toEqual([2, 2]);
+      run.abort();
+    });
+
+    it("não fica gravando quando é desligado enquanto abre (INT-12)", async () => {
+      const { at, run, ears, listen } = setup();
+      void listen();
+      ears.setMuted(true);
+      at.openings[0]();
+      await settled();
+      expect(at.closed).toBe(1);
+      ears.setMuted(false);
+      expect(at.openings.length).toBe(2);
+      // Off and on again before it opens: only one stays
+      ears.setMuted(true);
+      ears.setMuted(false);
+      at.openings[1]();
+      await settled();
+      expect([at.openings.length, at.closed]).toEqual([2, 1]);
+      run.abort();
+      expect(at.closed).toBe(2);
+    });
+  });
 });

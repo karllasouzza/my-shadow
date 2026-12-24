@@ -98,6 +98,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   const [blocker, setBlocker] = useState<VoiceBlocker | null>(null);
   /** Whether talking over the cat interrupts her. */
   const [canTalkOver, setCanTalkOver] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const earsRef = useRef<ReturnType<typeof createEars> | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** Shows who to call while the last answer was help. */
   const [helpRisk, setHelpRisk] = useState<Risk | null>(null);
@@ -273,6 +275,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         (onFrame) => openMicrophone(onFrame, hearsOnlyPerson),
         isTurnFinished,
       );
+      earsRef.current = ears;
       const session = new LiveVoiceSession({
         listen: async (options) => {
           await setRecordingMode(true);
@@ -346,7 +349,11 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     return () => subscription.remove();
   }, [blocker, retry]);
 
-  const awake = state !== null && state.phase !== "paused";
+  // Waiting with the microphone off, the screen may turn off and pause it all
+  const awake =
+    state !== null &&
+    state.phase !== "paused" &&
+    !(isMuted && state.phase === "listening");
   useEffect(() => {
     if (!awake) return;
     // Failing here only lets the screen turn off by itself.
@@ -361,11 +368,16 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     blocker,
     canTalkOver,
     helpRisk,
+    isMuted,
     level,
     getConversationId: useCallback(() => conversationRef.current, []),
     resume: useCallback(() => sessionRef.current?.start(), []),
     pause: useCallback(() => sessionRef.current?.pause(), []),
     interrupt: useCallback(() => sessionRef.current?.interrupt(), []),
+    setMuted: useCallback((value: boolean) => {
+      earsRef.current?.setMuted(value);
+      setIsMuted(value);
+    }, []),
     finishTurn: useCallback(() => sessionRef.current?.finishTurn(), []),
     retry,
   };

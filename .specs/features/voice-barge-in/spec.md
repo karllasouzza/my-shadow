@@ -57,6 +57,8 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 8. INT-08: IF o aparelho não tem cancelamento de eco THEN o app SHALL fechar o microfone enquanto a Sombra fala e manter o botão "Interromper".
 9. INT-09: WHEN a conversa é pausada ou a tela fecha THEN o app SHALL fechar o microfone.
 10. INT-11: WHEN a pessoa toca em "Encerrar", ao lado de "Pausar", THEN o app SHALL parar a voz e a escuta e abrir a conversa por escrito.
+11. INT-12: WHEN a pessoa toca no botão do microfone, no centro, THEN o app SHALL parar de gravar, sem parar a Sombra, e entender o que já tinha sido dito.
+12. INT-13: WHEN a pessoa toca no botão de novo THEN o app SHALL voltar a ouvir, na mesma conversa.
 
 **Independent Test**: Pedir uma história por voz, falar por cima e ouvir a resposta ao que foi dito.
 
@@ -91,6 +93,8 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 | INT-08 | Interromper falando | Pending |
 | INT-09 | Interromper falando | Pending |
 | INT-11 | Interromper falando | Pending |
+| INT-12 | Interromper falando | Pending |
+| INT-13 | Interromper falando | Pending |
 | INT-10 | Abrir direto na voz | Pending |
 
 ## Success Criteria
