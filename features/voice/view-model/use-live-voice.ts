@@ -13,10 +13,9 @@ import { prepareSpeaker } from "@/features/voice/service/speaker";
 import { transcribeTurn } from "@/features/voice/service/transcriber";
 import {
   loadVoiceModels,
-  releaseVoiceModel,
   type MissingModel,
 } from "@/features/voice/service/voice-models";
-import { getWhisperRuntime } from "@/shared/ai/stt";
+import { releaseSpeech } from "@/shared/ai/speech";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { recall } from "@/shared/memory";
 import { AudioModule } from "expo-audio";
@@ -134,7 +133,6 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
 
   useEffect(() => {
     let active = true;
-    const voiceWasLoaded = getWhisperRuntime().isModelLoaded();
 
     const prepare = async () => {
       const microphoneProblem = await askForMicrophone();
@@ -145,9 +143,9 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       if (!active) return;
       if (!speaker) return setBlocker("speech");
 
-      const missingModel = await loadVoiceModels();
+      const models = await loadVoiceModels();
       if (!active) return;
-      if (missingModel) return setBlocker(missingModel);
+      if ("missing" in models) return setBlocker(models.missing);
 
       const session = new LiveVoiceSession({
         listen: async (options) => {
@@ -183,7 +181,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       active = false;
       sessionRef.current?.pause();
       sessionRef.current = null;
-      if (!voiceWasLoaded) void releaseVoiceModel();
+      void releaseSpeech();
     };
   }, [attempt, level, question, reply]);
 

@@ -5,6 +5,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Process
 import android.os.SystemClock
 import com.k2fsa.sherpa.onnx.GeneratedAudio
 import com.k2fsa.sherpa.onnx.GenerationConfig
@@ -34,7 +35,18 @@ private const val SPEECH_STEPS = 5
  */
 class SpeechEngine(private val audio: AudioManager) {
   private val listening = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
-  private val speaking = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+
+  /**
+   * The text model is often writing at the same time, on the same two fast
+   * cores, and then a sentence takes longer to generate than to hear. The
+   * threads of the library inherit this priority, so the text gives way.
+   */
+  private val speaking = Executors.newSingleThreadExecutor { work ->
+    Thread {
+      Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+      work.run()
+    }
+  }.asCoroutineDispatcher()
   private val playing = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
   private var recognizer: OfflineRecognizer? = null

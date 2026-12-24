@@ -132,11 +132,11 @@ A voz escolhida (`"feminina"` ou `"masculina"`) fica nas preferências que o app
 | Concern | Location (file:line) | Impact | Mitigation |
 | --- | --- | --- | --- |
 | Três modelos na memória | `features/voice/service/voice-models.ts` | O Android pode fechar o app | Medir os três juntos antes da primeira tarefa. Se não couber, modelo mais leve ou um de cada vez |
-| Fala e texto disputam os 2 núcleos rápidos | `shared/ai/text-generation/config.ts` | Resposta mais lenta enquanto fala | Medir 1 e 2 threads na fala com o texto sendo escrito |
+| Fala e texto disputam os 2 núcleos rápidos | `modules/ai-native` | Juntos, a fala demora de 2 a 4 vezes mais e perde para o próprio som | A fala roda com prioridade de áudio, e o texto cede os núcleos enquanto uma frase é gerada. A confirmar no aparelho |
 | Transcrever em toda pausa gasta bateria | `features/voice/service/microphone.ts` | Mais calor em falas longas | Uma transcrição por vez; a pausa seguinte só começa outra depois |
 | A tela de voz é do redesign | `features/voice/view` | Conflito com o PR 184 | Aqui só textos e a escolha da voz; combinar antes de mudar `VoiceState` |
 | Sem testes no nativo da fala | `modules/ai-native/android/src/test` | Erro só aparece no celular | Lógica no TypeScript, com testes; o nativo passa pela medição no aparelho |
-| O modelo de escuta mais preciso é só para uso não comercial | `shared/ai/speech` | Limita o app | A escolha é da Karlla. O catálogo aceita os dois sem mudar o código |
+| Um modelo de texto maior passa do limite de memória | `shared/ai/text-generation/config.ts` | Os três somam 2.254 MB de 2.300 | Medir de novo se o modelo do app mudar, com contexto menor durante a voz |
 
 ---
 
@@ -144,6 +144,7 @@ A voz escolhida (`"feminina"` ou `"masculina"`) fica nas preferências que o app
 
 | Decision | Choice | Rationale |
 | --- | --- | --- |
+| Escuta | Parakeet TDT 0.6B v3 int8 | O FastConformer em português é mais leve e errou menos, mas a licença proíbe uso comercial, e o app terá uma parte paga |
 | Biblioteca | sherpa-onnx 2.0.4 | É a versão medida no aparelho e não tem código GPL |
 | Som | `AudioTrack` no nativo, com a frase inteira pronta | Gravar arquivos deixaria a fala no armazenamento e atrasaria o início |
 | Preparação do pedido | Ler as instruções e a conversa ao abrir a tela | Hoje o primeiro turno de uma conversa longa espera cerca de 13 s só de leitura |

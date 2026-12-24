@@ -8,7 +8,9 @@ import { describe, expect, it } from "bun:test";
 describe("toSpeakable", () => {
   it("removes markdown, links and emojis", () => {
     expect(
-      toSpeakable("## Plano\n- **Ler** [um livro](https://a.b) 📚\n1. `Dormir`"),
+      toSpeakable(
+        "## Plano\n- **Ler** [um livro](https://a.b) 📚\n1. `Dormir`",
+      ),
     ).toBe("Plano Ler um livro Dormir");
   });
 });
