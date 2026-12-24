@@ -1,0 +1,182 @@
+import { isInterruption } from "@/features/voice/model/interruption";
+import {
+  LiveVoiceSession,
+  type ListenOptions,
+  type VoicePhase,
+} from "@/features/voice/model/live-voice-session";
+import { afterEach, describe, expect, it } from "bun:test";
+
+const AUDIO = new Int16Array([1]);
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+let session: LiveVoiceSession;
+afterEach(() => session?.pause());
+
+/** The person speaks when the test says so, and a sentence ends when it says so. */
+function setup() {
+  const at = {
+    listen: null as ListenOptions | null,
+    endTurn: (_: Int16Array | null) => {},
+    endSentence: () => {},
+    understood: "",
+    asked: [] as string[],
+    aborted: 0,
+    spoken: [] as string[],
+    calls: [] as string[],
+    phases: [] as VoicePhase[],
+  };
+  session = new LiveVoiceSession({
+    listen: (options) => {
+      at.listen = options;
+      return new Promise((resolve) => {
+        at.endTurn = resolve;
+        options.signal.addEventListener("abort", () => resolve(null));
+      });
+    },
+    transcribe: async () => at.understood,
+    reply: async (text, signal, onText) => {
+      at.asked.push(text);
+      signal.addEventListener("abort", () => at.aborted++);
+      onText("Primeira frase aqui. E a segunda aqui.");
+      return { success: true };
+    },
+    speak: (sentence) => {
+      at.spoken.push(sentence);
+      return new Promise((resolve) => (at.endSentence = resolve));
+    },
+    stopSpeaking: () => {
+      at.calls.push("stop");
+      at.endSentence();
+    },
+    overlap: {
+      hold: () => at.calls.push("hold"),
+      resume: () => at.calls.push("resume"),
+    },
+    onChange: ({ phase }) => {
+      if (at.phases.at(-1) !== phase) at.phases.push(phase);
+    },
+  });
+  const say = async (text: string) => {
+    at.listen!.onSpeechStart();
+    at.understood = text;
+    at.endTurn(AUDIO);
+    await settle();
+  };
+  return { at, say };
+}
+
+async function speaking() {
+  const test = setup();
+  session.start();
+  await settle();
+  await test.say("Oi");
+  expect(session.getState().phase).toBe("speaking");
+  return test;
+}
+
+describe("falar por cima da Sombra", () => {
+  it("ouve enquanto ela fala, com o microfone sempre aberto (INT-01, INT-06)", async () => {
+    const { at } = await speaking();
+    expect(at.listen!.keepOpen).toBe(true);
+    expect(at.listen!.isBusy!()).toBe(true);
+    at.endSentence();
+    await settle();
+    at.endSentence();
+    await settle();
+    expect(session.getState().phase).toBe("listening");
+    expect(at.listen!.isBusy!()).toBe(false);
+  });
+
+  it("silencia ao ouvir uma voz, antes de entender (INT-02)", async () => {
+    const { at } = await speaking();
+    at.listen!.onSpeechStart();
+    expect(at.calls).toEqual(["hold"]);
+    expect(at.aborted).toBe(0);
+    expect(session.getState().phase).toBe("hearing");
+  });
+
+  it("cancela e responde ao que a pessoa disse (INT-03, INT-04)", async () => {
+    const { at, say } = await speaking();
+    await say("Sombra, espera um pouco");
+    expect(at.aborted).toBe(1);
+    expect(at.calls).toEqual(["hold", "stop"]);
+    expect(at.asked).toEqual(["Oi", "Sombra, espera um pouco"]);
+    expect(at.spoken).toEqual(["Primeira frase aqui.", "Primeira frase aqui."]);
+  });
+
+  it("cancela assim que entende uma palavra, sem esperar o fim (INT-03)", async () => {
+    const { at } = await speaking();
+    at.listen!.onSpeechStart();
+    at.listen!.onText!("Aham");
+    expect(at.aborted).toBe(0);
+    at.listen!.onText!("Aham, mas espera");
+    expect(at.aborted).toBe(1);
+    expect(session.getState()).toMatchObject({
+      phase: "hearing",
+      heard: "Aham, mas espera",
+      reply: "",
+    });
+  });
+
+  it.each(["", "Uhum.", "Hum-hum", "Aham, ah"])(
+    "retoma do mesmo ponto quando ouve só %p (INT-05)",
+    async (sound) => {
+      const { at, say } = await speaking();
+      await say(sound);
+      expect(at.calls).toEqual(["hold", "resume"]);
+      expect(at.aborted).toBe(0);
+      expect(session.getState()).toMatchObject({
+        phase: "speaking",
+        heard: "Oi",
+      });
+      // And it still listens
+      await say("Chega");
+      expect(at.asked).toEqual(["Oi", "Chega"]);
+    },
+  );
+
+  it("retoma quando era um ruído de máquina (INT-05)", async () => {
+    const { at } = await speaking();
+    at.listen!.onSpeechStart();
+    at.listen!.onNoise();
+    expect(at.calls).toEqual(["hold", "resume"]);
+    expect(session.getState().phase).toBe("speaking");
+  });
+
+  it("não prende a próxima resposta em silêncio", async () => {
+    const { at } = await speaking();
+    at.listen!.onSpeechStart();
+    at.endSentence();
+    await settle();
+    at.endSentence();
+    await settle();
+    expect(at.calls.at(-1)).toBe("resume");
+    expect(session.getState().phase).toBe("hearing");
+  });
+
+  it("aceita a interrupção na pergunta de abertura", async () => {
+    const { at, say } = setup();
+    session.start("O que você vem adiando?");
+    await settle();
+    expect(at.phases).toEqual(["speaking"]);
+    await say("Hoje não");
+    expect(at.calls).toEqual(["hold", "stop"]);
+    expect(at.asked).toEqual(["Hoje não"]);
+  });
+
+  it("pausar para a voz e a escuta (INT-09)", async () => {
+    const { at } = await speaking();
+    session.pause();
+    await settle();
+    expect(at.listen!.signal.aborted).toBe(true);
+    expect(at.aborted).toBe(1);
+    expect(session.getState().phase).toBe("paused");
+  });
+});
+
+it("só palavras de verdade interrompem", () => {
+  expect(["Para", "Não", "ah, não", "E o gato?"].every(isInterruption)).toBe(
+    true,
+  );
+  expect(["", "...", "Ahã", "Hmm", "Mm-hmm"].some(isInterruption)).toBe(false);
+});

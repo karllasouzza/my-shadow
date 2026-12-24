@@ -46,8 +46,8 @@ const PHASES: Record<
     action: "Já terminei de falar",
   },
   transcribing: { title: "Entendendo", mood: "thinking", action: "Pausar" },
-  thinking: { title: "Pensando", mood: "thinking", action: "Interromper" },
-  speaking: { title: "Minha vez", mood: "speaking", action: "Interromper" },
+  thinking: { title: "Pensando", mood: "thinking", action: "Pausar" },
+  speaking: { title: "Minha vez", mood: "speaking", action: "Pausar" },
   paused: { title: "Em pausa", mood: "resting", action: "Continuar" },
 };
 
@@ -160,19 +160,30 @@ export function LiveVoiceScreen() {
     else voice.retry();
   };
 
+  const isTalking = state?.phase === "thinking" || state?.phase === "speaking";
+  /** Where the microphone hears the cat, only a touch can stop her. */
+  const needsTouch = isTalking && !voice.canTalkOver;
+
   const act = () => {
     if (!state) return;
     if (state.phase === "paused") voice.resume();
     else if (state.phase === "hearing") voice.finishTurn();
-    else if (state.phase === "thinking" || state.phase === "speaking") {
-      voice.interrupt();
-    } else voice.pause();
+    else if (needsTouch) voice.interrupt();
+    else voice.pause();
   };
 
   const view = blocker
     ? { ...BLOCKERS[blocker], mood: "calm" as const }
     : state
-      ? { ...PHASES[state.phase], message: state.notice }
+      ? {
+          ...PHASES[state.phase],
+          message:
+            state.notice ??
+            (state.phase === "speaking" && voice.canTalkOver
+              ? "Para me interromper, é só falar."
+              : null),
+          ...(needsTouch && { action: "Interromper" }),
+        }
       : {
           title: "Me preparando",
           message: "Na primeira vez pode demorar um pouco.",

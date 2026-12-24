@@ -8,7 +8,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { runChecks, runReopened, runSession, type Emit } from "./scenarios";
-import { runStories, runVoice } from "./voice-scenarios";
+import { runStories, runTalkOver, runVoice } from "./voice-scenarios";
 
 const PAUSE_MS = 3000;
 
@@ -40,15 +40,25 @@ const reportCat = (isVisible: boolean) => {
 
 /** Opened by scripts/perf/android.mjs, which reads the events in the log. */
 export function PerfScreen() {
-  const { step, model, folder, recordings, cat } = useLocalSearchParams<{
-    step: "session" | "reopened" | "checks" | "voice" | "stories" | "import";
-    model: string;
-    folder?: string;
-    /** Names of the files, separated by commas. */
-    recordings?: string;
-    /** "1" to have the animated cat on the screen during the measurement. */
-    cat?: string;
-  }>();
+  const { step, model, folder, recordings, cat, minutes } =
+    useLocalSearchParams<{
+      step:
+        | "session"
+        | "reopened"
+        | "checks"
+        | "voice"
+        | "stories"
+        | "over"
+        | "import";
+      model: string;
+      folder?: string;
+      /** Names of the files, separated by commas. */
+      recordings?: string;
+      /** "1" to have the animated cat on the screen during the measurement. */
+      cat?: string;
+      /** How long the cat talks with the microphone open. */
+      minutes?: string;
+    }>();
   const [status, setStatus] = useState("Medindo…");
 
   useEffect(() => {
@@ -79,14 +89,16 @@ export function PerfScreen() {
 
       const pause = () =>
         new Promise<void>((resolve) => setTimeout(resolve, PAUSE_MS));
-      if (step === "voice" || step === "stories") {
-        await (step === "voice" ? runVoice : runStories)({
+      if (step === "voice" || step === "stories" || step === "over") {
+        const voiceRun = {
           engine,
           emit,
           folder: folder!,
           recordings: recordings?.split(",") ?? [],
           pause,
-        });
+        };
+        if (step === "over") await runTalkOver(voiceRun, Number(minutes));
+        else await (step === "voice" ? runVoice : runStories)(voiceRun);
       } else {
         const tools = [webSearchDefinition];
         await steps[step]({ engine, emit, tools, pause });
@@ -96,7 +108,7 @@ export function PerfScreen() {
     run().catch((error: Error) =>
       emit({ event: "error", message: error.message }),
     );
-  }, [step, model, folder, recordings]);
+  }, [step, model, folder, recordings, minutes]);
 
   return (
     <View className="flex-1 bg-background p-6 justify-center">
