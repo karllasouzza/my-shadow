@@ -1,7 +1,7 @@
 import { Observable, observable } from "@legendapp/state";
-import { ObservablePersistMMKV } from "@legendapp/state/persist-plugins/mmkv";
 import { synced } from "@legendapp/state/sync";
 
+import { openChatPersistence } from "./storage";
 import { ChatConversation } from "./types";
 
 interface IChatState {
@@ -11,6 +11,13 @@ interface IChatState {
   isReasoningEnabled?: boolean;
 }
 
+const CHAT_TABLE = "chat_conversations";
+
+const chatPersistence = openChatPersistence(CHAT_TABLE);
+
+/** False when encrypted storage failed to open and chats are in memory only. */
+export const areChatsPersisted = chatPersistence !== null;
+
 const chatState$: Observable<IChatState> = observable(
   synced({
     initial: {
@@ -19,11 +26,13 @@ const chatState$: Observable<IChatState> = observable(
       lastWhisperModelId: null,
       isReasoningEnabled: false,
     },
-    persist: {
-      name: "chat_conversations",
-      plugin: ObservablePersistMMKV,
-      retrySync: true,
-    },
+    persist: chatPersistence
+      ? {
+          name: CHAT_TABLE,
+          plugin: chatPersistence,
+          retrySync: true,
+        }
+      : undefined,
   }),
 ) as Observable<IChatState>;
 
