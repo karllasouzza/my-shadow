@@ -32,6 +32,8 @@ export interface VoiceSessionDeps {
     signal: AbortSignal,
     onText: (text: string) => void,
   ) => Promise<ReplyResult>;
+  /** Called as soon as a sentence is written, before its turn to be said. */
+  prepareSpeech?: (sentence: string) => void;
   /**
    * Resolves when the sentence ends or is cut short by `stopSpeaking`, and
    * rejects when it could not be said aloud.
@@ -190,6 +192,7 @@ export class LiveVoiceSession {
     let isMute = false;
     const say = (sentences: string[]) => {
       for (const sentence of sentences) {
+        this.deps.prepareSpeech?.(sentence);
         speech = speech.then(async () => {
           if (turn.signal.aborted || isMute) return;
           this.update({ phase: "speaking" });

@@ -1,4 +1,8 @@
-import { getAvailableMemory, nativeSpeech } from "@/modules/ai-native";
+import {
+  getAvailableMemory,
+  nativeSpeech,
+  type Playback,
+} from "@/modules/ai-native";
 import { aiError, aiInfo } from "@/shared/ai/log";
 import {
   autoLoadLastModel,
@@ -92,7 +96,7 @@ export function loadSpeech(): Promise<Result<Listening>> {
 
 /** Stops the sound now, and frees the models when their work ends. */
 export function releaseSpeech(): Promise<void> {
-  nativeSpeech?.stopSpeaking();
+  stopSpeaking();
   return inOrder(free);
 }
 
@@ -119,4 +123,28 @@ export async function transcribe(
   } finally {
     signal.removeEventListener("abort", stop);
   }
+}
+
+const native = () => {
+  if (!nativeSpeech) throw new Error("The native module is not available");
+  return nativeSpeech;
+};
+
+/** Resolves with what `play` needs, or null when it was stopped meanwhile. */
+export async function synthesize(
+  sentence: string,
+  speaker: number,
+): Promise<number | null> {
+  return native().synthesize(sentence, speaker);
+}
+
+/** Resolves when the sound ends or is stopped. */
+export async function play(sound: number): Promise<Playback> {
+  return native().play(sound);
+}
+
+/** Stops the sound, drops what was waiting and gives the audio back. */
+export function stopSpeaking(): void {
+  nativeSpeech?.stopSpeaking();
+  void nativeSpeech?.endSpeaking();
 }

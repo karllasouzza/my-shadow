@@ -16,7 +16,7 @@ interface AiNativeModule {
   /** Resolves when the sound ends or is stopped. */
   play(sound: number): Promise<Playback>;
   stopSpeaking(): void;
-  /** Stops and gives the audio back to the other apps. */
+  /** Gives the audio back to the other apps. Call it after `stopSpeaking`. */
   endSpeaking(): Promise<void>;
   /** Waits for the work in progress before freeing the models. */
   releaseSpeech(): Promise<void>;
