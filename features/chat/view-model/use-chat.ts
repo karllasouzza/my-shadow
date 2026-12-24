@@ -14,6 +14,7 @@ import {
 import { denyPendingConsents, requestConsent } from "@/shared/ai/tools/consent";
 import { deviceFiles, hasFileAccess } from "@/shared/device-files";
 import { recall } from "@/shared/memory";
+import { checkForHelp } from "@/shared/safety";
 import { useValue } from "@legendapp/state/react";
 import { getNetworkStateAsync } from "expo-network";
 import { useCallback, useMemo } from "react";
@@ -146,6 +147,20 @@ export function useChat() {
     [],
   );
 
+  /** Whether the person got help instead of an answer from the model. */
+  const answerWithHelp = useCallback(
+    (conversationId: string) => {
+      const help = checkForHelp(conversation.getMessages(conversationId));
+      if (!help) return false;
+      conversation.addMessage(conversationId, {
+        ...createChatMessage("assistant", help.text),
+        helpRisk: help.risk,
+      });
+      return true;
+    },
+    [conversation],
+  );
+
   const sendMessage = useCallback(
     async (content: string) => {
       const validation = validateChatMessage(content);
@@ -165,6 +180,7 @@ export function useChat() {
       if (!added) return;
 
       conversation.updateLastUserError(conversationId, undefined);
+      if (answerWithHelp(conversationId)) return;
 
       const messages = conversation.getMessages(conversationId);
 
@@ -224,6 +240,7 @@ export function useChat() {
       });
     },
     [
+      answerWithHelp,
       conversation,
       handleGenerationError,
       model.isReady,
@@ -247,6 +264,7 @@ export function useChat() {
     if (lastUserIndex < 0) return;
 
     conversation.updateLastUserError(conversationId, undefined);
+    if (answerWithHelp(conversationId)) return;
 
     const currentModelId = resolveCurrentModelId();
 
@@ -292,6 +310,7 @@ export function useChat() {
       },
     });
   }, [
+    answerWithHelp,
     conversation,
     handleGenerationError,
     resolveCurrentModelId,
