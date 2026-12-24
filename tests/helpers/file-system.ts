@@ -26,6 +26,10 @@ class Entry {
   delete() {
     fs.rmSync(this.path, { recursive: true });
   }
+  move(destination: Entry) {
+    fs.renameSync(this.path, destination.path);
+    this.path = destination.path;
+  }
 }
 
 export class File extends Entry {
@@ -57,6 +61,9 @@ export class Directory extends Entry {
 export const Paths = {
   get cache() {
     return new Directory(cacheRoot);
+  },
+  get document() {
+    return new Directory(cacheRoot, "documents");
   },
   get availableDiskSpace() {
     return disk.free;

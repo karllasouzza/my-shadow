@@ -202,6 +202,23 @@ async function _deletePartialFile(uri: string): Promise<void> {
   }
 }
 
+/** Downloads one file to an exact place. Rejects when it does not arrive whole. */
+export async function downloadFile(
+  url: string,
+  targetUri: string,
+  onBytes: (bytesWritten: number) => void,
+): Promise<void> {
+  const response = await FileSystem.createDownloadResumable(
+    url,
+    targetUri,
+    {},
+    ({ totalBytesWritten }) => onBytes(totalBytesWritten),
+  ).downloadAsync();
+  if (response?.status !== 200) {
+    throw new Error(`Download failed with status ${response?.status}`);
+  }
+}
+
 /**
  * Returns the current download progress (0–100) for an active download, or null.
  */
