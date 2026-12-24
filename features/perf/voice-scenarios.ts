@@ -310,6 +310,7 @@ export async function runTalkOver(
       if (heldAt) report("retomou", { afterMs: since(heldAt) });
       heldAt = 0;
     },
+    pauseMicrophone: ears.setMuted,
     overlap: hasOverlap,
     onChange: () => {},
   });
@@ -408,6 +409,7 @@ async function speakTurn(
     stopSpeaking: speaker.stop,
     holdSpeaking,
     resumeSpeaking,
+    pauseMicrophone: () => {},
     onChange: ({ phase, heard }) => {
       if (phase === "hearing" && heard) {
         at.live ??= Date.now();

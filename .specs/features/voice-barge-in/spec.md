@@ -61,6 +61,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 11. INT-12: WHEN a pessoa toca no botão do microfone, no centro, THEN o app SHALL parar de gravar, sem parar a Sombra, e entender o que já tinha sido dito.
 12. INT-13: WHEN a pessoa toca no botão de novo THEN o app SHALL voltar a ouvir, na mesma conversa.
 13. INT-14: WHEN a pessoa toca em "Continuar" depois de pausar a Sombra no meio de uma fala THEN o app SHALL seguir a fala do mesmo ponto.
+14. INT-15: WHEN a pessoa pede só uma pausa, como "pausa" ou "espera um pouco", THEN o app SHALL pausar no mesmo ponto, sem gerar uma resposta.
 
 **Independent Test**: Pedir uma história por voz, falar por cima e ouvir a resposta ao que foi dito.
 
@@ -98,6 +99,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 | INT-12 | Interromper falando | Pending |
 | INT-13 | Interromper falando | Pending |
 | INT-14 | Interromper falando | Pending |
+| INT-15 | Interromper falando | Pending |
 | INT-10 | Abrir direto na voz | Pending |
 
 ## Success Criteria
@@ -151,3 +153,6 @@ Proof: run voz | (pass) microphone > desligado pela pessoa > para de gravar e vo
 
 **C14** - Continuar segue a fala do mesmo ponto (INT-14)
 Proof: run voz | (pass) falar por cima da Sombra > continua a fala do mesmo ponto depois de pausar (INT-14)
+
+**C15** - Pedir uma pausa por voz pausa no mesmo ponto (INT-15)
+Proof: run voz | (pass) falar por cima da Sombra > pausa no mesmo ponto quando a pessoa pede (INT-15)

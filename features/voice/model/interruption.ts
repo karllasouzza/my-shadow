@@ -8,7 +8,9 @@ const LISTENING_SOUNDS = new Set(
 );
 /** Short enough to be said as fast as a clap. */
 const COMMANDS = new Set(
-  "chega espera não ok para pare parou pera sim sombra".split(" "),
+  "chega espera espere não ok para pare parou pausa pausar pause pera peraí sim sombra".split(
+    " ",
+  ),
 );
 
 const FRAME_SAMPLES = (SAMPLE_RATE * FRAME_MS) / 1_000;
@@ -41,4 +43,23 @@ export function isInterruption(text: string, audio: Int16Array): boolean {
     .filter((word) => word !== "" && !LISTENING_SOUNDS.has(word));
   if (words.length === 0) return false;
   return words.some((word) => COMMANDS.has(word)) || hasVoiceLength(audio);
+}
+
+const PAUSE =
+  "(pausa|pausar|pause|para|pare|parar|espera|espere|esperar|pera|perai|segura|(da|faz|faca) uma pausa|(so )?um (momento|minuto|minutinho|segundo|instante|pouco|pouquinho))";
+const AROUND =
+  "(ei|oi|sombra|agora|ai|entao|ta|ok|por favor|pode|poderia|voce|eu|quero|a|essa|historia|conversa|leitura|de falar|de ler|de contar|ja volto)";
+const PAUSE_REQUEST = new RegExp(
+  `^(${AROUND} )*${PAUSE}( (${AROUND}|${PAUSE}))*$`,
+);
+
+/** Whether the person only wants a pause, and says nothing else. */
+export function asksForPause(text: string): boolean {
+  const clean = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  return PAUSE_REQUEST.test(clean);
 }
