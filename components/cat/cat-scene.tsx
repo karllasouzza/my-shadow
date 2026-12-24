@@ -7,14 +7,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Polygon } from "react-native-svg";
 import { CatCanvas } from "./cat-canvas";
 import { CatFigure, type CatPose } from "./cat-figure";
-import { TALL_GRASS } from "./cat-framing";
+import { HAS_TALL_GRASS, TALL_GRASS } from "./cat-framing";
 
 const SCENE_HEIGHT = 300;
 const CAT_HEIGHT = 205;
 /** Wider than most phones: the left side, which is only ground, gets cut. */
 const GRASS_WIDTH = 480;
-/** The heaviest scene of the cat. Turn it off here if phones cannot take it. */
-const HAS_TALL_GRASS = true;
 
 // Four window panes, slanted like light falling on the wall.
 const PANES = [
