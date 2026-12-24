@@ -6,14 +6,16 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { runChecks, runReopened, runSession, type Emit } from "./scenarios";
+import { runVoice } from "./voice-scenarios";
 
 const PAUSE_MS = 3000;
 
 /** Opened by scripts/perf/android.mjs, which reads the events in the log. */
 export function PerfScreen() {
-  const { step, model } = useLocalSearchParams<{
-    step: "session" | "reopened" | "checks";
+  const { step, model, folder } = useLocalSearchParams<{
+    step: "session" | "reopened" | "checks" | "voice";
     model: string;
+    folder?: string;
   }>();
   const [status, setStatus] = useState("Medindo…");
 
@@ -37,18 +39,20 @@ export function PerfScreen() {
       const ms = Date.now() - start;
       emit({ event: "loaded", ms, config: loaded.data.config });
 
-      await steps[step]({
-        engine,
-        emit,
-        tools: [webSearchDefinition],
-        pause: () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS)),
-      });
+      const pause = () =>
+        new Promise<void>((resolve) => setTimeout(resolve, PAUSE_MS));
+      if (step === "voice") {
+        await runVoice({ engine, emit, folder: folder!, pause });
+      } else {
+        const tools = [webSearchDefinition];
+        await steps[step]({ engine, emit, tools, pause });
+      }
       emit({ event: "done" });
     };
     run().catch((error: Error) =>
       emit({ event: "error", message: error.message }),
     );
-  }, [step, model]);
+  }, [step, model, folder]);
 
   return (
     <View className="flex-1 bg-background p-6 justify-center">
