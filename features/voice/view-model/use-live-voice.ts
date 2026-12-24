@@ -1,6 +1,9 @@
+import type { ChatMessage } from "@/database/chat/types";
 import {
   asksForStory,
+  findRepetition,
   STORY_OPENING,
+  toStoryMessages,
 } from "@/features/voice/model/story-request";
 import chatState$ from "@/database/chat";
 import { createChatMessage } from "@/features/chat/model/chat-message";
@@ -59,6 +62,9 @@ async function waitForEngine(signal: AbortSignal): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, ENGINE_POLL_MS));
   }
 }
+
+const lastAnswer = (history: readonly ChatMessage[]) =>
+  history.findLast(({ role }) => role === "assistant")?.content;
 
 interface LiveVoiceOptions {
   conversationId: string | null;
@@ -119,23 +125,42 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         id,
         cutRef.current.id === id ? cutRef.current.messages : 0,
       );
+      const enough = new AbortController();
+      const stop = () => enough.abort();
+      signal.addEventListener("abort", stop);
+      if (signal.aborted) stop();
+
       let written = "";
-      const result = await engine.generate(toVoiceMessages(prompt, question), {
-        conversationId: voiceCacheId(id),
-        history: toVoiceMessages(history, question),
-        enableThinking: false,
-        maxTokens: -1,
-        isLongReply: isStory,
-        abortSignal: signal,
-        onEvent: (event) => {
-          if (event.type === "context") {
-            cutRef.current = { id, messages: event.cutMessages };
-          }
-          if (event.type !== "text" || signal.aborted) return;
-          written += event.token;
-          onText(written);
+      const result = await engine.generate(
+        isStory
+          ? toStoryMessages(text, lastAnswer(history))
+          : toVoiceMessages(prompt, question),
+        {
+          ...(isStory
+            ? { isLongReply: true }
+            : {
+                conversationId: voiceCacheId(id),
+                history: toVoiceMessages(history, question),
+              }),
+          enableThinking: false,
+          maxTokens: -1,
+          abortSignal: enough.signal,
+          onEvent: (event) => {
+            if (event.type === "context" && !isStory) {
+              cutRef.current = { id, messages: event.cutMessages };
+            }
+            if (event.type !== "text" || enough.signal.aborted) return;
+            written += event.token;
+            const repeatedAt = findRepetition(written);
+            if (repeatedAt !== null) {
+              written = written.slice(0, repeatedAt);
+              stop();
+            }
+            onText(written);
+          },
         },
-      });
+      );
+      signal.removeEventListener("abort", stop);
 
       if (!written && result.success && result.data.text && !signal.aborted) {
         written = result.data.text;
@@ -144,7 +169,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       if (written.trim()) {
         addMessage(id, {
           ...createChatMessage("assistant", written.trim(), undefined, modelId),
-          ...(memoryIds.length > 0 && { memoryIds }),
+          ...(memoryIds.length > 0 && !isStory && { memoryIds }),
         });
       }
       return result.success || written.trim()
