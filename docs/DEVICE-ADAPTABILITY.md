@@ -7,7 +7,7 @@ O sistema classifica dispositivos em três tiers:
 ### High Tier
 - RAM: 8GB+
 - CPU: 6+ cores
-- GPU: Sim (iOS Metal)
+- GPU: Sim (Metal no iOS, OpenCL no Android)
 - Config: n_ctx=4096, thinking habilitado
 - Limite: 2 modelos concorrentes, maxContextWindow=8192
 
@@ -25,6 +25,11 @@ O sistema classifica dispositivos em três tiers:
 
 ## Configurações por Tier
 
+O motor de texto escolhe `n_ctx`, `n_batch` e o tipo de cache pela memória livre
+no momento do carregamento (`calculateRamTier()`: menos de 4 GB, menos de 7 GB,
+7 GB ou mais). A tabela abaixo é a recomendação pela categoria do aparelho
+(`getRecommendedConfig()`), usada pelo validador de modelos.
+
 | Config        | Low  | Mid  | High |
 |---------------|------|------|------|
 | n_ctx         | 1024 | 2048 | 4096 |
@@ -36,18 +41,17 @@ O sistema classifica dispositivos em três tiers:
 
 ## Detecção de CPU
 
-O sistema detecta cores da CPU baseado na memória total:
+O sistema estima os cores da CPU pelo modelo do aparelho (iOS) ou pela memória total (Android):
 
 ### iOS
-- 8GB+ RAM → 6 cores
-- 4GB+ RAM → 4 cores
-- <4GB RAM → 2 cores
+- Aparelho de 64 bits → 6 cores
+- Outros → 4 cores
 
 ### Android
 - 8GB+ RAM → 8 cores
 - 6GB+ RAM → 6 cores
 - 4GB+ RAM → 4 cores
-- <4GB RAM → 2 cores
+- <4GB RAM → 4 cores
 
 ## Buffer de Memória
 

@@ -18,13 +18,9 @@
 **Causa:** Dispositivo de baixa performance
 **Solução:** Usar modelo quantizado (q4_0)
 
-### Erro BUSY ao carregar modelo
-**Causa:** Modelo já está sendo carregado
-**Solução:** Aguardar carregamento atual terminar
-
-### Contexto permanentemente reduzido
-**Causa:** Depois de uma falta de memória na geração, o modelo é recarregado com metade do contexto e continua assim
-**Solução:** Descarregar e carregar o modelo de novo. No código, `recoverFromOOMDegradation()` recarrega com o contexto original, mas o app ainda não chama essa função
+### Contexto reduzido depois de faltar memória
+**Causa:** O modelo foi recarregado com contexto menor para conseguir responder
+**Solução:** Descarregar e carregar o modelo de novo restaura o contexto original
 
 ## Debug
 
@@ -43,12 +39,11 @@ O app coleta métricas de performance:
 
 | Código | Significado |
 |--------|-------------|
-| NOT_READY | Nenhum modelo carregado |
-| EMPTY | Resposta vazia do modelo |
+| MODEL_NOT_LOADED | Nenhum modelo carregado |
+| OOM | Faltou memória durante a geração |
 | INSUFFICIENT_MEMORY | Memória insuficiente |
 | GENERATION_FAILED | Falha na geração |
 | VALIDATION_ERROR | Configuração inválida |
-| BUSY | Modelo já está sendo carregado |
 | ABORTED | Geração cancelada |
 | STORAGE_ERROR | Erro de armazenamento |
 | NOT_FOUND | Modelo não encontrado |
