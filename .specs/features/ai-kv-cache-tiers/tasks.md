@@ -9,7 +9,8 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 ---
 
 **Design**: `.specs/features/ai-kv-cache-tiers/design.md`
-**Status**: Draft
+**Status**: In Progress
+**Início sem aprovação da lista**: a Karlla pediu "dispare a implementação" e aprovou a spec ("perfeito, aprovo"), mas ainda não comentou esta lista. O trabalho começou por ser local e fácil de desfazer. A linha de aprovação fica em branco até ela responder.
 **Build**: `npx tsc --noEmit`
 **Run unit**: `env -u CLAUDECODE bun test --isolate tests/unit/shared/ai tests/unit/features tests/unit/perf`
 **Run android**: `cd android && ./gradlew :ai-native:testReleaseUnitTest`
@@ -93,9 +94,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] `node_modules/llama.rn` em 0.13.0 com as bibliotecas Android baixadas
-- [ ] Tipos sem erro e nenhum teste novo falhando
-- [ ] Gate `build` passa sem falhas novas
+- [x] `node_modules/llama.rn` em 0.13.0 com as bibliotecas Android baixadas
+- [x] Tipos sem erro e nenhum teste novo falhando
+- [x] Gate `build` passa sem falhas novas
 
 **Tests**: none
 **Gate**: build
