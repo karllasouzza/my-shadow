@@ -7,8 +7,11 @@ import type { UseVoiceInputResult } from "@/features/chat/view-model/hooks/useVo
 import { useVoiceInput } from "@/features/chat/view-model/hooks/useVoiceInput";
 import { cn } from "@/lib/utils";
 import { AudioLines } from "lucide-react-native";
+import { router } from "expo-router";
 import React from "react";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
+import { ChatCat, type ChatActivity } from "./chat-cat";
+import { NoModelPrompt } from "./no-model-prompt";
 import QuickActions from "./quick-actions";
 import { RecordingIndicator } from "./recording-indicator";
 import { SendButton } from "./send-button";
@@ -25,6 +28,8 @@ interface ChatBottomBarProps {
   isModelLoading?: boolean;
   className?: string;
 
+  /** What the answer being written is doing now. */
+  answerActivity?: ChatActivity;
   /** Opens the live voice conversation. */
   onVoiceConversation: () => void;
 
@@ -48,6 +53,7 @@ function ChatBottomBar({
   className,
 
   isModelLoading,
+  answerActivity,
   onVoiceConversation,
 
   voiceInput: voiceInputProp,
@@ -55,10 +61,11 @@ function ChatBottomBar({
 }: ChatBottomBarProps) {
   const internalVoiceInput = useVoiceInput({
     onTranscriptReady: (text) => {
+      // Written in the field and not sent, so the person can check it first.
       onChangeText(text);
-      onSend();
     },
-    onNavigateToModelDownload: onNavigateToModelDownload ?? (() => {}),
+    onNavigateToModelDownload:
+      onNavigateToModelDownload ?? (() => router.push("/models")),
   });
 
   const voiceInput = voiceInputProp ?? internalVoiceInput;
@@ -69,19 +76,32 @@ function ChatBottomBar({
     recordingDurationSeconds,
     isCancelPreview,
     errorMessage,
+    noModelPromptVisible,
     onTap,
+    confirmModelDownload,
+    dismissNoModelPrompt,
   } = voiceInput;
 
   const isRecording = voiceStatus === "recording";
   const isProcessing = voiceStatus === "processing";
+  const isPreparing = voiceStatus === "preparing";
+  const isVoiceBusy = isPreparing || isRecording || isProcessing;
   const showVoiceButton =
-    value.trim().length === 0 && !isRecording && !isProcessing && !isGenerating;
+    value.trim().length === 0 && !isVoiceBusy && !isGenerating;
   const isDisabled = !isModelReady || isGenerating || !value.trim();
 
   const handleSend = () => {
     if (isDisabled) return;
     onSend();
   };
+
+  const activity: ChatActivity = isGenerating
+    ? (answerActivity ?? "thinking")
+    : isRecording
+      ? "listening"
+      : value
+        ? "reading"
+        : "resting";
 
   return (
     <View className={cn("flex gap-3 bg-transparent p-3 w-full", className)}>
@@ -90,6 +110,7 @@ function ChatBottomBar({
       )}
 
       <View className="flex bg-transparent p-0 w-full">
+        {hasContent && <ChatCat activity={activity} />}
         <View className="bg-card p-1.5 pl-4 border border-border rounded-3xl">
           <View className="flex-row items-end gap-1">
             {/* Text Input — shows partial transcript (italic/dimmed) while recording */}
@@ -99,17 +120,23 @@ function ChatBottomBar({
               minHeight={24}
               placeholder={
                 isGenerating
-                  ? "Aguardando resposta..."
-                  : !isModelReady
-                    ? isModelLoading
-                      ? "Preparando o modelo…"
-                      : "Escolha um modelo"
-                    : "Escreva para a Sombra"
+                  ? "Aguardando resposta…"
+                  : isPreparing
+                    ? "Preparando a escuta…"
+                    : isRecording
+                      ? "Pode falar"
+                      : isProcessing
+                        ? "Entendendo o que você disse…"
+                        : !isModelReady
+                          ? isModelLoading
+                            ? "Preparando o modelo…"
+                            : "Escolha um modelo"
+                          : "Escreva para a Sombra"
               }
               placeholderTextColor={
                 Platform.OS === "ios" ? "#5C5870" : undefined
               }
-              editable={isModelReady && !isGenerating && !isRecording}
+              editable={isModelReady && !isGenerating && !isVoiceBusy}
               onSubmitEditing={handleSend}
               returnKeyType="send"
               accessibilityLabel="Campo de mensagem do chat"
@@ -118,7 +145,7 @@ function ChatBottomBar({
                 isRecording && "italic opacity-60",
               )}
             />
-            {showVoiceButton || isRecording || isProcessing ? (
+            {showVoiceButton || isVoiceBusy ? (
               <VoiceInputButton
                 status={voiceStatus}
                 isCancelPreview={isCancelPreview}
@@ -145,7 +172,7 @@ function ChatBottomBar({
           </View>
           {/* Recording status row: duration + cancel hint + indicator */}
           {isRecording && (
-            <View className="flex-row items-center gap-2 pt-1">
+            <View className="flex-row items-center gap-2 pb-2">
               <RecordingIndicator
                 visible={isRecording}
                 cancelPreview={isCancelPreview}
@@ -153,37 +180,26 @@ function ChatBottomBar({
               <Text className="text-muted-foreground text-xs">
                 {`Gravando… ${formatDuration(recordingDurationSeconds)}`}
               </Text>
-              <Text className="ml-auto text-muted-foreground text-xs">
-                ← Deslize para cancelar
-              </Text>
-            </View>
-          )}
-
-          {/* Processing indicator */}
-          {isProcessing && (
-            <View className="flex-row items-center gap-2 pt-1">
-              <ActivityIndicator size="small" />
-              <Text className="text-muted-foreground text-xs">
-                Processando…
+              <Text className="ml-auto mr-2 text-muted-foreground text-xs">
+                Toque no quadrado para terminar
               </Text>
             </View>
           )}
 
           {/* Inline error message */}
           {errorMessage !== null && (
-            <Text className="pt-1 text-destructive text-xs">
+            <Text className="pb-2 text-destructive text-sm">
               {errorMessage}
             </Text>
           )}
         </View>
       </View>
 
-      {/* No-model prompt (AlertDialog) */}
-      {/* <NoModelPrompt
+      <NoModelPrompt
         visible={noModelPromptVisible}
         onConfirm={confirmModelDownload}
         onDismiss={dismissNoModelPrompt}
-      /> */}
+      />
     </View>
   );
 }

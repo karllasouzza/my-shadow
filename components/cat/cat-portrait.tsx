@@ -7,6 +7,8 @@ import {
   HAS_TALL_GRASS,
   PORTRAIT,
   TALL_GRASS_CENTERED,
+  WITH_BOX,
+  WITH_YARN,
   type CatCamera,
 } from "./cat-framing";
 import type { CatState } from "./cat-stage";
@@ -32,6 +34,16 @@ const MOODS = {
     state: "falando",
     camera: PORTRAIT,
   },
+  playing: {
+    source: require("@/assets/images/cat/portrait-playing.webp"),
+    state: "pensando",
+    camera: WITH_YARN,
+  },
+  searching: {
+    source: require("@/assets/images/cat/portrait-searching.webp"),
+    state: "pesquisando",
+    camera: WITH_BOX,
+  },
   /** Resting: a walk in the tall grass, or a nap where that is turned off. */
   resting: {
     source: require("@/assets/images/cat/portrait-asleep.webp"),
@@ -48,13 +60,19 @@ export type CatMood = keyof typeof MOODS;
 interface CatPortraitProps {
   mood: CatMood;
   height: number;
+  /** False keeps the still image, for when the phone is too busy. */
+  animated?: boolean;
 }
 
 /**
  * The cat up close, as wide as its parent, for conversations: the face shows
  * who is speaking. It is cut at the bottom, so something must stand in front.
  */
-export function CatPortrait({ mood, height }: CatPortraitProps) {
+export function CatPortrait({
+  mood,
+  height,
+  animated = true,
+}: CatPortraitProps) {
   const [isMoving, setIsMoving] = useState(false);
   const { source, state, camera } = MOODS[mood];
 
@@ -65,7 +83,13 @@ export function CatPortrait({ mood, height }: CatPortraitProps) {
         style={{ width: "100%", height: "100%", opacity: isMoving ? 0 : 1 }}
         contentFit="cover"
       />
-      <CatCanvas state={state} camera={camera} onVisibleChange={setIsMoving} />
+      {animated && (
+        <CatCanvas
+          state={state}
+          camera={camera}
+          onVisibleChange={setIsMoving}
+        />
+      )}
     </View>
   );
 }

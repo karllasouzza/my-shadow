@@ -165,6 +165,8 @@ export const MessagesList = observer(function MessagesList({
           paddingTop: 24,
           paddingBottom: 8,
         }}
+        // Follows the answer as it grows, unless the person scrolled up.
+        maintainScrollAtEnd
         onScroll={handleScroll}
         scrollEventThrottle={16}
         style={{ flex: 1 }}
