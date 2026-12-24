@@ -301,4 +301,25 @@ describe("microphone", () => {
     await silence(1);
     expect(turn).toBeNull();
   });
+
+  it("fecha quando a conversa para enquanto ele abre (INT-09)", async () => {
+    let finishOpening = (_: () => void) => {};
+    let closed = 0;
+    const run = new AbortController();
+    const turn = createEars(
+      transcribe,
+      () => {},
+      () => new Promise((resolve) => (finishOpening = resolve)),
+    ).listen({
+      signal: run.signal,
+      finish: new AbortController().signal,
+      onSpeechStart() {},
+      onNoise() {},
+      keepOpen: true,
+    });
+    run.abort();
+    finishOpening(() => closed++);
+    expect(await turn).toBeNull();
+    expect(closed).toBe(1);
+  });
 });

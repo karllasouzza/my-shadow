@@ -98,6 +98,10 @@ export function createEars(
     closeAudio?.();
     closeAudio = null;
   };
+  const closeWith = (signal: AbortSignal) => {
+    signal.removeEventListener("abort", close);
+    close();
+  };
 
   async function listen({
     signal,
@@ -226,7 +230,7 @@ export function createEars(
       signal.removeEventListener("abort", onAbort);
       finish.removeEventListener("abort", onFinish);
       receive = null;
-      if (!keepOpen || signal.aborted) close();
+      if (!keepOpen || signal.aborted) closeWith(signal);
       onLevel(0);
       if (!paused && guess) (guess as Guess).isWhole = false;
       roomNoise = detector.roomNoise;

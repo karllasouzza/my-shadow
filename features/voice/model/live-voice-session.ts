@@ -258,7 +258,8 @@ export class LiveVoiceSession {
   ): Promise<Int16Array | null | "failed"> {
     const finish = new AbortController();
     this.finish = finish;
-    let { heard, reply } = this.state;
+    /** What was on the screen before the words of this turn. */
+    let before: Partial<VoiceState> = {};
     try {
       return await this.deps.listen({
         signal,
@@ -267,7 +268,7 @@ export class LiveVoiceSession {
         isBusy: () => this.isTalking,
         onSpeechStart: () => {
           if (signal.aborted) return;
-          ({ heard, reply } = this.state);
+          before = {};
           if (this.isTalking) {
             this.isHeld = true;
             this.deps.overlap?.hold();
@@ -277,7 +278,7 @@ export class LiveVoiceSession {
         onNoise: () => {
           if (signal.aborted) return;
           if (this.isHeld) this.release();
-          else this.update({ phase: "listening", heard, reply });
+          else this.update({ phase: "listening", ...before });
         },
         onText: (text) => {
           if (signal.aborted) return;
@@ -285,6 +286,8 @@ export class LiveVoiceSession {
             if (!isInterruption(text)) return;
             this.interrupt();
           }
+          const { heard, reply } = this.state;
+          before = { heard, reply, ...before };
           this.update({ heard: text, reply: "" });
         },
       });
