@@ -111,6 +111,9 @@ describe("conversationFileName", () => {
     expect(conversationFileName('Eu/ela: "o quê?"', now)).toBe(
       "Eu ela o quê 2026-12-24.txt",
     );
+    expect(conversationFileName("Me dê três ide...", now)).toBe(
+      "Me dê três ide 2026-12-24.txt",
+    );
     expect(conversationFileName("...", now)).toBe("Conversa 2026-12-24.txt");
     expect([...conversationFileName("🐈".repeat(80), now)]).toHaveLength(75);
   });
