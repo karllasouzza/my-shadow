@@ -3,6 +3,9 @@ import { requireOptionalNativeModule } from "expo";
 interface AiNativeModule {
   getAvailableMemory(): number | null;
   getCpuMaxFrequencies(): number[];
+  encryptFile(source: string, target: string, header: string): Promise<void>;
+  decryptFile(source: string, target: string): Promise<string>;
+  readFileHeader(source: string): Promise<string>;
 }
 
 /** Null on iOS, on the web and in tests, where the module does not exist. */
@@ -17,3 +20,12 @@ export function getAvailableMemory(): number | null {
 export function getCpuMaxFrequencies(): number[] {
   return native?.getCpuMaxFrequencies() ?? [];
 }
+
+/**
+ * Encrypts whole files with a key kept in the Android Keystore. Paths have no
+ * `file://`. Null where the module does not exist, such as iOS.
+ */
+export const fileVault: Pick<
+  AiNativeModule,
+  "encryptFile" | "decryptFile" | "readFileHeader"
+> | null = native;

@@ -13,7 +13,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 **Início sem aprovação da lista**: a Karlla pediu "dispare a implementação" e aprovou a spec ("perfeito, aprovo"), mas ainda não comentou esta lista. O trabalho começou por ser local e fácil de desfazer. A linha de aprovação fica em branco até ela responder.
 **Build**: `npx tsc --noEmit`
 **Run unit**: `env -u CLAUDECODE bun test --isolate tests/unit/shared/ai tests/unit/features tests/unit/perf`
-**Run android**: `cd android && ./gradlew :ai-native:testReleaseUnitTest`
+**Run android**: `cd android && ./gradlew :ai-native:testReleaseUnitTest --rerun`
 **Run perf**: `bun run perf:check`
 
 ---
@@ -243,9 +243,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Ida e volta devolve bytes iguais em arquivos de 0, 1 e 64 MB
-- [ ] Bloco alterado, trocado ou faltando é recusado
-- [ ] Gate `full` passa sem falhas novas
+- [x] Ida e volta devolve bytes iguais em arquivos de 0, 1 e 64 MB
+- [x] Bloco alterado, trocado ou faltando é recusado
+- [x] Gate `full` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: full

@@ -287,11 +287,11 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | KVT-30 | P1: Retomar conversas | T10 | In Tasks |
 | KVT-31 | P1: Retomar conversas | T9 | In Tasks |
 | KVT-32 | P1: Retomar conversas | T9 | In Tasks |
-| KVT-33 | P1: Retomar conversas | T8 | In Tasks |
+| KVT-33 | P1: Retomar conversas | T8 | Implementing |
 | KVT-34 | P1: Retomar conversas | T9 | In Tasks |
 | KVT-35 | P1: Retomar conversas | T9 | In Tasks |
 | KVT-36 | P1: Retomar conversas | T9 | In Tasks |
-| KVT-37 | P1: Privacidade do cache | T8 | In Tasks |
+| KVT-37 | P1: Privacidade do cache | T8 | Implementing |
 | KVT-38 | P1: Privacidade do cache | T9 | In Tasks |
 | KVT-39 | P1: Privacidade do cache | T9 | In Tasks |
 | KVT-40 | P1: Privacidade do cache | T12 | In Tasks |
