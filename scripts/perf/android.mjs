@@ -1,4 +1,4 @@
-// bun run perf:android [--rounds 3] [--out report.json] [--model file.gguf] [--voice]
+// bun run perf:android [--rounds 3] [--out report.json] [--model file.gguf] [--voice] [--cat]
 //
 // Measures the test version of the app on the connected phone. It never opens,
 // changes or reads the real app; it only confirms that it stayed the same.
@@ -22,6 +22,7 @@ const { values: options } = parseArgs({
     out: { type: "string", default: "perf-android.json" },
     model: { type: "string" },
     voice: { type: "boolean" },
+    cat: { type: "boolean" },
   },
 });
 const rounds = Number(options.rounds);
@@ -78,7 +79,7 @@ async function run(step, onEvent) {
   );
   const timeout = setTimeout(() => log.kill(), STEP_TIMEOUT_MS);
   try {
-    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}&folder=${encodeURIComponent(PHONE_FOLDER)}`;
+    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}&folder=${encodeURIComponent(PHONE_FOLDER)}&cat=${options.cat ? 1 : 0}`;
     shell(`am start -a android.intent.action.VIEW -d '${link}' ${PACKAGE}`);
     for await (const line of createInterface({ input: log.stdout })) {
       const json = line.match(/PERF (\{.*\})/)?.[1];

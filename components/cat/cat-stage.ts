@@ -143,6 +143,9 @@ export async function createCatStage(
   { camera: framing, state, shadowColor, pixelRatio }: CatStageOptions,
 ): Promise<CatStage> {
   const [catFile, propsFile] = await readModels();
+  // three.js asks for the browser name, which React Native does not have.
+  const browser = globalThis.navigator as { userAgent?: string } | undefined;
+  if (browser && browser.userAgent === undefined) browser.userAgent = "";
   const loader = new GLTFLoader();
   const [{ scene: cat }, { scene: props }] = await Promise.all([
     loader.parseAsync(catFile, ""),
