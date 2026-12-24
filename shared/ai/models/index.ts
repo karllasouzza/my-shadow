@@ -15,12 +15,15 @@ export {
 export { ensureModelsDirectory, getModelPath } from "./paths";
 export type * from "./types";
 export {
+  COMPACT_LISTENING_BYTES,
+  downloadCompactListening,
   downloadVoicePack,
   getListeningModel,
   getVoicePath,
+  isCompactListeningDownloaded,
   isVoicePackDownloaded,
+  removeCompactListening,
   removeVoicePack,
-  setTrialListening,
   VOICE_PACK_BYTES,
   VOICE_PACK_FILES,
 } from "./voice-pack";

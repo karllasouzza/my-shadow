@@ -22,7 +22,7 @@ export type Listening = "full" | "light";
 const MB = 1024 ** 2;
 /** Peaks measured on a Snapdragon 695 with 12 seconds of speech. */
 const LISTENING_BYTES = 810 * MB;
-const TRIAL_LISTENING_BYTES = 310 * MB;
+const COMPACT_LISTENING_BYTES = 310 * MB;
 const SPEAKING_BYTES = 280 * MB;
 /** Left for the rest of the phone, so Android does not close the app. */
 const SPARE_BYTES = 400 * MB;
@@ -30,7 +30,7 @@ const SPARE_BYTES = 400 * MB;
 const THREADS = 2;
 
 let listening: Listening | null = null;
-let isTrialOpen = false;
+let isCompactOpen = false;
 let ownsWhisper = false;
 let canSpeak = false;
 let isConversationOpen = false;
@@ -96,18 +96,19 @@ export function loadSpeaking(): Promise<Result<void>> {
 async function openListening(neededLater: number): Promise<Listening | null> {
   if (listening) return listening;
   const available = getAvailableMemory() ?? 0;
-  const { path, isTrial } = getListeningModel();
-  const needed = isTrial ? TRIAL_LISTENING_BYTES : LISTENING_BYTES;
+  const model = getListeningModel();
+  const isCompact = model?.isCompact ?? false;
+  const needed = isCompact ? COMPACT_LISTENING_BYTES : LISTENING_BYTES;
   const isFull =
-    isVoicePackDownloaded() && available >= needed + neededLater + SPARE_BYTES;
-  aiInfo("SPEECH:load", `full=${isFull}`, { available, isTrial });
+    model !== null && available >= needed + neededLater + SPARE_BYTES;
+  aiInfo("SPEECH:load", `full=${isFull}`, { available, isCompact });
   if (isFull) {
-    await native().loadListening(path, THREADS);
+    await native().loadListening(model.path, THREADS);
   } else if (!(await loadWhisper())) {
     return null;
   }
   listening = isFull ? "full" : "light";
-  isTrialOpen = isFull && isTrial;
+  isCompactOpen = isFull && isCompact;
   return listening;
 }
 
@@ -147,7 +148,7 @@ export function loadListening(): Promise<Result<Listening>> {
     try {
       const opened = await openListening(0);
       if (opened) return ok(opened);
-      return isVoicePackDownloaded()
+      return getListeningModel()
         ? notEnoughMemory()
         : fail("NOT_READY", "A escuta ainda não foi baixada.");
     } catch (error) {
@@ -169,9 +170,9 @@ export function releaseSpeech(): Promise<void> {
   return inOrder(free);
 }
 
-/** The model in test writes a period even where the sentence goes on. */
+/** The compact model writes a period even where the sentence goes on. */
 export function hasReliablePeriods(): boolean {
-  return !isTrialOpen;
+  return !isCompactOpen;
 }
 
 /** Takes 16-bit mono audio at 16 kHz, which never leaves the memory. */

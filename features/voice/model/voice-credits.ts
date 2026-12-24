@@ -35,6 +35,14 @@ export const VOICE_CREDITS: readonly VoiceCredit[] = [
     license: "CC BY 4.0",
     licenseUrl: "https://creativecommons.org/licenses/by/4.0/deed.pt-br",
   },
+  {
+    name: "FastConformer Hybrid Large PC (português)",
+    author: "NVIDIA",
+    role: "Entende o que você fala, quando a escuta leve está baixada",
+    changes: INT8_CHANGE,
+    license: "CC BY-NC 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br",
+  },
 ];
 
 /** Shown wherever the voice is downloaded, before the download starts. */

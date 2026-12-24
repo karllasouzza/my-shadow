@@ -552,10 +552,10 @@ Proof: run unit | (pass) dictation > mostra o texto enquanto a pessoa fala, e en
 **C62** - Com o Whisper, o texto só aparece no fim (VOZ-62)
 Proof: run unit | (pass) dictation > não mostra ao vivo com o Whisper, que é lento
 
-**C63** - O download nunca traz a escuta em teste (VOZ-63)
-Proof: run unit | (pass) voice-pack > o download nunca traz a escuta em teste
+**C63** - A escuta leve é um download à parte e escuta no lugar da maior (VOZ-63)
+Proof: run unit | (pass) voice-pack > a escuta leve é baixada à parte e escuta no lugar da maior
 
-**C64** - Com a escuta em teste, o app espera o silêncio inteiro (VOZ-64)
+**C64** - Com a escuta leve, o app espera o silêncio inteiro (VOZ-64)
 Proof: run unit | (pass) microphone > espera o silêncio inteiro quando o ponto final não é confiável
 
 **C65** - A tela mostra a linha que está sendo dita e a próxima (VOZ-65)
