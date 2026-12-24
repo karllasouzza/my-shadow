@@ -38,7 +38,12 @@ export function AbilitySwitch({ ability }: { ability: Ability }) {
   const change = async (checked: boolean) => {
     setIsChanging(true);
     try {
-      await setAbility(ability, checked);
+      const isOn = await setAbility(ability, checked);
+      if (checked && !isOn) {
+        toast.info(
+          "Continua desligado: o acesso aos arquivos não foi ligado nos ajustes do Android.",
+        );
+      }
     } catch {
       toast.error("Não consegui abrir os ajustes do Android.");
     }
