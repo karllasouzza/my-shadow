@@ -1,6 +1,8 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { LlamaContext, TokenData } from "llama.rn";
-mock.module("@/shared/random-id", () => ({ generateUUID: () => "00000000-0000" }));
+mock.module("@/shared/random-id", () => ({
+  generateUUID: () => "00000000-0000",
+}));
 
 mock.module("@/shared/ai/log", () => ({ aiDebug() {}, aiInfo() {} }));
 const { runStream } = await import("@/shared/ai/text-generation/stream");

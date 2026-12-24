@@ -63,6 +63,22 @@ export function createStreamConfig(
   return streamConfig;
 }
 
+/** Size of the prompt exactly as the model will receive it. */
+export async function countPromptTokens(
+  context: LlamaContext,
+  messages: readonly Message[],
+  options: GenerateOptions,
+  toolDefinitions?: unknown[],
+): Promise<number> {
+  const params = createStreamConfig(messages, options, {}, toolDefinitions);
+  const { prompt } = await context.getFormattedChat(
+    params.messages as Parameters<LlamaContext["getFormattedChat"]>[0],
+    null,
+    params,
+  );
+  return (await context.tokenize(prompt)).tokens.length;
+}
+
 export function processTokenChunk(
   tokenData: TokenData,
   accumulator: StreamAccumulator,
@@ -120,7 +136,10 @@ export function collectOutput(
     ? {
         promptTokens: raw.prompt_n,
         // raw.cache_n counts the whole cache here, new tokens included
-        cachedTokens: Math.max(0, (result.tokens_evaluated ?? 0) - raw.prompt_n),
+        cachedTokens: Math.max(
+          0,
+          (result.tokens_evaluated ?? 0) - raw.prompt_n,
+        ),
         generatedTokens: raw.predicted_n,
         totalMs: raw.predicted_ms + raw.prompt_ms,
         tokensPerSecond: raw.predicted_ms
