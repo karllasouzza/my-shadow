@@ -170,3 +170,40 @@ index 4b131d47967c6ddbdca1108f036803a05778fe08..318d115fabed00b763fde9ed7f2381ce
    headerText: {
      fontWeight: '600'
    }
+diff --git a/lib/module/index.js b/lib/module/index.js
+index 9d5bd6a..f58b52c 100644
+--- a/lib/module/index.js
++++ b/lib/module/index.js
+@@ -26,7 +26,7 @@ export function MarkdownStream({
+ }) {
+   const stream = useMarkdownStream({
+     source,
+-    initialValue: initialValue ?? content ?? '',
++    initialValue: initialValue ?? '',
+     autoStart,
+     onChunk,
+     onEnd,
+@@ -34,11 +34,6 @@ export function MarkdownStream({
+     revealMode,
+     revealDelay
+   });
+-  useEffect(() => {
+-    if (typeof content === 'string') {
+-      stream.setContent(content);
+-    }
+-  }, [content, stream]);
+   const hasNotifiedReadyRef = useRef(false);
+   useEffect(() => {
+     if (onReady && !hasNotifiedReadyRef.current) {
+@@ -59,7 +54,10 @@ export function MarkdownStream({
+       stream.stop();
+     }
+   }, [shouldStop, stream]);
+-  const ast = useMemo(() => parseMarkdown(stream.content), [stream.content]);
++  // Drawn straight from the prop: a copy in the state is set in an effect, and
++  // React closes the app when words arrive faster than those effects run
++  const text = content ?? stream.content;
++  const ast = useMemo(() => parseMarkdown(text), [text]);
+   const themePreference = useMemo(() => {
+     if (!textColor && !mutedTextColor) {
+       return theme;
