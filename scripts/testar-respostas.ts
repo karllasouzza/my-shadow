@@ -39,19 +39,17 @@ mock.module("@/shared/ai/log", () => ({
 
 const { createFileTools } =
   await import("@/shared/ai/tools/handlers/device-files");
-const tools = createFileTools(
-  {
-    list: async () =>
-      Object.keys(FILES).map((name) => ({
-        id: name,
-        name,
-        folder: "Download",
-        modifiedAt: 0,
-      })),
-    readText: async (id) => ({ text: FILES[id], truncated: false }),
-  },
-  () => true,
-);
+const tools = createFileTools({
+  list: async () =>
+    Object.keys(FILES).map((name) => ({
+      id: name,
+      name,
+      folder: "Download",
+      modifiedAt: 0,
+    })),
+  readText: async (id) => ({ text: FILES[id], truncated: false }),
+});
+mock.module("@/shared/abilities", () => ({ isAbilityOn: () => true }));
 mock.module("@/features/chat/model/chat-tools", () => ({
   canReadFiles: true,
   runChatTool: async (name: string, params: Record<string, unknown>) => {
