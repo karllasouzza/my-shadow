@@ -79,10 +79,10 @@ T11 → T12
 
 **Done when**:
 
-- [ ] Memória livre, PSS e tempo de carga com texto, escuta e fala abertos
-- [ ] Fala gerada enquanto o texto é escrito, com 1 e 2 threads
-- [ ] Se não couber, a escuta mais leve ou um modelo de cada vez entra no design antes de T2
-- [ ] Gate `build` passa sem falhas novas
+- [x] Memória livre, PSS e tempo de carga com texto, escuta e fala abertos
+- [x] Fala gerada enquanto o texto é escrito, com 1 e 2 threads
+- [x] Se não couber, a escuta mais leve ou um modelo de cada vez entra no design antes de T2
+- [x] Gate `build` passa sem falhas novas
 
 **Tests**: none
 **Gate**: build
@@ -143,9 +143,9 @@ T11 → T12
 
 **Done when**:
 
-- [ ] A escolha entre o Parakeet e o Whisper sai da memória livre
-- [ ] A voz escolhida é guardada
-- [ ] Gate `quick` passa sem falhas novas
+- [x] A escolha entre o Parakeet e o Whisper sai da memória livre
+- [x] A voz escolhida é guardada
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
@@ -477,3 +477,4 @@ Proof: run unit | (pass) engine > a voz não substitui o cache do chat
 ## Handoff
 
 **Dispatched:** nada em andamento
+**Settled mid-build:** "sim teremos a parte paga" (Karlla, 24/12/2026): só entram modelos e bibliotecas com uso comercial permitido, então a escuta é o Parakeet

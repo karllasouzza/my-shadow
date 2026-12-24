@@ -66,6 +66,12 @@ const BLOCKERS: Record<
       "Não encontrei neste celular uma voz em português que funcione sem internet. Por enquanto, dá para conversar por escrito.",
     action: "Conversar por escrito",
   },
+  memory: {
+    title: "Falta memória livre",
+    message:
+      "Não há memória livre para conversar por voz. Feche outros apps e tente de novo.",
+    action: "Tentar de novo",
+  },
   "load-failed": {
     title: "Não consegui me preparar",
     message:

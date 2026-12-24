@@ -1,0 +1,36 @@
+Três modelos abertos juntos no POCO 22111317PG (Snapdragon 695, 7,28 GB), 24/12/2026.
+O texto (Qwen3 0.6B, contexto de 3.584) roda no app de teste. A escuta e a fala rodam em um
+programa ao lado, com a mesma biblioteca do app (sherpa-onnx 2.0.4) e 2 threads. Os textos ditos
+nas gravações não são guardados aqui.
+
+MEMÓRIA (PSS, em MB)                         Parakeet    FastConformer
+app com o modelo de texto                    1.155       1.155
+escuta e fala abertas                          846         336
+escuta e fala depois de duas rodadas de uso  1.099         597
+soma dos três                                2.254       1.752      (limite da spec: 2.300)
+livre no celular com os três em uso          1.271       1.681
+livre antes, com o texto aberto              2.249       2.222
+
+TEMPOS (ms), com o texto aberto e parado     Parakeet    FastConformer
+abrir a escuta                               5.202       1.663
+abrir a fala                                 1.268       1.161
+transcrever 3,6 s                              498         182
+transcrever 5,6 s                              813         289
+transcrever 12,2 s                           1.814         733
+gerar "Entendi." (1,4 s de som)                998         998
+gerar uma frase de 4,7 s                     2.546       2.640
+
+FALA GERADA ENQUANTO O TEXTO É LIDO OU ESCRITO (ms)
+                       texto parado    2 threads        1 thread
+1,4 s de som                    998    2.106 e 4.154    3.852 e 2.093
+2,2 s de som                  1.249    1.172 e 4.750    4.092 e 2.034
+4,7 s de som                  2.640    6.363 e 9.652    15.193 e 11.591
+Parte das medidas caiu em momentos em que o texto estava parado, como a de 1.172 ms.
+
+CONCLUSÕES
+- Os três cabem, 46 MB abaixo do limite. Um modelo de texto maior passa dele.
+- O FastConformer é mais leve e errou menos, mas a licença não permite uso comercial, e o app
+  terá uma parte paga. Fica o Parakeet.
+- Escrever e gerar fala ao mesmo tempo deixa a fala de 2 a 4 vezes mais lenta: ela passa a
+  demorar mais para ser gerada do que para ser ouvida. Uma das duas precisa esperar.
+- Usar 1 thread na fala não ajuda.
