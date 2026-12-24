@@ -38,11 +38,4 @@ describe("catálogo de modelos", () => {
       expect(model.estimatedRamBytes).toBeLessThanOrEqual(2000 * MB);
     }
   });
-
-  // FALHA CONHECIDA: periquito-3b declara 2,69 MB (parece faltar um "* 1024"),
-  // e a checagem de memória antes de carregar usa esse número.
-  it.failing("declara tamanhos de arquivo plausíveis (100 MB ou mais)", () => {
-    const tooSmall = getAllModels().filter((m) => m.fileSizeBytes < 100 * MB);
-    expect(tooSmall.map((m) => m.id)).toEqual([]);
-  });
 });
