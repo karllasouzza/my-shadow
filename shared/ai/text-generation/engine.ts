@@ -148,7 +148,7 @@ export class TextEngine {
 
       const context = await initLlama({ model: path, ...config });
 
-      await context.parallel.enable({ n_parallel: 1 });
+      await this.enableParallel(context, config);
       this.state.context = context;
       this.state.modelId = modelId as ModelId;
       this.state.path = path;
@@ -197,7 +197,7 @@ export class TextEngine {
 
       const context = await initLlama({ model: path, ...config });
 
-      await context.parallel.enable({ n_parallel: 1 });
+      await this.enableParallel(context, config);
       this.state.context = context;
       this.state.modelId = modelId as ModelId;
       this.state.path = path;
@@ -217,6 +217,14 @@ export class TextEngine {
       }
       return fail("OOM", "Memória insuficiente para carregar o modelo.", error);
     }
+  }
+
+  /** The default batch is 512, and one above the size of the context closes the app. */
+  private async enableParallel(
+    context: LlamaContext,
+    { n_batch }: ContextConfig,
+  ): Promise<void> {
+    await context.parallel.enable({ n_parallel: 1, n_batch });
   }
 
   private describeLoadedModel(
