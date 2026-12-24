@@ -3,7 +3,7 @@ import { ChatMessage } from "@/database/chat/types";
 import { StreamingIndicator } from "@/features/chat/components/streaming-indicator";
 import { ThinkingSection } from "@/features/chat/components/thinking-section";
 import { getAllModels } from "@/shared/ai/models";
-import { CompletionOutput } from "@/shared/ai/text-generation/types";
+import { CompletionOutput } from "@/shared/ai/text-generation";
 import * as Clipboard from "expo-clipboard";
 import { useMemo } from "react";
 import { Text, View } from "react-native";

@@ -2,7 +2,7 @@ import type { Message } from "./types";
 
 const REPLY_TOKENS = 512;
 
-export interface Fit {
+interface Fit {
   messages: readonly Message[];
   /** Conversation messages left out, counted from the oldest; 0 when all fit. */
   cut: number;

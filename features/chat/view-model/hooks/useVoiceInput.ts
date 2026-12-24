@@ -5,7 +5,7 @@ import { AccessibilityInfo, Linking } from "react-native";
 import {
   startRealtimeTranscription,
   stopRealtimeTranscription,
-} from "@/shared/ai/stt/realtime";
+} from "@/shared/ai/stt";
 import type { AppErrorCode } from "@/shared/utils/app-error";
 import { AudioModule } from "expo-audio";
 

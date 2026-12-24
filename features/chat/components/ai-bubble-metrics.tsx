@@ -6,7 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { CompletionTimings } from "@/shared/ai/text-generation/types";
+import type { CompletionTimings } from "@/shared/ai/text-generation";
 import React from "react";
 import { View } from "react-native";
 

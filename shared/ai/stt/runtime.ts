@@ -39,9 +39,7 @@ export class WhisperRuntime {
       return ok({ id: modelId });
     } catch (error) {
       const msg =
-        error instanceof Error
-          ? error.message
-          : "Failed to load Whisper model";
+        error instanceof Error ? error.message : "Failed to load Whisper model";
       return err(
         createError(
           "UNKNOWN_ERROR",

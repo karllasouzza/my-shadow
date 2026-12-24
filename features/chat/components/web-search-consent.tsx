@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { answerConsent, pendingConsents$ } from "@/shared/ai/tools/consent";
+import { answerConsent, pendingConsents$ } from "@/shared/ai/tools";
 import { useValue } from "@legendapp/state/react";
 import { View } from "react-native";
 

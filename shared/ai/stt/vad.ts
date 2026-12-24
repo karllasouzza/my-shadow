@@ -2,7 +2,7 @@ import { createError, err, ok, Result } from "@/shared/utils/app-error";
 import { getActiveContext } from "./runtime";
 import type { SpeechSegment } from "./types";
 
-export interface VADOptions {
+interface VADOptions {
   silenceThresholdMs?: number;
 }
 

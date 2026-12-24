@@ -15,14 +15,10 @@ export function validateRegistration(reg: ToolRegistration): string | null {
   return null;
 }
 
-export function normalizeToolName(name: string): ToolName {
-  return name as ToolName;
-}
-
 export function createDefinition(reg: ToolRegistration): ToolDefinition {
   return {
     ...reg,
-    name: normalizeToolName(reg.name),
+    name: reg.name as ToolName,
     enabled: reg.enabled ?? true,
   };
 }

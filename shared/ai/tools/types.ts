@@ -175,17 +175,3 @@ export interface WebSearchParams {
   readonly freshness?: "day" | "week" | "month" | "year";
   readonly count?: number;
 }
-
-// ─── HTTP Client Types ───
-export interface HttpResponse<T> {
-  readonly success: boolean;
-  readonly status: number;
-  readonly data: T | null;
-  readonly error: string | null;
-}
-
-export interface HttpRequestOptions {
-  readonly signal?: AbortSignal;
-  readonly timeoutMs?: number;
-  readonly headers?: Record<string, string>;
-}

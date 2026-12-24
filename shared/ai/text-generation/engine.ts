@@ -106,10 +106,6 @@ export class TextEngine {
     return this.state.context;
   }
 
-  getConfig(): ContextConfig | null {
-    return this.state.config;
-  }
-
   async loadModel(
     modelId: string,
     path: string,

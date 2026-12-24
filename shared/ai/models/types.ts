@@ -21,7 +21,7 @@ export type WhisperModel = Omit<
   "bytes" | "huggingFaceId" | "tags" | "supportsReasoning"
 >;
 
-export interface DownloadProgressInfo {
+interface DownloadProgressInfo {
   modelId: string;
   progress: number;
 }

@@ -23,4 +23,21 @@ module.exports = defineConfig([
       ],
     },
   },
+  {
+    // Tests are free to reach inside
+    files: ["{app,features,modules,shared}/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/shared/ai/*/*"],
+              message: "Importe o módulo de IA pelo index.ts dele.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

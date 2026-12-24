@@ -3,7 +3,7 @@ import { aiError, aiInfo } from "@/shared/ai/log";
 import { err, ok, type Result } from "@/shared/utils/app-error";
 import { getDownloadedModels, getModelLocalPath } from "./downloads";
 import { WHISPER_CATALOG, findWhisperModelById } from "./whisper-catalog";
-import { getWhisperRuntime } from "@/shared/ai/stt/runtime";
+import { getWhisperRuntime } from "@/shared/ai/stt";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { findModelById, getAllModels } from "./catalog";
 import type { AvailableModel, ModelLoadResult, ModelType } from "./types";

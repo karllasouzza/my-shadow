@@ -11,7 +11,7 @@ type RealtimeEvent = {
   isCapturing?: boolean;
 };
 
-export interface RealtimeOptions {
+interface RealtimeOptions {
   language?: string;
   onPartialResult?: (text: string) => void;
   onFinalResult: (text: string) => void;
@@ -138,7 +138,8 @@ const transcriber = new RealtimeTranscriber();
 
 export const startRealtimeTranscription = transcriber.start.bind(transcriber);
 export const stopRealtimeTranscription = transcriber.stop.bind(transcriber);
-export const isRealtimeTranscriptionActive = transcriber.active.bind(transcriber);
+export const isRealtimeTranscriptionActive =
+  transcriber.active.bind(transcriber);
 
 /** @internal — resets state for testing */
 export const _resetRealtimeState = transcriber.reset.bind(transcriber);
