@@ -1,0 +1,162 @@
+import { useUserPreferences } from "@/context/user-preferences/context";
+import { useIsFocused } from "expo-router";
+import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
+import { useEffect, useRef, useState } from "react";
+import { PixelRatio, View, type LayoutChangeEvent } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
+import type { CatCamera } from "./cat-framing";
+import type { CatStage, CatState, DrawingArea } from "./cat-stage";
+
+const FRAME_SECONDS = 1 / 30;
+/** After a pause the cat goes on from where it was, without a jump. */
+const LONGEST_FRAME_SECONDS = 0.1;
+/**
+ * Android has no smooth edges in this kind of view, so the cat is drawn larger
+ * and shrunk to fit.
+ */
+const OVERSIZE = 1.5;
+const SHADOW_COLORS = { light: "#6D65B8", dark: "#17132F" };
+
+/** Once the 3D fails, the whole app stays with the still images. */
+let isBroken = false;
+
+interface CatCanvasProps {
+  state: CatState;
+  camera: CatCamera;
+  /** Tells when the animated cat can take the place of the still image. */
+  onVisibleChange: (visible: boolean) => void;
+}
+
+type Size = { width: number; height: number };
+
+function Canvas({
+  state,
+  camera,
+  onVisibleChange,
+  onFail,
+  width,
+  height,
+}: CatCanvasProps & Size & { onFail: () => void }) {
+  const { colorScheme } = useUserPreferences();
+  const stage = useRef<CatStage | null>(null);
+  const isMounted = useRef(true);
+  const frame = useRef(0);
+  const currentState = useRef(state);
+
+  useEffect(() => {
+    if (currentState.current === state) return;
+    currentState.current = state;
+    stage.current?.setState(state);
+  }, [state]);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      cancelAnimationFrame(frame.current);
+      stage.current?.dispose();
+      stage.current = null;
+      onVisibleChange(false);
+    };
+  }, [onVisibleChange]);
+
+  const fail = (error: unknown) => {
+    console.warn("[cat] Staying with the still image:", error);
+    isBroken = true;
+    if (isMounted.current) onFail();
+  };
+
+  const play = (created: CatStage) => {
+    let last = performance.now();
+    let isFirst = true;
+    const loop = (now: number) => {
+      if (!isMounted.current) return;
+      frame.current = requestAnimationFrame(loop);
+      const elapsed = (now - last) / 1000;
+      // Half a screen refresh of tolerance, so 30 frames do not become 20.
+      if (!isFirst && elapsed < FRAME_SECONDS - 0.008) return;
+      last = now;
+      try {
+        created.render(Math.min(Math.max(elapsed, 0), LONGEST_FRAME_SECONDS));
+        if (isFirst) onVisibleChange(true);
+        isFirst = false;
+      } catch (error) {
+        cancelAnimationFrame(frame.current);
+        fail(error);
+      }
+    };
+    frame.current = requestAnimationFrame(loop);
+  };
+
+  const start = async (gl: ExpoWebGLRenderingContext) => {
+    try {
+      // Loaded here so that a problem in it cannot stop the app from opening.
+      const { createCatStage } = await import("./cat-stage");
+      if (!isMounted.current) return;
+      const created = await createCatStage(gl as unknown as DrawingArea, {
+        camera,
+        state: currentState.current,
+        shadowColor: SHADOW_COLORS[colorScheme === "dark" ? "dark" : "light"],
+        pixelRatio: PixelRatio.get() * OVERSIZE,
+      });
+      if (!isMounted.current) return created.dispose();
+      // The state may have changed while the model was opening.
+      created.setState(currentState.current);
+      stage.current = created;
+      play(created);
+    } catch (error) {
+      fail(error);
+    }
+  };
+
+  return (
+    <GLView
+      onContextCreate={start}
+      style={{
+        position: "absolute",
+        left: (width - width * OVERSIZE) / 2,
+        top: (height - height * OVERSIZE) / 2,
+        width: width * OVERSIZE,
+        height: height * OVERSIZE,
+        transform: [{ scale: 1 / OVERSIZE }],
+      }}
+    />
+  );
+}
+
+/**
+ * The animated cat, filling its parent. It draws only while its screen is in
+ * front, and draws nothing if the person asked the phone for less motion.
+ */
+export function CatCanvas(props: CatCanvasProps) {
+  const isFocused = useIsFocused();
+  const isMotionReduced = useReducedMotion();
+  const [size, setSize] = useState<Size | null>(null);
+  const [hasFailed, setHasFailed] = useState(isBroken);
+
+  if (isMotionReduced || hasFailed) return null;
+
+  const measure = ({ nativeEvent }: LayoutChangeEvent) => {
+    const { width, height } = nativeEvent.layout;
+    if (width > 0 && height > 0) setSize({ width, height });
+  };
+
+  return (
+    <View
+      onLayout={measure}
+      style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      {size && isFocused && (
+        <Canvas
+          // A drawing area cannot change size after it opens.
+          key={`${size.width}x${size.height}`}
+          {...props}
+          {...size}
+          onFail={() => setHasFailed(true)}
+        />
+      )}
+    </View>
+  );
+}
