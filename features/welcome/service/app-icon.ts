@@ -1,3 +1,4 @@
+import { setSplashLook } from "@/modules/cat-splash";
 import { capitalize, getCat } from "@/shared/profile";
 import { DEFAULT_LOOK } from "@/shared/profile/looks";
 import {
@@ -19,6 +20,16 @@ export async function updateAppIcon(): Promise<void> {
   }
 }
 
+/** The next time the app opens, the chosen cat is on the opening screen. */
+export function updateSplash(): void {
+  const { look } = getCat();
+  try {
+    setSplashLook(look === DEFAULT_LOOK ? null : look);
+  } catch (error) {
+    console.warn("[app-icon] Keeping the opening screen as it is:", error);
+  }
+}
+
 /**
  * Some Android launchers close the app when its icon changes, so there it
  * waits until the person leaves the app. An iPhone only allows the change with
@@ -26,6 +37,7 @@ export async function updateAppIcon(): Promise<void> {
  */
 export function updateAppIconOnLeaving(): () => void {
   if (Platform.OS !== "android") return () => {};
+  updateSplash();
   const subscription = AppState.addEventListener("change", (state) => {
     if (state === "background") void updateAppIcon();
   });

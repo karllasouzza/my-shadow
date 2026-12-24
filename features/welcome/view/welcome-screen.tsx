@@ -115,18 +115,13 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
     goOn();
   };
   const question = (answers: Profile) => (
-    <>
-      <Button
-        size="lg"
-        onPress={() => save(answers)}
-        disabled={isProfileEmpty({ ...answers, name: answers.name?.trim() })}
-      >
-        <Text>Continuar</Text>
-      </Button>
-      <Button variant="ghost" onPress={skip}>
-        <Text>Pular</Text>
-      </Button>
-    </>
+    <Button
+      size="lg"
+      onPress={() => save(answers)}
+      disabled={isProfileEmpty({ ...answers, name: answers.name?.trim() })}
+    >
+      <Text>Continuar</Text>
+    </Button>
   );
   const label = stepLabel(steps, step);
 
@@ -136,15 +131,11 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
         <Stage
           {...SCENES.hello}
           title={`Oi. Eu sou ${cat.the}.`}
+          skip={{ label: "Pular tudo", onPress: finish }}
           actions={
-            <>
-              <Button size="lg" onPress={goOn}>
-                <Text>Vamos começar</Text>
-              </Button>
-              <Button variant="ghost" onPress={finish}>
-                <Text>Pular tudo</Text>
-              </Button>
-            </>
+            <Button size="lg" onPress={goOn}>
+              <Text>Vamos começar</Text>
+            </Button>
           }
         >
           <Text className="leading-6">
@@ -164,6 +155,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
           key={step}
           {...SCENES.name}
           label={label}
+          skip={{ label: "Pular", onPress: skip }}
           title="Como eu te chamo?"
           actions={question({ name: draft.name })}
         >
@@ -177,6 +169,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
           key={step}
           {...SCENES.treatment}
           label={label}
+          skip={{ label: "Pular", onPress: skip }}
           title="Como eu falo com você?"
           actions={question({ treatment: draft.treatment })}
         >
@@ -190,6 +183,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
           key={step}
           {...SCENES.about}
           label={label}
+          skip={{ label: "Pular", onPress: skip }}
           title="Quer me contar um pouco de você?"
           actions={question({
             occupation: draft.occupation?.trim(),
@@ -209,21 +203,17 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
           look={catDraft.look}
           label={label}
           title="E eu, como vou me chamar?"
+          skip={{ label: "Pular", onPress: goOn }}
           actions={
-            <>
-              <Button
-                size="lg"
-                onPress={() => {
-                  saveCatDraft(catDraft);
-                  goOn();
-                }}
-              >
-                <Text>Continuar</Text>
-              </Button>
-              <Button variant="ghost" onPress={goOn}>
-                <Text>Pular</Text>
-              </Button>
-            </>
+            <Button
+              size="lg"
+              onPress={() => {
+                saveCatDraft(catDraft);
+                goOn();
+              }}
+            >
+              <Text>Continuar</Text>
+            </Button>
           }
         >
           <CatFields value={catDraft} onChange={setCatDraft} />
@@ -261,6 +251,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
           {...SCENES.model}
           label={label}
           title="Só falta me acordar"
+          skip={{ label: "Pular", onPress: goOn }}
           actions={
             <>
               <Button
@@ -280,9 +271,6 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
                 }}
               >
                 <Text>Escolher outro modelo</Text>
-              </Button>
-              <Button variant="ghost" onPress={goOn}>
-                <Text>Depois</Text>
               </Button>
             </>
           }

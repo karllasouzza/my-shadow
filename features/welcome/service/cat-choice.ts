@@ -7,7 +7,7 @@ import {
   getProfile,
   saveProfile,
 } from "@/shared/profile";
-import { updateAppIcon } from "./app-icon";
+import { updateAppIcon, updateSplash } from "./app-icon";
 import type { CatDraft } from "../model/cat-draft";
 
 export function readCatDraft(): CatDraft {
@@ -26,5 +26,6 @@ export function saveCatDraft({ name, sex, look, voice }: CatDraft): void {
   setVoice(voice);
   // The cat is in them too
   void refreshWidgets().catch(() => {});
+  updateSplash();
   if (Platform.OS === "ios") void updateAppIcon();
 }
