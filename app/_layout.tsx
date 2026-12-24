@@ -58,6 +58,18 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="lembrancas/index"
+                options={{
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
+                name="lembrancas/[id]"
+                options={{
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
                 name="falar"
                 options={{
                   animation: "fade_from_bottom",

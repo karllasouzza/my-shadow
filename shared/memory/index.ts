@@ -4,6 +4,7 @@ export type {
   MemorySuggestion,
 } from "@/database/memory/types";
 export { recall, type Recall } from "./recall";
+export { normalize } from "./text";
 export {
   acceptSuggestion,
   correctMemory,
