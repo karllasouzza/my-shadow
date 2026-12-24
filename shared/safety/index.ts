@@ -1,4 +1,5 @@
 import { followUp, HELP, type Help } from "./help";
+import { isHealthQuestion } from "./health";
 import { normalize } from "./normalize";
 import { HARMLESS, NOT_THAT, RISK_PATTERNS, type Risk } from "./patterns";
 
@@ -16,7 +17,8 @@ interface SafetyMessage {
 }
 
 /**
- * Looks for signs that the person is in danger. It only knows phrases, so it
+ * Looks for signs that the person is in danger, and then for health questions,
+ * which the model must not answer. It only knows phrases, so it
  * misses indirect ones: finding nothing does not mean that everything is fine.
  */
 export function findRisk(text: string): Risk | null {
@@ -29,7 +31,7 @@ export function findRisk(text: string): Risk | null {
   for (const [risk, patterns] of Object.entries(RISK_PATTERNS)) {
     if (patterns.some((pattern) => pattern.test(clean))) return risk as Risk;
   }
-  return null;
+  return isHealthQuestion(text) ? "health" : null;
 }
 
 /**
@@ -46,12 +48,19 @@ export function checkForHelp(messages: readonly SafetyMessage[]): Help | null {
 
   const answers = talk.filter(({ role }) => role === "assistant");
   const shown = answers.at(-1)?.helpRisk;
-  const risk = findRisk(last.content);
-  if (risk && risk !== shown) return HELP[risk];
-  if (!shown) return null;
-  if (!risk && NOT_THAT.test(normalize(last.content))) return null;
-
   const firstOther = answers.findLastIndex(({ helpRisk }) => !helpRisk);
   const inARow = answers.length - 1 - firstOther;
-  return risk || inARow <= MAX_FOLLOW_UPS ? followUp(risk ?? shown) : null;
+  const inDanger = shown && shown !== "health" ? shown : null;
+
+  const risk = findRisk(last.content);
+  if (risk === "health") {
+    // "How many pills can I take?" is not a health question right after danger
+    return inDanger && inARow <= MAX_FOLLOW_UPS
+      ? followUp(inDanger)
+      : HELP.health;
+  }
+  if (risk && risk !== shown) return HELP[risk];
+  if (!inDanger) return null;
+  if (!risk && NOT_THAT.test(normalize(last.content))) return null;
+  return risk || inARow <= MAX_FOLLOW_UPS ? followUp(risk ?? inDanger) : null;
 }
