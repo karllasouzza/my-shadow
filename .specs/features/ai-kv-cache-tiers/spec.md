@@ -280,11 +280,11 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | KVT-23 | P1: Conversas longas sem falhar | T7 | Implementing |
 | KVT-24 | P1: Conversas longas sem falhar | T6 | Implementing |
 | KVT-25 | P1: Conversas longas sem falhar | T7 | Implementing |
-| KVT-26 | P1: Retomar conversas | T10 | In Tasks |
-| KVT-27 | P1: Retomar conversas | T10 | In Tasks |
-| KVT-28 | P1: Retomar conversas | T10 | In Tasks |
-| KVT-29 | P1: Retomar conversas | T10 | In Tasks |
-| KVT-30 | P1: Retomar conversas | T10 | In Tasks |
+| KVT-26 | P1: Retomar conversas | T10 | Implementing |
+| KVT-27 | P1: Retomar conversas | T10 | Implementing |
+| KVT-28 | P1: Retomar conversas | T10 | Implementing |
+| KVT-29 | P1: Retomar conversas | T10 | Implementing |
+| KVT-30 | P1: Retomar conversas | T10 | Implementing |
 | KVT-31 | P1: Retomar conversas | T9 | Implementing |
 | KVT-32 | P1: Retomar conversas | T9 | Implementing |
 | KVT-33 | P1: Retomar conversas | T8 | Implementing |
