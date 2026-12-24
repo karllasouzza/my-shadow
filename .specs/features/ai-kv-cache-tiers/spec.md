@@ -311,8 +311,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | KVT-54 | P2: Preparar o cache | T15 | In Tasks |
 | KVT-55 | P2: Preparar o cache | T15 | In Tasks |
 | KVT-56 | P2: Preparar o cache | T15 | In Tasks |
-| KVT-57 | P2: Atualizar o llama.rn | T1 | In Tasks |
-| KVT-58 | P2: Atualizar o llama.rn | T1 | In Tasks |
+| KVT-57 | P2: Atualizar o llama.rn | T1 | Implementing |
+| KVT-58 | P2: Atualizar o llama.rn | T1 | Implementing |
 | KVT-59 | Edge Cases | T5 | In Tasks |
 | KVT-60 | Edge Cases | T5 | In Tasks |
 | KVT-61 | Edge Cases | T5 | In Tasks |
