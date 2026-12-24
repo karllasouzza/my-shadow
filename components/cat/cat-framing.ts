@@ -1,0 +1,23 @@
+/** Where the camera stands and looks. */
+export interface CatCamera {
+  fov: number;
+  position: readonly [number, number, number];
+  target: readonly [number, number, number];
+}
+
+/** The whole cat with its toys, in a picture of `FULL_BODY_FRAME`. */
+export const FULL_BODY: CatCamera = {
+  fov: 24,
+  position: [1.25, 2.15, 10.6],
+  target: [0.1, 1.6, 0],
+};
+
+/** Head and shoulders, centered in a picture of any width. */
+export const PORTRAIT: CatCamera = {
+  fov: 24,
+  position: [0.5, 2.3, 6.2],
+  target: [0, 1.98, 0],
+};
+
+/** Size of the pictures the full body images were cut from. */
+export const FULL_BODY_FRAME = { width: 1440, height: 1200 };
