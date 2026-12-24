@@ -25,6 +25,8 @@ interface CatCanvasProps {
   camera: CatCamera;
   /** Tells when the animated cat can take the place of the still image. */
   onVisibleChange: (visible: boolean) => void;
+  /** Tells that there will be no animated cat on this phone. */
+  onUnavailable?: () => void;
 }
 
 type Size = { width: number; height: number };
@@ -135,7 +137,13 @@ export function CatCanvas(props: CatCanvasProps) {
   const [size, setSize] = useState<Size | null>(null);
   const [hasFailed, setHasFailed] = useState(isBroken);
 
-  if (isMotionReduced || hasFailed) return null;
+  const isUnavailable = isMotionReduced || hasFailed;
+  const { onUnavailable } = props;
+  useEffect(() => {
+    if (isUnavailable) onUnavailable?.();
+  }, [isUnavailable, onUnavailable]);
+
+  if (isUnavailable) return null;
 
   const measure = ({ nativeEvent }: LayoutChangeEvent) => {
     const { width, height } = nativeEvent.layout;
