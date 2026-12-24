@@ -45,3 +45,17 @@ export const TALL_GRASS_CENTERED: CatCamera = {
   position: [0.9, 2.2, 12],
   target: [0, 2, 0],
 };
+
+/** The cat and its ball of yarn, about as large as in `PORTRAIT`. */
+export const WITH_YARN: CatCamera = {
+  fov: 24,
+  position: [1, 2.1, 7.6],
+  target: [0.15, 1.5, 0],
+};
+
+/** The cat going in and out of its box. */
+export const WITH_BOX: CatCamera = {
+  fov: 24,
+  position: [1, 2.1, 8.4],
+  target: [-0.4, 1.5, 0],
+};

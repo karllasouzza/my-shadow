@@ -2,14 +2,16 @@ import { TopBar } from "@/components/top-bar";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { ChatConversation } from "@/database/chat/types";
-import { openConversation, startConversation } from "@/features/chat/navigation";
+import {
+  openConversation,
+  startConversation,
+} from "@/features/chat/navigation";
 import { ConversationList } from "@/features/history/components/conversation-list";
 import { DeleteConversationModal } from "@/features/history/components/delete-conversation-modal";
 import { EmptyHistory } from "@/features/history/components/empty-history";
 import { RenameConversationModal } from "@/features/history/components/rename-conversation-modal";
 import { useHistory } from "@/features/history/view-model/use-history";
 import { observer } from "@legendapp/state/react";
-import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
 import React, { memo, useCallback, useState } from "react";
 import { View } from "react-native";
@@ -94,8 +96,6 @@ const HistoryScreenInner = observer(function HistoryScreenInner() {
     <View className="flex-1 bg-background">
       <TopBar
         title="Conversas"
-        showBack
-        onBack={() => router.back()}
         rightAction={
           <Button
             variant="ghost"

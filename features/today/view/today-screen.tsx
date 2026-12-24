@@ -3,30 +3,24 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import {
-  openConversation,
   startConversation,
   startVoiceConversation,
 } from "@/features/chat/navigation";
-import { useHistory } from "@/features/history/view-model/use-history";
 import { greetingForHour } from "@/features/today/greeting";
 import { getAvailableModels } from "@/shared/ai/models";
-import { observer } from "@legendapp/state/react";
 import { Link, router, useFocusEffect } from "expo-router";
 import {
   AudioLines,
-  ChevronRight,
   MessageCircle,
   SlidersHorizontal,
 } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-const RECENT_LIMIT = 3;
 /** How often the app opens with the cat in the tall grass. */
 const GRASS_CHANCE = 1 / 3;
 
-export const TodayScreen = observer(function TodayScreen() {
-  const { conversations } = useHistory();
+export function TodayScreen() {
   const [greeting, setGreeting] = useState(() =>
     greetingForHour(new Date().getHours()),
   );
@@ -45,8 +39,6 @@ export const TodayScreen = observer(function TodayScreen() {
       };
     }, []),
   );
-
-  const recent = conversations.slice(0, RECENT_LIMIT);
 
   return (
     <ScrollView className="flex-1 bg-background">
@@ -104,50 +96,7 @@ export const TodayScreen = observer(function TodayScreen() {
             </Button>
           </View>
         )}
-
-        {recent.length > 0 && (
-          <View>
-            <Text variant="h4" className="mb-1">
-              Onde a gente parou
-            </Text>
-            {recent.map((conversation) => (
-              <Pressable
-                key={conversation.id}
-                onPress={() => openConversation(conversation.id)}
-                accessibilityRole="button"
-                className="min-h-16 flex-row items-center gap-3 border-b border-border py-3 active:opacity-70"
-              >
-                <View className="flex-1">
-                  <Text className="font-semibold" numberOfLines={1}>
-                    {conversation.title}
-                  </Text>
-                  {conversation.lastMessage ? (
-                    <Text
-                      className="text-sm text-muted-foreground"
-                      numberOfLines={1}
-                    >
-                      {conversation.lastMessage}
-                    </Text>
-                  ) : null}
-                </View>
-                <Icon
-                  as={ChevronRight}
-                  className="size-5 text-muted-foreground"
-                />
-              </Pressable>
-            ))}
-            {conversations.length > RECENT_LIMIT && (
-              <Button
-                variant="ghost"
-                className="mt-1 self-start px-0"
-                onPress={() => router.push("/history")}
-              >
-                <Text>Ver todas as conversas</Text>
-              </Button>
-            )}
-          </View>
-        )}
       </View>
     </ScrollView>
   );
-});
+}

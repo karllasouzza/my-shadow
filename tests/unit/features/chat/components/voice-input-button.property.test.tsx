@@ -22,9 +22,9 @@ import * as fc from "fast-check";
 
 const ACCESSIBILITY_LABELS: Record<VoiceInputStatus, string> = {
   idle: "Gravar mensagem de voz",
-  recording: "Parar gravação",
-  preparing: "Preparando o microfone",
-  processing: "Processando gravação",
+  preparing: "Preparando a escuta",
+  recording: "Terminar gravação",
+  processing: "Entendendo a gravação",
 };
 
 function getAccessibilityLabel(status: VoiceInputStatus): string {
@@ -49,9 +49,9 @@ describe("Property 10: AccessibilityLabel reflects current state", () => {
           const label = getAccessibilityLabel(status);
           const expected: Record<VoiceInputStatus, string> = {
             idle: "Gravar mensagem de voz",
-            recording: "Parar gravação",
-            preparing: "Preparando o microfone",
-            processing: "Processando gravação",
+            preparing: "Preparando a escuta",
+            recording: "Terminar gravação",
+            processing: "Entendendo a gravação",
           };
           expect(label).toBe(expected[status]);
         },

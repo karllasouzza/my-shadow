@@ -1,13 +1,11 @@
-import { Text } from "@/components/ui/text";
 import { useUserPreferences } from "@/context/user-preferences/context";
 import { ChatMessage } from "@/database/chat/types";
-import { StreamingIndicator } from "@/features/chat/components/streaming-indicator";
 import { ThinkingSection } from "@/features/chat/components/thinking-section";
+import { splitLiveMarkdown } from "@/features/chat/utils/split-live-markdown";
 import { RecalledMemories } from "@/features/memory/components/recalled-memories";
 import { getAllModels } from "@/shared/ai/models";
 import { CompletionOutput } from "@/shared/ai/text-generation";
 import * as Clipboard from "expo-clipboard";
-import { useMemo } from "react";
 import { View } from "react-native";
 import { MarkdownStream } from "react-native-markdown-stream";
 import { AIBubbleFooter } from "./ai-bubble-footer";
@@ -30,16 +28,11 @@ export function AIBubble({
   const content = message.content ?? "";
   const reasoning = message.reasoning_content ?? "";
 
-  const lines = useMemo(() => {
-    if (!isStreaming) return { completed: content, current: "" };
-    const allLines = content.split("\n");
-    const current = allLines.pop() ?? "";
-    const completed = allLines.join("\n");
-    return { completed, current };
-  }, [content, isStreaming]);
+  const { done, live } = isStreaming
+    ? splitLiveMarkdown(content)
+    : { done: content, live: "" };
 
   const hasReasoning = !!reasoning || (isStreaming && isReasonEnabled);
-  const hasContent = !!content || isStreaming;
 
   const modelDisplayName = message.modelId
     ? (getAllModels().find((m) => m.id === message.modelId)?.displayName ??
@@ -71,37 +64,23 @@ export function AIBubble({
         />
       )}
 
-      {hasContent && (
+      {!!content && (
         <View className="my-3 mb-0">
-          {!content && isStreaming ? (
-            <StreamingIndicator />
-          ) : isStreaming ? (
-            <View>
-              {lines.completed.length > 0 && (
-                <MarkdownStream
-                  content={lines.completed}
-                  textColor={textColor}
-                  mutedTextColor={mutedColor}
-                  theme={theme}
-                  enableCodeCopy={false}
-                />
-              )}
-              <Text
-                className="text-base leading-relaxed"
-                style={{ color: textColor }}
-              >
-                {lines.current}
-                <Text className="opacity-50">▊</Text>
-              </Text>
-            </View>
-          ) : (
+          <MarkdownStream
+            content={done}
+            textColor={textColor}
+            mutedTextColor={mutedColor}
+            theme={theme}
+            enableCodeCopy={!isStreaming}
+            codeCopyLabel="Copiar"
+          />
+          {isStreaming && (
             <MarkdownStream
-              content={content}
+              content={live}
               textColor={textColor}
               mutedTextColor={mutedColor}
               theme={theme}
-              enableCodeCopy
-              codeCopyLabel="Copiar"
+              enableCodeCopy={false}
             />
           )}
         </View>
