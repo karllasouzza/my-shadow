@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import chatState$ from "@/database/chat";
 import ChatBottomBar from "@/features/chat/components/chat-bottom-bar";
+import { useCachePersistence } from "@/features/chat/view-model/hooks/useCachePersistence";
 import { useChat } from "@/features/chat/view-model/use-chat";
 import { observer } from "@legendapp/state/react";
 import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -17,6 +18,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
   const ScreenContainer = KeyboardAvoidingView;
 
   const chat = useChat();
+  useCachePersistence();
   const [inputText, setInputText] = useState("");
 
   const { conversationId } = useLocalSearchParams<{

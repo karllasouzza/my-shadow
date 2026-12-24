@@ -306,8 +306,8 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Grava em `background` sem geração em andamento
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Grava em `background` sem geração em andamento
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
