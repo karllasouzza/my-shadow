@@ -8,6 +8,7 @@ import {
   SAMPLE_RATE,
 } from "@/features/voice/model/turn-detector";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
+import { toStoryMessages } from "@/features/voice/model/story-request";
 import { createEars } from "@/features/voice/service/microphone";
 import { createSpeaker } from "@/features/voice/service/speaker";
 import { transcribeTurn } from "@/features/voice/service/transcriber";
@@ -151,10 +152,11 @@ const STORIES = [
 export async function runStories({ engine, emit }: VoiceRun): Promise<void> {
   for (const content of STORIES) {
     const start = Date.now();
-    const result = await engine.generate(
-      toVoiceMessages([{ role: "user", content }]),
-      { enableThinking: false, maxTokens: -1, isLongReply: true },
-    );
+    const result = await engine.generate(toStoryMessages(content), {
+      enableThinking: false,
+      maxTokens: -1,
+      isLongReply: true,
+    });
     if (!result.success) throw new Error(result.error.message);
     const { text: story, timings } = result.data;
     emit({

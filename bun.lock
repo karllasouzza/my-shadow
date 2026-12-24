@@ -118,6 +118,7 @@
     "whisper.rn",
   ],
   "patchedDependencies": {
+    "llama.rn@0.13.0": "patches/llama.rn@0.13.0.patch",
     "whisper.rn@0.5.5": "patches/whisper.rn@0.5.5.patch",
   },
   "packages": {

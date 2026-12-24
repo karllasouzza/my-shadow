@@ -37,9 +37,8 @@ class SpeechEngine(private val audio: AudioManager) {
   private val listening = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
   /**
-   * The text model is often writing at the same time, on the same two fast
-   * cores, and then a sentence takes longer to generate than to hear. The
-   * threads of the library inherit this priority, so the text gives way.
+   * The text model is often writing at the same time, so it also waits, with
+   * TextPause. The threads of the library inherit this priority.
    */
   private val speaking = Executors.newSingleThreadExecutor { work ->
     Thread {
@@ -121,16 +120,14 @@ class SpeechEngine(private val audio: AudioManager) {
     return withContext(speaking) {
       if (stops.get() != asked) return@withContext null
       val model = checkNotNull(voice) { "The speaking model is not loaded" }
-      val sound = model.generateWithConfig(
-        text,
-        GenerationConfig(
-          silenceScale = 0.2f,
-          speed = 1f,
-          sid = speaker,
-          numSteps = SPEECH_STEPS,
-          extra = mapOf("lang" to "pt"),
-        ),
+      val config = GenerationConfig(
+        silenceScale = 0.2f,
+        speed = 1f,
+        sid = speaker,
+        numSteps = SPEECH_STEPS,
+        extra = mapOf("lang" to "pt"),
       )
+      val sound = TextPause.during { model.generateWithConfig(text, config) }
       check(sound.samples.isNotEmpty()) { "No sound was generated" }
       if (stops.get() != asked) return@withContext null
       nextSound.getAndIncrement().also { sounds[it] = sound }
