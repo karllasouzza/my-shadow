@@ -9,6 +9,9 @@ mock.module("@/components/ui/text", () => ({ Text: Box }));
 mock.module("@/components/ui/button", () => ({ Button: Box }));
 mock.module("@/components/ui/icon", () => ({ Icon: Box }));
 mock.module("lucide-react-native", () => ({ AlertCircle: Box }));
+mock.module("@/features/memory/components/remember-action", () => ({
+  RememberAction: () => null,
+}));
 
 const { ContextNotice } =
   await import("@/features/chat/components/context-notice");
@@ -28,6 +31,7 @@ describe("context-notice", () => {
   it("mostra o texto de mensagem longa", () => {
     const html = renderToStaticMarkup(
       <UserBubble
+        conversationId="a"
         message={{
           id: "1",
           role: "user",
