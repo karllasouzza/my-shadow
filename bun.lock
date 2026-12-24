@@ -61,7 +61,6 @@
         "expo-local-authentication": "~55.0.13",
         "expo-router": "~55.0.14",
         "expo-secure-store": "~55.0.13",
-        "expo-speech": "~55.0.18",
         "expo-splash-screen": "~55.0.20",
         "expo-sqlite": "~55.0.15",
         "expo-status-bar": "~55.0.6",
@@ -1365,8 +1364,6 @@
     "expo-secure-store": ["expo-secure-store@55.0.13", "", { "peerDependencies": { "expo": "*" } }, "sha512-I6r0JNO1Fd4o0Gu7Ixiic7s89lqgdUHq17uBH9y1f/AntoyKn71TdtYJH82RgfsBbu5qNVzrwImmvlANyOlITQ=="],
 
     "expo-server": ["expo-server@55.0.9", "", {}, "sha512-N5Ipn1NwqaJzEm+G97o0Jbe4g/th3R/16N1DabnYryXKCiZwDkK13/w3VfGkQN9LOOaBP+JIRxGf4M8lQKPzyA=="],
-
-    "expo-speech": ["expo-speech@55.0.18", "", { "peerDependencies": { "expo": "*" } }, "sha512-8Tsr2HYtFSxabYIpLitDbMGzSp2tZv5m1PqqrdqZHAvP7JEYt5F29oR+tlnJGA3lhfNDZwn+VumNHnfq9iVOxA=="],
 
     "expo-splash-screen": ["expo-splash-screen@55.0.20", "", { "dependencies": { "@expo/prebuild-config": "^55.0.17" }, "peerDependencies": { "expo": "*" } }, "sha512-WI5T0dutiZhxsqlF+jhEP4JRpQNILLlP8IpmKehsnV53Cncv6AQrKE7y1sOWwDyC2m2GBufZ/Vwam1RMt2EfmA=="],
 

@@ -1,10 +1,8 @@
 import { SentenceReader } from "@/features/voice/model/speech-text";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
-import { prepareSpeaker } from "@/features/voice/service/speaker";
 import { getActiveContext, getWhisperRuntime } from "@/shared/ai/stt";
 import type { Message, TextEngine } from "@/shared/ai/text-generation";
 import { Directory, File } from "expo-file-system";
-import * as Speech from "expo-speech";
 import * as text from "./conversation";
 import type { Emit } from "./scenarios";
 
@@ -30,7 +28,6 @@ const filesIn = (folder: string, extension: string) =>
 export async function runVoice(run: VoiceRun): Promise<void> {
   await measureTranscription(run);
   await measureReply(run);
-  await measureSpeech(run);
 }
 
 async function measureTranscription({ emit, folder, pause }: VoiceRun) {
@@ -111,43 +108,6 @@ async function measureReply({ engine, emit }: VoiceRun) {
         firstSentenceMs: Math.round(firstSentenceMs),
         ...result.data.timings,
         text: written,
-      },
-    });
-  }
-}
-
-async function measureSpeech({ emit }: VoiceRun) {
-  const start = performance.now();
-  const speaker = await prepareSpeaker();
-  emit({
-    event: "check",
-    name: "busca da voz",
-    value: {
-      ms: Math.round(performance.now() - start),
-      found: speaker !== null,
-    },
-  });
-  if (!speaker) return;
-  // The first one also wakes up the speech engine
-  for (const attempt of [1, 2, 3]) {
-    const asked = performance.now();
-    let soundMs = 0;
-    await new Promise<void>((resolve, reject) =>
-      Speech.speak("Oi. Hoje eu estou aqui com você.", {
-        language: "pt-BR",
-        onStart: () => {
-          soundMs = performance.now() - asked;
-        },
-        onDone: resolve,
-        onError: reject,
-      }),
-    );
-    emit({
-      event: "check",
-      name: `início da fala ${attempt}`,
-      value: {
-        soundMs: Math.round(soundMs),
-        totalMs: Math.round(performance.now() - asked),
       },
     });
   }

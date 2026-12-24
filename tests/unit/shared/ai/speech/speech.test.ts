@@ -20,6 +20,7 @@ mock.module("@/modules/ai-native", () => ({
     },
     transcribe: async (pcm: Uint8Array) => `full ${pcm.length}`,
     stopSpeaking: () => calls.push("stop"),
+    async endSpeaking() {},
     async releaseSpeech() {
       calls.push("release");
     },

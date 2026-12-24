@@ -178,3 +178,60 @@ describe("LiveVoiceSession", () => {
     }
   });
 });
+
+describe("live-voice-session", () => {
+  it("fala a primeira frase com a resposta ainda sendo escrita", async () => {
+    let endReply = () => {};
+    const { session, spoken } = setup(["Oi"], {
+      reply: async (_text, _signal, onText) => {
+        onText("Primeira frase aqui. E a seg");
+        await new Promise<void>((resolve) => (endReply = resolve));
+        return { success: true };
+      },
+    });
+    session.start();
+    await settle();
+    expect(spoken).toEqual(["Primeira frase aqui."]);
+    endReply();
+    await settle();
+    session.pause();
+  });
+
+  it("avisa cada frase antes da vez dela", async () => {
+    const prepared: string[] = [];
+    let endFirst = () => {};
+    const { session } = setup(["Oi"], {
+      prepareSpeech: (sentence) => prepared.push(sentence),
+      speak: () => new Promise((resolve) => (endFirst = resolve)),
+    });
+    session.start();
+    await settle();
+    expect(prepared).toEqual(["Primeira frase aqui.", "E a segunda"]);
+    endFirst();
+    session.pause();
+  });
+
+  it("pausa e avisa quando não consegue falar", async () => {
+    const { session } = setup(["Oi"], {
+      speak: () => Promise.reject(new Error()),
+    });
+    session.start();
+    await settle();
+    expect(session.getState()).toMatchObject({
+      phase: "paused",
+      notice: "Não consegui falar em voz alta. O texto ficou na tela.",
+      reply: "Primeira frase aqui. E a segunda",
+    });
+  });
+
+  it("pede para repetir quando não entende", async () => {
+    const { session } = setup([""]);
+    session.start();
+    await settle();
+    expect(session.getState()).toMatchObject({
+      phase: "listening",
+      notice: "Não entendi. Pode falar de novo?",
+    });
+    session.pause();
+  });
+});

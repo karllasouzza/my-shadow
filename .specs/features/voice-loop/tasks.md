@@ -225,10 +225,10 @@ T11 → T12
 
 **Done when**:
 
-- [ ] O `expo-speech` sai do app e das medições
-- [ ] Só uma frase gerada adiante
-- [ ] Interromper para o som e descarta a fila
-- [ ] Gate `quick` passa sem falhas novas
+- [x] O `expo-speech` sai do app e das medições
+- [x] Só uma frase gerada adiante
+- [x] Interromper para o som e descarta a fila
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick

@@ -9,14 +9,14 @@ import {
 } from "@/features/voice/model/live-voice-session";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
 import { createEars } from "@/features/voice/service/microphone";
-import { prepareSpeaker } from "@/features/voice/service/speaker";
+import { createSpeaker } from "@/features/voice/service/speaker";
 import { transcribeTurn } from "@/features/voice/service/transcriber";
 import {
   loadVoiceModels,
   type MissingModel,
 } from "@/features/voice/service/voice-models";
 import { releaseSpeech } from "@/shared/ai/speech";
-import { getTextEngine } from "@/shared/ai/text-generation";
+import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
 import { recall } from "@/shared/memory";
 import { AudioModule } from "expo-audio";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -25,7 +25,7 @@ import { AppState, Platform } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
 export type VoiceBlocker =
-  MissingModel | "speech" | "microphone-denied" | "microphone-blocked";
+  MissingModel | "microphone-denied" | "microphone-blocked";
 
 const KEEP_AWAKE_TAG = "live-voice";
 /** Enough for a short story. Ordinary answers end long before. */
@@ -100,7 +100,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       );
       let written = "";
       const result = await engine.generate(toVoiceMessages(prompt, question), {
-        conversationId: id,
+        conversationId: voiceCacheId(id),
         history: toVoiceMessages(history, question),
         enableThinking: false,
         maxTokens: MAX_REPLY_TOKENS,
@@ -140,14 +140,21 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       if (!active) return;
       if (microphoneProblem) return setBlocker(microphoneProblem);
 
-      const speaker = await prepareSpeaker();
-      if (!active) return;
-      if (!speaker) return setBlocker("speech");
-
       const models = await loadVoiceModels();
       if (!active) return;
       if ("missing" in models) return setBlocker(models.missing);
 
+      // The first answer does not wait for the whole conversation to be read
+      const id = conversationRef.current;
+      void getTextEngine().prepareConversation(
+        toVoiceMessages(id ? getMessages(id) : [], question),
+        {
+          conversationId: id ? voiceCacheId(id) : undefined,
+          enableThinking: false,
+        },
+      );
+
+      const speaker = createSpeaker(() => sessionRef.current?.pause());
       const ears = createEars(transcribeTurn, (value) => level.set(value));
       const session = new LiveVoiceSession({
         listen: async (options) => {
@@ -156,6 +163,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         },
         transcribe: ears.understand,
         reply,
+        prepareSpeech: speaker.prepare,
         speak: async (sentence) => {
           await setRecordingMode(false);
           await speaker.speak(sentence);
@@ -183,7 +191,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       sessionRef.current = null;
       void releaseSpeech();
     };
-  }, [attempt, level, question, reply]);
+  }, [attempt, getMessages, level, question, reply]);
 
   // The microphone never stays open while the app is out of sight.
   useEffect(() => {

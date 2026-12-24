@@ -158,15 +158,13 @@ class SpeechEngine(private val audio: AudioManager) {
   }
 
   /** Gives the audio back to the other apps. */
-  suspend fun endSpeaking() {
-    stopSpeaking()
-    withContext(playing) {
-      if (hasFocus) audio.abandonAudioFocusRequest(focus)
-      hasFocus = false
-    }
+  suspend fun endSpeaking() = withContext(playing) {
+    if (hasFocus) audio.abandonAudioFocusRequest(focus)
+    hasFocus = false
   }
 
   suspend fun release() {
+    stopSpeaking()
     endSpeaking()
     withContext(speaking) {
       voice?.release()
