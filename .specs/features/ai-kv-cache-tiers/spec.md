@@ -294,8 +294,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | KVT-37 | P1: Privacidade do cache | T8 | Implementing |
 | KVT-38 | P1: Privacidade do cache | T9 | Implementing |
 | KVT-39 | P1: Privacidade do cache | T9 | Implementing |
-| KVT-40 | P1: Privacidade do cache | T12 | In Tasks |
-| KVT-41 | P1: Privacidade do cache | T12 | In Tasks |
+| KVT-40 | P1: Privacidade do cache | T12 | Implementing |
+| KVT-41 | P1: Privacidade do cache | T12 | Implementing |
 | KVT-42 | P1: Privacidade do cache | T9 | Implementing |
 | KVT-43 | P1: Medir no celular | T13 | In Tasks |
 | KVT-44 | P1: Medir no celular | T13 | In Tasks |

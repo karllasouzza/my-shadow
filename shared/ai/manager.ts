@@ -358,6 +358,8 @@ export async function removeDownloadedModel(
       await engine.unloadModel();
     }
 
+    await engine.forgetModel(modelId);
+
     // TODO: Unload from Whisper runtime when stt/runtime.ts is available.
     // Guard with try/catch since the module may not exist yet.
     try {
