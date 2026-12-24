@@ -45,7 +45,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 | Base do trabalho | PR 182 | Traz o motor que esta refatoração altera | n |
 | Voz, ferramentas e downloads | Reorganizar sem mudar comportamento | O pedido é a refatoração completa, com foco em performance de texto | n |
 | Versão do llama.rn | 0.13.0 desde a primeira tarefa | A 0.12.0-rc.9 deixa no cache um token não avaliado depois de cancelar ou atingir o limite, o que quebraria KVT-04. Medida no aparelho, a 0.13.0 leu 9% mais rápido e gerou na mesma velocidade | n |
-| Expo ou app nativo | Manter o Expo | A diferença publicada é de 90 a 116 MB, e o motor usa 907 MB. Falta confirmar com a versão release no aparelho | n |
+| Expo ou app nativo | Manter o Expo | Em versão release no aparelho, sem modelo, o My Shadow usou 164 MB e um app mínimo em Kotlin 66 MB. O motor com o modelo usa 907 MB | n |
 
 **Open questions:** none - all resolved or logged above.
 
@@ -255,70 +255,70 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M e saem das medidas
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| KVT-01 | P1: Continuar a conversa sem reler tudo | - | Pending |
-| KVT-02 | P1: Continuar a conversa sem reler tudo | - | Pending |
-| KVT-03 | P1: Continuar a conversa sem reler tudo | - | Pending |
-| KVT-04 | P1: Continuar a conversa sem reler tudo | - | Pending |
-| KVT-05 | P1: Continuar a conversa sem reler tudo | - | Pending |
-| KVT-06 | P1: Continuar a conversa sem reler tudo | - | Pending |
-| KVT-07 | P1: Continuar a conversa sem reler tudo | - | Pending |
-| KVT-08 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-09 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-10 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-11 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-12 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-13 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-14 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-15 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-16 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-17 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-18 | P1: Configurar o motor pelo aparelho real | - | Pending |
-| KVT-19 | P1: Conversas longas sem falhar | - | Pending |
-| KVT-20 | P1: Conversas longas sem falhar | - | Pending |
-| KVT-21 | P1: Conversas longas sem falhar | - | Pending |
-| KVT-22 | P1: Conversas longas sem falhar | - | Pending |
-| KVT-23 | P1: Conversas longas sem falhar | - | Pending |
-| KVT-24 | P1: Conversas longas sem falhar | - | Pending |
-| KVT-25 | P1: Conversas longas sem falhar | - | Pending |
-| KVT-26 | P1: Retomar conversas | - | Pending |
-| KVT-27 | P1: Retomar conversas | - | Pending |
-| KVT-28 | P1: Retomar conversas | - | Pending |
-| KVT-29 | P1: Retomar conversas | - | Pending |
-| KVT-30 | P1: Retomar conversas | - | Pending |
-| KVT-31 | P1: Retomar conversas | - | Pending |
-| KVT-32 | P1: Retomar conversas | - | Pending |
-| KVT-33 | P1: Retomar conversas | - | Pending |
-| KVT-34 | P1: Retomar conversas | - | Pending |
-| KVT-35 | P1: Retomar conversas | - | Pending |
-| KVT-36 | P1: Retomar conversas | - | Pending |
-| KVT-37 | P1: Privacidade do cache | - | Pending |
-| KVT-38 | P1: Privacidade do cache | - | Pending |
-| KVT-39 | P1: Privacidade do cache | - | Pending |
-| KVT-40 | P1: Privacidade do cache | - | Pending |
-| KVT-41 | P1: Privacidade do cache | - | Pending |
-| KVT-42 | P1: Privacidade do cache | - | Pending |
-| KVT-43 | P1: Medir no celular | - | Pending |
-| KVT-44 | P1: Medir no celular | - | Pending |
-| KVT-45 | P1: Medir no celular | - | Pending |
-| KVT-46 | P1: Medir no celular | - | Pending |
-| KVT-47 | P1: Medir no celular | - | Pending |
-| KVT-48 | P1: Medir no celular | - | Pending |
-| KVT-49 | P2: Módulos de IA | - | Pending |
-| KVT-50 | P2: Módulos de IA | - | Pending |
-| KVT-51 | P2: Módulos de IA | - | Pending |
-| KVT-52 | P2: Módulos de IA | - | Pending |
-| KVT-53 | P2: Módulos de IA | - | Pending |
-| KVT-54 | P2: Preparar o cache | - | Pending |
-| KVT-55 | P2: Preparar o cache | - | Pending |
-| KVT-56 | P2: Preparar o cache | - | Pending |
-| KVT-57 | P2: Atualizar o llama.rn | - | Pending |
-| KVT-58 | P2: Atualizar o llama.rn | - | Pending |
-| KVT-59 | Edge Cases | - | Pending |
-| KVT-60 | Edge Cases | - | Pending |
-| KVT-61 | Edge Cases | - | Pending |
-| KVT-62 | Edge Cases | - | Pending |
+| KVT-01 | P1: Continuar a conversa sem reler tudo | T5 | In Tasks |
+| KVT-02 | P1: Continuar a conversa sem reler tudo | T4 | In Tasks |
+| KVT-03 | P1: Continuar a conversa sem reler tudo | T4 | In Tasks |
+| KVT-04 | P1: Continuar a conversa sem reler tudo | T5 | In Tasks |
+| KVT-05 | P1: Continuar a conversa sem reler tudo | T5 | In Tasks |
+| KVT-06 | P1: Continuar a conversa sem reler tudo | T5 | In Tasks |
+| KVT-07 | P1: Continuar a conversa sem reler tudo | T4 | In Tasks |
+| KVT-08 | P1: Configurar o motor pelo aparelho real | T2 | In Tasks |
+| KVT-09 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-10 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-11 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-12 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-13 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-14 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-15 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-16 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-17 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-18 | P1: Configurar o motor pelo aparelho real | T3 | In Tasks |
+| KVT-19 | P1: Conversas longas sem falhar | T6 | In Tasks |
+| KVT-20 | P1: Conversas longas sem falhar | T6 | In Tasks |
+| KVT-21 | P1: Conversas longas sem falhar | T6 | In Tasks |
+| KVT-22 | P1: Conversas longas sem falhar | T6 | In Tasks |
+| KVT-23 | P1: Conversas longas sem falhar | T7 | In Tasks |
+| KVT-24 | P1: Conversas longas sem falhar | T6 | In Tasks |
+| KVT-25 | P1: Conversas longas sem falhar | T7 | In Tasks |
+| KVT-26 | P1: Retomar conversas | T10 | In Tasks |
+| KVT-27 | P1: Retomar conversas | T10 | In Tasks |
+| KVT-28 | P1: Retomar conversas | T10 | In Tasks |
+| KVT-29 | P1: Retomar conversas | T10 | In Tasks |
+| KVT-30 | P1: Retomar conversas | T10 | In Tasks |
+| KVT-31 | P1: Retomar conversas | T9 | In Tasks |
+| KVT-32 | P1: Retomar conversas | T9 | In Tasks |
+| KVT-33 | P1: Retomar conversas | T8 | In Tasks |
+| KVT-34 | P1: Retomar conversas | T9 | In Tasks |
+| KVT-35 | P1: Retomar conversas | T9 | In Tasks |
+| KVT-36 | P1: Retomar conversas | T9 | In Tasks |
+| KVT-37 | P1: Privacidade do cache | T8 | In Tasks |
+| KVT-38 | P1: Privacidade do cache | T9 | In Tasks |
+| KVT-39 | P1: Privacidade do cache | T9 | In Tasks |
+| KVT-40 | P1: Privacidade do cache | T12 | In Tasks |
+| KVT-41 | P1: Privacidade do cache | T12 | In Tasks |
+| KVT-42 | P1: Privacidade do cache | T9 | In Tasks |
+| KVT-43 | P1: Medir no celular | T13 | In Tasks |
+| KVT-44 | P1: Medir no celular | T13 | In Tasks |
+| KVT-45 | P1: Medir no celular | T14 | In Tasks |
+| KVT-46 | P1: Medir no celular | T13 | In Tasks |
+| KVT-47 | P1: Medir no celular | T13 | In Tasks |
+| KVT-48 | P1: Medir no celular | T13 | In Tasks |
+| KVT-49 | P2: Módulos de IA | T17 | In Tasks |
+| KVT-50 | P2: Módulos de IA | T18 | In Tasks |
+| KVT-51 | P2: Módulos de IA | T16 | In Tasks |
+| KVT-52 | P2: Módulos de IA | T18 | In Tasks |
+| KVT-53 | P2: Módulos de IA | T17 | In Tasks |
+| KVT-54 | P2: Preparar o cache | T15 | In Tasks |
+| KVT-55 | P2: Preparar o cache | T15 | In Tasks |
+| KVT-56 | P2: Preparar o cache | T15 | In Tasks |
+| KVT-57 | P2: Atualizar o llama.rn | T1 | In Tasks |
+| KVT-58 | P2: Atualizar o llama.rn | T1 | In Tasks |
+| KVT-59 | Edge Cases | T5 | In Tasks |
+| KVT-60 | Edge Cases | T5 | In Tasks |
+| KVT-61 | Edge Cases | T5 | In Tasks |
+| KVT-62 | Edge Cases | T9 | In Tasks |
 
-**Coverage:** 62 total, 0 mapped to tasks. O mapeamento vem na fase Tasks, depois da aprovação.
+**Coverage:** 62 total, 62 mapped to tasks.
 
 ## Sources
 
