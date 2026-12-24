@@ -16,8 +16,6 @@ export interface Model {
   modelType: ModelType; // discriminator
   /** The license forbids commercial use, so the app no longer offers it. */
   isResearchOnly?: true;
-  /** In test and without a download, so only who already has the file sees it. */
-  isInTest?: true;
 }
 
 export type WhisperModel = Omit<
