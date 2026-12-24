@@ -476,8 +476,11 @@ Proof: run unit | (pass) engine > a voz não substitui o cache do chat
 **C51** - Fala com risco de vida recebe ajuda falada e escrita, sem passar pelo modelo (VOZ-51)
 Proof: run unit | (pass) use-live-voice > fala e mostra a ajuda sem chamar o modelo
 
-**C52** - A instrução da voz pede a história inteira (VOZ-52)
-Proof: run unit | (pass) voice-messages > conta histórias por inteiro
+**C52** - A história é gerada sem limite próprio e com metade do contexto livre (VOZ-52)
+Proof: run unit | (pass) use-live-voice > conta uma história sem limite de tamanho
+
+**C53** - A Sombra avisa, escreve a história inteira e só então lê (VOZ-53)
+Proof: run unit | (pass) live-voice-session > avisa, escreve a história inteira e só então começa a ler
 
 ---
 

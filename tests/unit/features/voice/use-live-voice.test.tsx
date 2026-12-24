@@ -54,6 +54,7 @@ const conversation = {
 };
 let said = "Oi";
 let spoken: string[] = [];
+let asked: object = {};
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
   useConversation: () => conversation,
 }));
@@ -101,8 +102,9 @@ mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({
     getState: () => ({ modelId: "m", isGenerating: isChatAnswering }),
     prepareConversation: async () => void log.push("read conversation"),
-    async generate() {
+    async generate(_: unknown, options: object) {
       log.push("answer");
+      asked = options;
       return { success: true, data: { text: "Olá" } };
     },
   }),
@@ -211,6 +213,24 @@ describe("use-live-voice", () => {
     await wait(20);
     expect(log).toContain("answer");
     expect(voice.helpRisk).toBeNull();
+    act(() => screen.unmount());
+  });
+
+  it("conta uma história sem limite de tamanho", async () => {
+    said = "Conta uma história de um gato.";
+    const screen = await open();
+    finishLoading();
+    await wait();
+    heard!(new Int16Array(1));
+    await wait(20);
+
+    expect(asked).toMatchObject({ maxTokens: -1, isLongReply: true });
+    expect(spoken).toEqual([
+      "Estou formulando a história primeiro. Já começo a contar.",
+      "Olá",
+    ]);
+    // Only the story stays in the conversation
+    expect(saved.map(({ content }) => content)).toEqual([said, "Olá"]);
     act(() => screen.unmount());
   });
 

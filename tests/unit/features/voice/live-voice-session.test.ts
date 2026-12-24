@@ -235,3 +235,39 @@ describe("live-voice-session", () => {
     session.pause();
   });
 });
+
+describe("live-voice-session", () => {
+  it("avisa, escreve a história inteira e só então começa a ler", async () => {
+    let endReply = () => {};
+    const { session, spoken, phases } = setup(["Conta uma história"], {
+      reply: async (_text, _signal, onText, onCompose) => {
+        onCompose("Já vou contar.");
+        onText("Era uma vez um gato. Ele dormia. ");
+        await new Promise<void>((resolve) => (endReply = resolve));
+        onText("Era uma vez um gato. Ele dormia. Fim da história.");
+        return { success: true };
+      },
+    });
+    session.start();
+    await settle();
+
+    expect(spoken).toEqual(["Já vou contar."]);
+    expect(session.getState()).toMatchObject({
+      phase: "thinking",
+      reply: "Já vou contar.",
+    });
+
+    endReply();
+    await settle();
+    expect(spoken.slice(1).join(" ")).toBe(
+      "Era uma vez um gato. Ele dormia. Fim da história.",
+    );
+    expect(session.getState().reply).toStartWith("Era uma vez");
+    expect(phases.slice(-4)).toEqual([
+      "speaking",
+      "thinking",
+      "speaking",
+      "listening",
+    ]);
+  });
+});

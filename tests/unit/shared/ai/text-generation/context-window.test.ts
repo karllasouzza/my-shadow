@@ -93,6 +93,12 @@ describe("context-window", () => {
     expect((await fitMessages(fits, count, 512, 0))?.cut).toBe(0);
   });
 
+  it("deixa metade do contexto livre para uma resposta longa", async () => {
+    const messages = [...turn(1000), message("user", 100)];
+    expect((await fitMessages(messages, count, 2048, 0))?.cut).toBe(0);
+    expect((await fitMessages(messages, count, 2048, 0, 1024))?.cut).toBe(2);
+  });
+
   it("não altera a conversa", async () => {
     const messages = [...turn(1000), ...turn(1000), message("user", 100)];
     const copy = structuredClone(messages);

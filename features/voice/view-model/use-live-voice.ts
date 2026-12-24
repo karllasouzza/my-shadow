@@ -1,3 +1,7 @@
+import {
+  asksForStory,
+  STORY_OPENING,
+} from "@/features/voice/model/story-request";
 import chatState$ from "@/database/chat";
 import { createChatMessage } from "@/features/chat/model/chat-message";
 import { useConversation } from "@/features/chat/view-model/hooks/useConversation";
@@ -29,8 +33,6 @@ export type VoiceBlocker =
   MissingModel | "microphone-denied" | "microphone-blocked";
 
 const KEEP_AWAKE_TAG = "live-voice";
-/** Enough for a short story. Ordinary answers end long before. */
-const MAX_REPLY_TOKENS = 700;
 const ENGINE_POLL_MS = 200;
 
 async function askForMicrophone(): Promise<VoiceBlocker | null> {
@@ -87,6 +89,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       text: string,
       signal: AbortSignal,
       onText: (text: string) => void,
+      onCompose: (opening: string) => void,
     ): Promise<ReplyResult> => {
       const engine = getTextEngine();
       const modelId = engine.getState().modelId ?? "unknown";
@@ -106,6 +109,9 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         return { success: true };
       }
 
+      const isStory = asksForStory(text);
+      if (isStory) onCompose(STORY_OPENING);
+
       await waitForEngine(signal);
       const history = getMessages(id);
       const { messages: prompt, memoryIds } = recall(
@@ -118,7 +124,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         conversationId: voiceCacheId(id),
         history: toVoiceMessages(history, question),
         enableThinking: false,
-        maxTokens: MAX_REPLY_TOKENS,
+        maxTokens: -1,
+        isLongReply: isStory,
         abortSignal: signal,
         onEvent: (event) => {
           if (event.type === "context") {

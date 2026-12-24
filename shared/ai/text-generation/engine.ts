@@ -687,6 +687,7 @@ export class TextEngine {
       (candidate) => countPromptTokens(context, candidate, options, toolDefs),
       config.n_ctx!,
       this.cache.cut,
+      options.isLongReply ? config.n_ctx! / 2 : undefined,
     );
     if (!fit) {
       return messages.at(-1)?.role === "user"
