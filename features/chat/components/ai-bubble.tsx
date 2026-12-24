@@ -5,6 +5,7 @@ import { StreamingIndicator } from "@/features/chat/components/streaming-indicat
 import { ThinkingSection } from "@/features/chat/components/thinking-section";
 import { getAllModels } from "@/shared/ai/text-generation/catalog";
 import { CompletionOutput } from "@/shared/ai/text-generation/types";
+import { RecalledMemories } from "@/features/memory/components/recalled-memories";
 import * as Clipboard from "expo-clipboard";
 import { useMemo } from "react";
 import { View } from "react-native";
@@ -103,6 +104,10 @@ export function AIBubble({
             />
           )}
         </View>
+      )}
+
+      {!isStreaming && message.memoryIds && (
+        <RecalledMemories ids={message.memoryIds} />
       )}
 
       {!isStreaming && (

@@ -7,6 +7,8 @@ import {
 } from "@/components/molecules/app-modal";
 import { Text } from "@/components/ui/text";
 import { ChatConversation } from "@/database/chat/types";
+import { countFromConversation } from "@/shared/memory";
+import { useValue } from "@legendapp/state/react";
 import React from "react";
 import { View } from "react-native";
 
@@ -23,6 +25,10 @@ export function DeleteConversationModal({
   onOpenChange,
   onConfirm,
 }: DeleteConversationModalProps) {
+  const memoryCount = useValue(() =>
+    conversation ? countFromConversation(conversation.id) : 0,
+  );
+
   return (
     <AppModal open={open} onOpenChange={onOpenChange}>
       <AppModalContent>
@@ -39,6 +45,13 @@ export function DeleteConversationModal({
             Tem certeza que deseja excluir "{conversation?.title}"? Esta ação
             não pode ser desfeita.
           </Text>
+          {memoryCount > 0 && (
+            <Text>
+              {memoryCount === 1
+                ? "A lembrança que veio dela também será apagada."
+                : `As ${memoryCount} lembranças que vieram dela também serão apagadas.`}
+            </Text>
+          )}
         </View>
         <AppModalFooter
           onCancel={() => onOpenChange(false)}
