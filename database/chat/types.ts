@@ -14,7 +14,7 @@ export interface ChatMessage {
   errorCode?: string;
   /** Memories the model read to write this answer. */
   memoryIds?: string[];
-  /** Documents that the Sombra wrote or changed for this answer. */
+  /** Documents that this answer wrote, changed or showed. */
   documentIds?: string[];
   /** The app answered with help, and not the model. */
   helpRisk?: Risk;
