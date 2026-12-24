@@ -1,7 +1,8 @@
 import profile$, { isProfilePersisted } from "@/database/profile";
-import type { Profile, Treatment } from "@/database/profile/types";
+import type { Cat, Profile, Treatment } from "@/database/profile/types";
 
 export const MAX_NAME_LENGTH = 30;
+export const MAX_CAT_NAME_LENGTH = 20;
 export const MAX_OCCUPATION_LENGTH = 80;
 export const MAX_GOALS = 3;
 
@@ -22,10 +23,11 @@ export const canSaveProfile = isProfilePersisted;
 
 /** Reacts to changes when read inside `useValue` or `observer`. */
 export function getProfile(): Profile {
-  const { name, treatment, occupation, goals } = profile$.get() ?? {};
-  return { name, treatment, occupation, goals };
+  const { name, treatment, occupation, goals, cat } = profile$.get() ?? {};
+  return { name, treatment, occupation, goals, cat };
 }
 
+/** Whether the person told nothing about themselves. The cat does not count. */
 export function isProfileEmpty(profile: Profile = getProfile()): boolean {
   const { name, treatment, occupation, goals } = profile;
   return !name && !treatment && !occupation && !goals?.length;
@@ -49,14 +51,21 @@ const clean = (text: string | undefined, max: number): string | undefined =>
 
 const TREATMENTS: readonly Treatment[] = ["feminine", "masculine", "neutral"];
 
+function sanitizeCat(cat: Cat | undefined): Cat | undefined {
+  const name = clean(cat?.name, MAX_CAT_NAME_LENGTH);
+  const sex = (["female", "male"] as const).find((sex) => sex === cat?.sex);
+  return name || sex ? { name, sex } : undefined;
+}
+
 function sanitize(profile: Profile): Profile {
-  const { name, treatment, occupation, goals } = profile;
+  const { name, treatment, occupation, goals, cat } = profile;
   const known = GOALS.filter((goal) => goals?.includes(goal));
   return {
     name: clean(name, MAX_NAME_LENGTH),
     treatment: TREATMENTS.find((option) => option === treatment),
     occupation: clean(occupation, MAX_OCCUPATION_LENGTH),
     goals: known.length > 0 ? known.slice(0, MAX_GOALS) : undefined,
+    cat: sanitizeCat(cat),
   };
 }
 
@@ -68,9 +77,11 @@ export function saveProfile(changes: Profile): void {
 
   profile$.set(after);
   // The first answers replace nothing that the model could have read
-  if (!isProfileEmpty(before)) changeListeners.forEach((listen) => listen());
+  if (!isProfileEmpty(before) || before.cat)
+    changeListeners.forEach((listen) => listen());
 }
 
+/** Erases what the person told about themselves. The cat keeps its name. */
 export function clearProfile(): void {
   saveProfile({
     name: undefined,

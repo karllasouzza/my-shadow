@@ -4,6 +4,7 @@ import {
   welcomeSteps,
 } from "@/features/welcome/model/steps";
 import { listAnswers, profileSummary } from "@/features/welcome/model/labels";
+import { changeCatDraft } from "@/features/welcome/model/cat-draft";
 import {
   firstDownload$,
   startFirstDownload,
@@ -25,13 +26,14 @@ describe("primeiras telas", () => {
       "name",
       "treatment",
       "about",
+      "cat",
       "abilities",
       "model",
       "ready",
     ]);
     expect(stepLabel(steps, "hello")).toBeNull();
-    expect(stepLabel(steps, "name")).toBe("Passo 1 de 5");
-    expect(stepLabel(steps, "model")).toBe("Passo 5 de 5");
+    expect(stepLabel(steps, "name")).toBe("Passo 1 de 6");
+    expect(stepLabel(steps, "model")).toBe("Passo 6 de 6");
   });
 
   it("não oferece o modelo a quem já tem um", () => {
@@ -42,7 +44,7 @@ describe("primeiras telas", () => {
     });
     expect(steps[0]).toBe("name");
     expect(steps).not.toContain("model");
-    expect(stepLabel(steps, "name")).toBe("Passo 1 de 4");
+    expect(stepLabel(steps, "name")).toBe("Passo 1 de 5");
   });
 
   it("não pergunta o que não pode guardar com proteção", () => {
@@ -124,5 +126,15 @@ describe("sobre você", () => {
     expect(profileSummary({ name: "Júlia" })).toBe("Você se chama Júlia");
     expect(profileSummary({ goals: ["ler"] })).toBe("O que você me contou");
     expect(profileSummary({})).toBe("Ainda não sei nada");
+  });
+});
+
+describe("o gato", () => {
+  it("sugere a voz pelo sexo, sem trocar a que a pessoa escolheu", () => {
+    const start = { name: "Tom", voice: "feminina" } as const;
+    const male = changeCatDraft(start, { sex: "male" });
+    expect(male.voice).toBe("masculina");
+    const chosen = changeCatDraft(male, { voice: "feminina" });
+    expect(changeCatDraft(chosen, { sex: "male" }).voice).toBe("feminina");
   });
 });

@@ -13,6 +13,7 @@ import {
   dismissInvitation,
   getInvitation,
 } from "@/features/welcome/service/invitation";
+import { getCat } from "@/shared/profile";
 import { getAvailableModels } from "@/shared/ai/models";
 import { useValue } from "@legendapp/state/react";
 import { Link, router, useFocusEffect } from "expo-router";
@@ -33,6 +34,7 @@ export function TodayScreen() {
   );
   const [startsInGrass] = useState(() => Math.random() < GRASS_CHANCE);
   const [needsModel, setNeedsModel] = useState(false);
+  const cat = useValue(getCat);
   const invitation = useValue(getInvitation);
   const downloadStatus = useValue(firstDownload$.status);
 
@@ -62,7 +64,7 @@ export function TodayScreen() {
             <Button
               variant="ghost"
               size="icon"
-              accessibilityLabel="O que a Sombra sabe"
+              accessibilityLabel={`O que ${cat.the} sabe`}
             >
               <Icon
                 as={SlidersHorizontal}

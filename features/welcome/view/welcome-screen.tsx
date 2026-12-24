@@ -4,6 +4,7 @@ import { Text } from "@/components/ui/text";
 import { getAvailableModels } from "@/shared/ai/models";
 import {
   canSaveProfile,
+  getCat,
   getProfile,
   isProfileEmpty,
   saveProfile,
@@ -20,14 +21,28 @@ import {
   TreatmentField,
 } from "../components/answer-fields";
 import { DownloadStatus, firstModelSize } from "../components/download-status";
-import { Stage } from "../components/stage";
-import { stepLabel, welcomeSteps } from "../model/steps";
+import { CatFields } from "../components/cat-fields";
+import { Stage, type Scene } from "../components/stage";
+import { stepLabel, welcomeSteps, type Step } from "../model/steps";
 import {
   firstDownload$,
   getFirstModel,
   startFirstDownload,
 } from "../service/first-download";
+import { readCatDraft, saveCatDraft } from "../service/cat-choice";
 import { dismissInvitation } from "../service/invitation";
+
+/** What the cat does in each screen. Changing an animation is changing a line. */
+const SCENES = {
+  hello: { pose: "sitting", catHeight: 320, isBig: true },
+  name: { pose: "listening", catHeight: 200 },
+  treatment: { pose: "sitting", catHeight: 200 },
+  about: { pose: "thinking", catHeight: 150 },
+  cat: { pose: "mirror", catHeight: 170 },
+  abilities: { pose: "searching", catHeight: 150 },
+  model: { pose: "sleeping", catHeight: 170 },
+  ready: { pose: "mirror", catHeight: 300, isBig: true },
+} as const satisfies Record<Step, Scene>;
 
 /** Opened over Hoje by who already used the app, or in its place. */
 function openToday() {
@@ -44,6 +59,8 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
   const [needsModel, setNeedsModel] = useState(isNew);
   const [index, setIndex] = useState(0);
   const [draft, setDraft] = useState<Profile>(getProfile);
+  const [catDraft, setCatDraft] = useState(readCatDraft);
+  const cat = useValue(getCat);
   const downloadStatus = useValue(firstDownload$.status);
 
   useEffect(() => {
@@ -108,10 +125,8 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
     case "hello":
       return (
         <Stage
-          pose="sitting"
-          catHeight={320}
-          isBig
-          title="Oi. Eu sou a Sombra."
+          {...SCENES.hello}
+          title={`Oi. Eu sou ${cat.the}.`}
           actions={
             <>
               <Button size="lg" onPress={goOn}>
@@ -124,8 +139,9 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
           }
         >
           <Text className="leading-6">
-            Um gato preto que conversa com você e te ajuda a se conhecer. Antes,
-            quero saber com quem estou falando.
+            {cat.sex === "female" ? "Uma gata preta" : "Um gato preto"} que
+            conversa com você e te ajuda a se conhecer. Antes, quero saber com
+            quem estou falando.
           </Text>
           <Text className="text-sm text-muted-foreground">
             Dá para pular qualquer pergunta. As respostas ficam criptografadas
@@ -138,8 +154,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
       return (
         <Stage
           key={step}
-          pose="listening"
-          catHeight={200}
+          {...SCENES.name}
           label={label}
           title="Como eu te chamo?"
           actions={question({ name: draft.name })}
@@ -152,8 +167,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
       return (
         <Stage
           key={step}
-          pose="sitting"
-          catHeight={200}
+          {...SCENES.treatment}
           label={label}
           title="Como eu falo com você?"
           actions={question({ treatment: draft.treatment })}
@@ -166,8 +180,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
       return (
         <Stage
           key={step}
-          pose="thinking"
-          catHeight={150}
+          {...SCENES.about}
           label={label}
           title="Quer me contar um pouco de você?"
           actions={question({
@@ -180,12 +193,39 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
         </Stage>
       );
 
+    case "cat":
+      return (
+        <Stage
+          key={step}
+          {...SCENES.cat}
+          label={label}
+          title="E eu, como vou me chamar?"
+          actions={
+            <>
+              <Button
+                size="lg"
+                onPress={() => {
+                  saveCatDraft(catDraft);
+                  goOn();
+                }}
+              >
+                <Text>Continuar</Text>
+              </Button>
+              <Button variant="ghost" onPress={goOn}>
+                <Text>Pular</Text>
+              </Button>
+            </>
+          }
+        >
+          <CatFields value={catDraft} onChange={setCatDraft} />
+        </Stage>
+      );
+
     case "abilities":
       return (
         <Stage
           key={step}
-          pose="searching"
-          catHeight={150}
+          {...SCENES.abilities}
           label={label}
           title="O que eu posso usar?"
           actions={
@@ -209,8 +249,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
       return (
         <Stage
           key={step}
-          pose="sleeping"
-          catHeight={170}
+          {...SCENES.model}
           label={label}
           title="Só falta me acordar"
           actions={
@@ -265,9 +304,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
       return (
         <Stage
           key={step}
-          pose="mirror"
-          catHeight={300}
-          isBig
+          {...SCENES.ready}
           title={name ? `Prazer, ${name}.` : "Prazer."}
           actions={
             <Button size="lg" onPress={finish}>
@@ -283,8 +320,8 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
           <DownloadStatus />
           {canSaveProfile && (
             <Text className="text-sm text-muted-foreground">
-              Mudou de ideia sobre alguma resposta? Ela fica em O que a Sombra
-              sabe, em Sobre você.
+              Mudou de ideia sobre alguma resposta? Ela fica em O que {cat.the}{" "}
+              sabe.
             </Text>
           )}
         </Stage>

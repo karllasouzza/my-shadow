@@ -1,5 +1,5 @@
 import { isAbilityOn } from "@/shared/abilities";
-import { answerFromProfile } from "@/shared/profile";
+import { answerFromProfile, calledAsSombra } from "@/shared/profile";
 import { keywords, normalize } from "@/shared/memory/text";
 import type { ToolResultForEngine } from "@/shared/ai/text-generation";
 import {
@@ -466,7 +466,7 @@ export async function runAppAction(
 ): Promise<AppAction | null> {
   const last = messages.at(-1);
   if (last?.role !== "user") return null;
-  const text = last.content;
+  const text = calledAsSombra(last.content);
   const known = answerFromProfile(text);
   if (known) return answer(known);
   const request = parseChatRequest(text, listDocuments(), conversationId);

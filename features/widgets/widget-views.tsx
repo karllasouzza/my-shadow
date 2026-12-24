@@ -2,6 +2,7 @@
 // Android draws widgets from plain functions, so the React Compiler and hooks
 // cannot be used in this file.
 
+import { getCat } from "@/shared/profile";
 import {
   QUESTION_WIDGET,
   VOICE_LINK,
@@ -98,7 +99,7 @@ function VoiceWidget({ palette, info }: { palette: Palette; info: WidgetInfo }) 
     <FlexWidget
       clickAction="OPEN_URI"
       clickActionData={{ uri: VOICE_LINK }}
-      accessibilityLabel="Falar com a Sombra"
+      accessibilityLabel={`Falar com ${getCat().the}`}
       style={{
         width: "match_parent",
         height: "match_parent",

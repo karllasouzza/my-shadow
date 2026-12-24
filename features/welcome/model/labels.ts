@@ -1,4 +1,4 @@
-import type { Profile, Treatment } from "@/shared/profile";
+import { isProfileEmpty, type Profile, type Treatment } from "@/shared/profile";
 
 export const TREATMENTS: readonly {
   id: Treatment;
@@ -40,8 +40,9 @@ export function listAnswers(
 }
 
 /** The line of O que a Sombra sabe. */
-export function profileSummary({ name, ...others }: Profile): string {
-  if (name) return `Você se chama ${name}`;
-  const hasOthers = Object.values(others).some((answer) => answer?.length);
-  return hasOthers ? "O que você me contou" : "Ainda não sei nada";
+export function profileSummary(profile: Profile): string {
+  if (profile.name) return `Você se chama ${profile.name}`;
+  return isProfileEmpty(profile)
+    ? "Ainda não sei nada"
+    : "O que você me contou";
 }

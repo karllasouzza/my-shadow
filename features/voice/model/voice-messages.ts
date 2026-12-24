@@ -1,8 +1,8 @@
 import type { ChatMessage } from "@/database/chat/types";
 import type { Message } from "@/shared/ai/text-generation";
+import { getCat } from "@/shared/profile";
 
 const VOICE_STYLE = [
-  "Você é a Sombra, um gato preto que acompanha a pessoa e a ajuda a crescer.",
   "Esta é uma conversa falada: sua resposta será lida em voz alta.",
   "Responda em português do Brasil, com uma a três frases curtas, em tom de conversa.",
   "Se a pessoa pedir uma história, uma explicação ou algo mais longo, conte por inteiro, com começo, meio e fim.",
@@ -30,9 +30,11 @@ export function toVoiceMessages(
   history: readonly Pick<ChatMessage, "role" | "content">[],
   question?: string,
 ): Message[] {
+  const { the, kind } = getCat();
+  const style = `Você é ${the}, ${kind} que acompanha a pessoa e a ajuda a crescer. ${VOICE_STYLE}`;
   const system = question
-    ? `${VOICE_STYLE} Você abriu a conversa com esta pergunta: "${question}"`
-    : VOICE_STYLE;
+    ? `${style} Você abriu a conversa com esta pergunta: "${question}"`
+    : style;
   const messages: Message[] = [{ role: "system", content: system }];
 
   for (const { role, content } of history) {

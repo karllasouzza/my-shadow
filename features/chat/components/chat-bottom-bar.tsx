@@ -6,6 +6,8 @@ import { formatDuration } from "@/features/chat/utils/format-duration";
 import type { UseVoiceInputResult } from "@/features/chat/view-model/hooks/useVoiceInput";
 import { useVoiceInput } from "@/features/chat/view-model/hooks/useVoiceInput";
 import { cn } from "@/lib/utils";
+import { getCat } from "@/shared/profile";
+import { useValue } from "@legendapp/state/react";
 import { AudioLines } from "lucide-react-native";
 import { router } from "expo-router";
 import React from "react";
@@ -59,6 +61,7 @@ function ChatBottomBar({
   voiceInput: voiceInputProp,
   onNavigateToModelDownload,
 }: ChatBottomBarProps) {
+  const cat = useValue(getCat);
   const internalVoiceInput = useVoiceInput({
     onTranscriptReady: (text) => {
       // Written in the field and not sent, so the person can check it first.
@@ -131,7 +134,7 @@ function ChatBottomBar({
                           ? isModelLoading
                             ? "Preparando o modelo…"
                             : "Escolha um modelo"
-                          : "Escreva para a Sombra"
+                          : `Escreva para ${cat.the}`
               }
               placeholderTextColor={
                 Platform.OS === "ios" ? "#5C5870" : undefined
