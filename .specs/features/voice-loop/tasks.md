@@ -490,6 +490,11 @@ Proof: run unit | (pass) useVoiceInput > volta ao início quando nada foi entend
 
 **C56** - O texto espera enquanto a frase vira som (VOZ-56)
 Proof: `grep -q "if (text_paused)" patches/llama.rn@0.13.0.patch && grep -q "TextPause.during { model.generateWithConfig" modules/ai-native/android/src/main/java/expo/modules/ainative/SpeechEngine.kt`
+**C57** - A história fica guardada, e a continuação vai para o mesmo documento (VOZ-57)
+Proof: run unit | (pass) keep-story > guarda a história e junta a continuação
+
+**C58** - A voz só oferece as ferramentas de documentos (VOZ-58)
+Proof: run unit | (pass) use-live-voice > só oferece as ferramentas de documentos
 
 ---
 

@@ -18,6 +18,19 @@ export function asksForStory(text: string): boolean {
   return ANOTHER.test(clean) || (STORY.test(clean) && REQUEST.test(clean));
 }
 
+export const continuesStory = (request: string) => /\bcontinu/i.test(request);
+
+/** "Me conta uma história de um gato." becomes "História de um gato". */
+export function storyTitle(request: string): string {
+  const subject =
+    /\b(hist[oó]ri(?:a|nha)|cont(?:o|inho)|f[aá]bula|lenda|causo|aventura)\s+((?:d[eoa]s?|sobre|com|em que|n[oa])\s[^.!?,;]+)/i.exec(
+      request,
+    );
+  if (!subject) return "História";
+  const [, kind, about] = subject;
+  return `${kind[0].toUpperCase()}${kind.slice(1).toLowerCase()} ${about.trim()}`;
+}
+
 const STORY_STYLE =
   "Você escreve histórias em português do Brasil, com frases simples e um narrador que conta o que acontece. Escreva só a história, sem título, sem listas e sem comentários.";
 
@@ -29,7 +42,7 @@ export function toStoryMessages(
   request: string,
   lastAnswer?: string,
 ): Message[] {
-  const previous = /\bcontinu/i.test(request) && lastAnswer;
+  const previous = continuesStory(request) && lastAnswer;
   return [
     { role: "system", content: STORY_STYLE },
     ...(previous

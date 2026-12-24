@@ -2,7 +2,7 @@ import chatState$ from "@/database/chat";
 import { aiError, aiInfo } from "@/shared/ai/log";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { denyPendingConsents } from "@/shared/ai/tools";
-import { listDocuments } from "@/shared/documents";
+import { documentsChangedSince } from "@/shared/documents";
 import { recall } from "@/shared/memory";
 import { checkForHelp } from "@/shared/safety";
 import { useValue } from "@legendapp/state/react";
@@ -18,12 +18,6 @@ import { useStreamingGeneration } from "./hooks/useStreamingGeneration";
 function validateChatMessage(content: string) {
   return { isValid: content.trim().length > 0 };
 }
-
-/** The documents that the Sombra wrote or changed since a moment. */
-const documentsChangedSince = (moment: string): string[] =>
-  listDocuments()
-    .filter(({ updatedAt }) => updatedAt >= moment)
-    .map(({ id }) => id);
 
 export function useChat() {
   const conversation = useConversation();

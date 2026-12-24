@@ -54,7 +54,9 @@ const conversation = {
 };
 let said = "Oi";
 let spoken: string[] = [];
-let asked: object = {};
+let asked: { tools?: object[]; onToolCall?: Function } = {};
+let offered: string[] = [];
+let kept: unknown[] = [];
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
   useConversation: () => conversation,
 }));
@@ -110,6 +112,22 @@ mock.module("@/shared/ai/text-generation", () => ({
   }),
 }));
 
+mock.module("@/shared/documents", () => ({
+  documentsChangedSince: () => kept.map((_, index) => `d${index + 1}`),
+}));
+mock.module("@/shared/ai/tools", () => ({
+  DOCUMENT_TOOLS: ["write_document"],
+}));
+mock.module("@/features/chat/model/chat-tools", () => ({
+  chatTools: () => offered.map((name) => ({ name })),
+  runChatTool: async (...call: unknown[]) => call,
+}));
+mock.module("@/features/voice/service/keep-story", () => ({
+  keepStory: (...story: unknown[]) => {
+    kept.push(story);
+  },
+}));
+
 const { useLiveVoice } =
   await import("@/features/voice/view-model/use-live-voice");
 
@@ -136,6 +154,8 @@ beforeEach(() => {
   saved = [];
   said = "Oi";
   spoken = [];
+  offered = ["web_search"];
+  kept = [];
 });
 
 describe("use-live-voice", () => {
@@ -231,6 +251,30 @@ describe("use-live-voice", () => {
     ]);
     // Only the story stays in the conversation
     expect(saved.map(({ content }) => content)).toEqual([said, "Olá"]);
+    expect(kept).toEqual([[said, "Olá", "a", undefined]]);
+    expect(saved.at(-1)).toMatchObject({ documentIds: ["d1"] });
+    expect(asked.tools).toBeUndefined();
+    act(() => screen.unmount());
+  });
+
+  it("só oferece as ferramentas de documentos", async () => {
+    const screen = await open();
+    finishLoading();
+    await wait();
+    heard!(new Int16Array(1));
+    await wait(20);
+    expect(asked.tools).toBeUndefined();
+    expect(kept).toEqual([]);
+
+    offered = ["web_search", "write_document"];
+    heard!(new Int16Array(1));
+    await wait(20);
+    expect(asked.tools).toEqual([{ name: "write_document" }]);
+    expect(await asked.onToolCall!("write_document", { title: "x" })).toEqual([
+      "a",
+      "write_document",
+      { title: "x" },
+    ]);
     act(() => screen.unmount());
   });
 
