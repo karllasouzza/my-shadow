@@ -54,15 +54,14 @@ export interface VoiceSessionDeps {
    */
   speak: (sentence: string) => Promise<void>;
   stopSpeaking: () => void;
+  /** Silences the voice, which can still go on from the same point. */
+  holdSpeaking: () => void;
+  resumeSpeaking: () => void;
   /**
-   * Present when the microphone does not hear the cat. Then it stays open while
-   * she talks, and the person interrupts her by talking.
+   * The microphone does not hear the cat. Then it stays open while she talks,
+   * and the person interrupts her by talking.
    */
-  overlap?: {
-    /** Silences the voice, which can still go on from the same point. */
-    hold: () => void;
-    resume: () => void;
-  };
+  overlap?: boolean;
   onChange: (state: VoiceState) => void;
 }
 
@@ -102,6 +101,8 @@ export class LiveVoiceSession {
   private isTalking = false;
   /** Someone made a sound over the cat, and it is not clear yet what it was. */
   private isHeld = false;
+  /** The person paused the cat in the middle of what she was saying. */
+  private isSuspended = false;
   /** What the cat was doing when she was silenced. */
   private talkPhase: "thinking" | "speaking" = "thinking";
 
@@ -119,9 +120,45 @@ export class LiveVoiceSession {
     void this.loop(run.signal, opening, notice);
   }
 
+  /**
+   * Pauses the cat where she is, until `resume`. The caller has to turn the
+   * microphone off. When she is not talking, it is the same as `pause`.
+   */
+  suspend(): void {
+    // What was just heard may still cancel what she was saying
+    if (!this.isTalking || this.isHeld) return this.pause();
+    this.isSuspended = true;
+    this.hold();
+    this.update({ phase: "paused", notice: null });
+  }
+
+  /** Goes on after `suspend`, or listens again after `pause`. */
+  resume(): void {
+    if (!this.isSuspended) return this.start();
+    this.isSuspended = false;
+    this.unhold();
+    this.update({ phase: this.isTalking ? this.talkPhase : "listening" });
+  }
+
+  /** Whether `resume` still has something to go on with. */
+  get canGoOn(): boolean {
+    return this.isSuspended;
+  }
+
+  private hold(): void {
+    this.deps.holdSpeaking();
+    this.captions.hold();
+  }
+
+  private unhold(): void {
+    this.deps.resumeSpeaking();
+    this.captions.resume();
+  }
+
   /** Closes the microphone and stops the voice until `start`. */
   pause(notice: string | null = null): void {
     if (!this.run) return;
+    this.isSuspended = false;
     this.run.abort();
     this.run = null;
     this.interrupt();
@@ -201,7 +238,8 @@ export class LiveVoiceSession {
     change: Partial<VoiceState> = {},
   ): void {
     this.talkPhase = phase;
-    this.update(this.isHeld ? change : { ...change, phase });
+    const isSilenced = this.isHeld || this.isSuspended;
+    this.update(isSilenced ? change : { ...change, phase });
   }
 
   private finishTalk(turn: AbortController): void {
@@ -210,8 +248,8 @@ export class LiveVoiceSession {
     if (this.isHeld) {
       // The person is still talking, now in their own turn
       this.isHeld = false;
-      this.deps.overlap?.resume();
-    } else if (this.deps.overlap && !turn.signal.aborted) {
+      this.unhold();
+    } else if (this.deps.overlap && !turn.signal.aborted && !this.isSuspended) {
       // The microphone was open all along
       this.update({ phase: "listening" });
     }
@@ -221,7 +259,7 @@ export class LiveVoiceSession {
   private release(): void {
     if (!this.isHeld) return;
     this.isHeld = false;
-    this.deps.overlap?.resume();
+    this.unhold();
     this.update({ phase: this.talkPhase });
   }
 
@@ -231,7 +269,9 @@ export class LiveVoiceSession {
     notice: string | null = null,
   ): Promise<Turn> {
     while (!signal.aborted) {
-      if (!this.isTalking) this.update({ phase: "listening", notice });
+      if (!this.isTalking && !this.isSuspended) {
+        this.update({ phase: "listening", notice });
+      }
       const audio = await this.listen(signal);
       if (signal.aborted) return null;
       if (audio === "failed") return { problem: NOTICES.microphone };
@@ -271,7 +311,7 @@ export class LiveVoiceSession {
           before = {};
           if (this.isTalking) {
             this.isHeld = true;
-            this.deps.overlap?.hold();
+            this.hold();
           }
           this.update({ phase: "hearing", notice: null });
         },

@@ -50,12 +50,9 @@ function setup(hasOverlap = true) {
       at.calls.push("stop");
       at.endSentence();
     },
-    overlap: hasOverlap
-      ? {
-          hold: () => at.calls.push("hold"),
-          resume: () => at.calls.push("resume"),
-        }
-      : undefined,
+    holdSpeaking: () => at.calls.push("hold"),
+    resumeSpeaking: () => at.calls.push("resume"),
+    overlap: hasOverlap,
     onChange: ({ phase }) => {
       if (at.phases.at(-1) !== phase) at.phases.push(phase);
     },
@@ -206,6 +203,37 @@ describe("falar por cima da Sombra", () => {
       reply: "Primeira frase aqui. E a segunda aqui.",
     });
   });
+
+  it.each([true, false])(
+    "continua a fala do mesmo ponto depois de pausar (INT-14)",
+    async (hasOverlap) => {
+      const { at } = await speaking(hasOverlap);
+      session.suspend();
+      expect(at.calls).toEqual(["hold"]);
+      expect([at.aborted, session.getState().phase]).toEqual([0, "paused"]);
+      session.resume();
+      expect(at.calls).toEqual(["hold", "resume"]);
+      expect(session.getState().phase).toBe("speaking");
+      at.endSentence();
+      await settle();
+      expect(at.spoken).toEqual(["Primeira frase aqui.", "E a segunda aqui."]);
+    },
+  );
+
+  it.each([true, false])(
+    "segue em pausa se a resposta acaba nesse meio tempo (INT-14)",
+    async (hasOverlap) => {
+      const { at } = await speaking(hasOverlap);
+      session.suspend();
+      at.endSentence();
+      await settle();
+      at.endSentence();
+      await settle();
+      expect(session.getState().phase).toBe("paused");
+      session.resume();
+      expect(session.getState().phase).toBe("listening");
+    },
+  );
 
   it("pausar para a voz e a escuta (INT-09)", async () => {
     const { at } = await speaking();

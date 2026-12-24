@@ -300,20 +300,17 @@ export async function runTalkOver(
     prepareSpeech: speaker.prepare,
     speak: speaker.speak,
     stopSpeaking: speaker.stop,
-    overlap: hasOverlap
-      ? {
-          hold: () => {
-            holdSpeaking();
-            heldAt = Date.now();
-            report("calou", { frameToHoldMs: heldAt - loudSince });
-          },
-          resume: () => {
-            resumeSpeaking();
-            if (heldAt) report("retomou", { afterMs: since(heldAt) });
-            heldAt = 0;
-          },
-        }
-      : undefined,
+    holdSpeaking: () => {
+      holdSpeaking();
+      heldAt = Date.now();
+      report("calou", { frameToHoldMs: heldAt - loudSince });
+    },
+    resumeSpeaking: () => {
+      resumeSpeaking();
+      if (heldAt) report("retomou", { afterMs: since(heldAt) });
+      heldAt = 0;
+    },
+    overlap: hasOverlap,
     onChange: () => {},
   });
   report("começou", { hasOverlap, listening: loaded.data });
@@ -409,6 +406,8 @@ async function speakTurn(
       ends.push(Date.now());
     },
     stopSpeaking: speaker.stop,
+    holdSpeaking,
+    resumeSpeaking,
     onChange: ({ phase, heard }) => {
       if (phase === "hearing" && heard) {
         at.live ??= Date.now();

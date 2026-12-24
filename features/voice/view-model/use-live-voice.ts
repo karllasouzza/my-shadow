@@ -297,9 +297,9 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
           await speaker.speak(sentence);
         },
         stopSpeaking: speaker.stop,
-        overlap: hearsOnlyPerson
-          ? { hold: holdSpeaking, resume: resumeSpeaking }
-          : undefined,
+        holdSpeaking,
+        resumeSpeaking,
+        overlap: hearsOnlyPerson,
         onChange: (next) => {
           if (active) setState(next);
         },
@@ -330,7 +330,9 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   // The microphone never stays open while the app is out of sight.
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "background") sessionRef.current?.pause();
+      const session = sessionRef.current;
+      // Paused by the person, the microphone is already off
+      if (status === "background" && !session?.canGoOn) session?.pause();
     });
     return () => subscription.remove();
   }, []);
@@ -371,11 +373,18 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     isMuted,
     level,
     getConversationId: useCallback(() => conversationRef.current, []),
-    resume: useCallback(() => sessionRef.current?.start(), []),
-    pause: useCallback(() => sessionRef.current?.pause(), []),
+    resume: useCallback(() => {
+      earsRef.current?.setMuted(isMuted);
+      sessionRef.current?.resume();
+    }, [isMuted]),
+    pause: useCallback(() => {
+      earsRef.current?.setMuted(true);
+      sessionRef.current?.suspend();
+    }, []),
     interrupt: useCallback(() => sessionRef.current?.interrupt(), []),
     setMuted: useCallback((value: boolean) => {
-      earsRef.current?.setMuted(value);
+      const isPaused = sessionRef.current?.getState().phase === "paused";
+      earsRef.current?.setMuted(value || isPaused);
       setIsMuted(value);
     }, []),
     finishTurn: useCallback(() => sessionRef.current?.finishTurn(), []),
