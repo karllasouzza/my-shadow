@@ -34,15 +34,23 @@ import { dismissInvitation } from "../service/invitation";
 
 /** What the cat does in each screen. Changing an animation is changing a line. */
 const SCENES = {
-  hello: { pose: "sitting", catHeight: 320, isBig: true },
+  hello: { pose: "arriving", catHeight: 320, isBig: true },
   name: { pose: "listening", catHeight: 200 },
-  treatment: { pose: "sitting", catHeight: 200 },
+  treatment: { pose: "cuddling", catHeight: 200 },
   about: { pose: "thinking", catHeight: 150 },
-  cat: { pose: "mirror", catHeight: 170 },
+  cat: { pose: "collar", catHeight: 170 },
   abilities: { pose: "searching", catHeight: 150 },
   model: { pose: "sleeping", catHeight: 170 },
-  ready: { pose: "mirror", catHeight: 300, isBig: true },
+  ready: { pose: "celebrating", catHeight: 300, isBig: true },
 } as const satisfies Record<Step, Scene>;
+
+/** In the last screen the cat sleeps until its model arrives. */
+const READY_POSES = {
+  idle: SCENES.ready.pose,
+  downloading: "napping",
+  failed: "napping",
+  done: "waking",
+} as const;
 
 /** Opened over Hoje by who already used the app, or in its place. */
 function openToday() {
@@ -305,6 +313,7 @@ export function WelcomeScreen({ isNew }: { isNew: boolean }) {
         <Stage
           key={step}
           {...SCENES.ready}
+          pose={READY_POSES[downloadStatus]}
           title={name ? `Prazer, ${name}.` : "Prazer."}
           actions={
             <Button size="lg" onPress={finish}>

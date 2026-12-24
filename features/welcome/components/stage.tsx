@@ -13,7 +13,7 @@ const PANEL_OVERLAP = 28;
 export interface Scene {
   pose: CatPose;
   catHeight: number;
-  /** The whole cat, moving, on the floor. */
+  /** The whole cat, on the floor. */
   isBig?: boolean;
 }
 
@@ -59,7 +59,7 @@ export function Stage({
             <WindowLight />
           </View>
           <View style={{ marginBottom: -hidden }}>
-            <CatFigure pose={pose} height={catHeight} animated={isBig} />
+            <CatFigure pose={pose} height={catHeight} animated />
           </View>
         </View>
 
