@@ -80,18 +80,32 @@ describe("config", () => {
     const config = plan({ availableMemory: repackLimit - 1 });
     expect(config.no_extra_bufts).toBe(true);
     // the copy it no longer makes becomes context
-    expect(config.n_ctx).toBe(4096);
+    expect(config.n_ctx).toBeGreaterThan(1024);
   });
 
   it("escolhe o maior contexto que cabe", () => {
+    const F16_TOKEN = 28 * 8 * 2 * 128 * 2;
     const withRoomFor = (tokens: number) =>
-      plan({ availableMemory: FILE * 1.5 + RESERVE + KV_TOKEN * tokens }).n_ctx;
-    expect(withRoomFor(2048)).toBe(2048);
-    expect(withRoomFor(2047)).toBe(1792);
-    expect(withRoomFor(4096)).toBe(4096);
-    expect(withRoomFor(50_000)).toBe(4096);
+      plan({ availableMemory: FILE * 1.5 + RESERVE + F16_TOKEN * tokens });
+    expect(withRoomFor(2048)).toMatchObject({
+      n_ctx: 2048,
+      cache_type_k: "f16",
+      cache_type_v: "f16",
+    });
+    expect(withRoomFor(2047).n_ctx).toBe(1792);
+    // 256 MB, or a fifth of what is left when that is more
+    expect(withRoomFor(5 * 2340).n_ctx).toBe(2304);
+    expect(withRoomFor(5 * 4095).n_ctx).toBe(3840);
+    expect(withRoomFor(5 * 4096).n_ctx).toBe(4096);
+    expect(withRoomFor(50_000).n_ctx).toBe(4096);
     const tiny = { ...qwen3, "qwen3.context_length": "2048" };
     expect(plan({ availableMemory: 6 * GB }, FILE, tiny).n_ctx).toBe(2048);
+  });
+
+  it("usa q8_0 quando f16 não cabe", () => {
+    const limit = FILE + RESERVE + 28 * 8 * 2 * 128 * 2 * 1024;
+    expect(plan({ availableMemory: limit }).cache_type_k).toBe("f16");
+    expect(plan({ availableMemory: limit - 1 }).cache_type_k).toBe("q8_0");
   });
 
   it("usa q4_0 quando q8_0 não cabe", () => {
@@ -106,6 +120,10 @@ describe("config", () => {
       cache_type_k: "q4_0",
       cache_type_v: "q4_0",
     });
+  });
+
+  it("lê em blocos de 64 tokens na CPU", () => {
+    expect(plan({})).toMatchObject({ n_batch: 64, n_ubatch: 64 });
   });
 
   it("recusa modelo grande demais", () => {

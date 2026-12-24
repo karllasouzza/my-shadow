@@ -38,7 +38,7 @@ export function isOOMError(error: unknown): boolean {
 
 export function degradeConfig(config: ContextConfig): ContextConfig {
   const degradedCtx = Math.max(512, Math.floor((config.n_ctx ?? 1024) / 2));
-  const degradedBatch = Math.max(64, Math.floor((config.n_batch ?? 128) / 2));
+  const degradedBatch = Math.max(32, Math.floor((config.n_batch ?? 128) / 2));
   const degradedUbatch = Math.max(32, Math.floor((config.n_ubatch ?? 64) / 2));
 
   aiWarn("OOM:degrade", `n_ctx=${config.n_ctx}->${degradedCtx}`, {
