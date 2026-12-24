@@ -36,9 +36,12 @@ mock.module("llama.rn", () => ({ initLlama: native.llama.initLlama }));
 mock.module("whisper.rn", () => ({ initWhisper: native.whisper.initWhisper }));
 
 mock.module("react-native-mmkv", () => ({
-  createMMKV: () => {
+  createMMKV: (config?: { encryptionKey?: string }) => {
     const data = new Map<string, string>();
     return {
+      isEncrypted: config?.encryptionKey !== undefined,
+      contains: (key: string) => data.has(key),
+      trim: () => {},
       set: (key: string, value: string) => void data.set(key, value),
       getString: (key: string) => data.get(key),
       getAllKeys: () => [...data.keys()],
@@ -46,6 +49,20 @@ mock.module("react-native-mmkv", () => ({
       delete: (key: string) => data.delete(key),
     };
   },
+}));
+
+mock.module("expo-secure-store", () => {
+  const items = new Map<string, string>();
+  return {
+    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+  };
+});
+
+mock.module("expo-crypto", () => ({
+  getRandomBytes: (count: number) =>
+    crypto.getRandomValues(new Uint8Array(count)),
 }));
 
 mock.module("react-native-get-random-values", () => ({}));
