@@ -13,7 +13,7 @@ let session: LiveVoiceSession;
 afterEach(() => session?.pause());
 
 /** The person speaks when the test says so, and a sentence ends when it says so. */
-function setup() {
+function setup(hasOverlap = true) {
   const at = {
     listen: null as ListenOptions | null,
     endTurn: (_: Int16Array | null) => {},
@@ -48,10 +48,12 @@ function setup() {
       at.calls.push("stop");
       at.endSentence();
     },
-    overlap: {
-      hold: () => at.calls.push("hold"),
-      resume: () => at.calls.push("resume"),
-    },
+    overlap: hasOverlap
+      ? {
+          hold: () => at.calls.push("hold"),
+          resume: () => at.calls.push("resume"),
+        }
+      : undefined,
     onChange: ({ phase }) => {
       if (at.phases.at(-1) !== phase) at.phases.push(phase);
     },
@@ -65,8 +67,8 @@ function setup() {
   return { at, say };
 }
 
-async function speaking() {
-  const test = setup();
+async function speaking(hasOverlap = true) {
+  const test = setup(hasOverlap);
   session.start();
   await settle();
   await test.say("Oi");
@@ -162,6 +164,34 @@ describe("falar por cima da Sombra", () => {
     await say("Hoje não");
     expect(at.calls).toEqual(["hold", "stop"]);
     expect(at.asked).toEqual(["Hoje não"]);
+  });
+
+  it("sem cancelamento de eco, só ouve depois que ela termina (INT-08)", async () => {
+    const { at } = await speaking(false);
+    expect(at.listen!.keepOpen).toBe(false);
+    const heardBefore = at.listen;
+    at.endSentence();
+    await settle();
+    expect(at.listen).toBe(heardBefore);
+    at.endSentence();
+    await settle();
+    expect(at.listen).not.toBe(heardBefore);
+    expect(session.getState().phase).toBe("listening");
+  });
+
+  it("um ruído depois da resposta não apaga o texto dela", async () => {
+    const { at } = await speaking();
+    at.listen!.onSpeechStart();
+    at.endSentence();
+    await settle();
+    at.endSentence();
+    await settle();
+    at.listen!.onNoise();
+    expect(session.getState()).toMatchObject({
+      phase: "listening",
+      heard: "Oi",
+      reply: "Primeira frase aqui. E a segunda aqui.",
+    });
   });
 
   it("pausar para a voz e a escuta (INT-09)", async () => {
