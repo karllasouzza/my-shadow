@@ -242,12 +242,7 @@ export async function runChecks({ engine, emit }: Run): Promise<void> {
   emit({
     event: "check",
     name: "interromper a preparação",
-    value: {
-      delayMs: Math.round(interrupting.waitedMs),
-      // Without the preparation only the question would be in the cache
-      preparedTokens:
-        interrupting.timings[0].cachedTokens! - again.timings[0].cachedTokens!,
-    },
+    value: { delayMs: Math.round(interrupting.waitedMs) },
   });
 
   await engine.forgetConversation(conversationId);
