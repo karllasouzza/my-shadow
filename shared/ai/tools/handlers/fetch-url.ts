@@ -129,7 +129,8 @@ async function processResponse(
     return handleNonOkResponse(response, url, html);
   }
 
-  if (detectBlocking(html)) {
+  // DuckDuckGo answers 202 when it asks for proof that this is not a robot.
+  if (response.status === 202 || detectBlocking(html)) {
     return fail(
       "CAPTCHA",
       "Request was blocked by the server (CAPTCHA detected).",
@@ -197,6 +198,7 @@ function detectBlocking(body: string): boolean {
     /automated.?access/i,
     /too many requests/i,
     /please verify/i,
+    /anomaly[-.](?:modal|js)/i,
   ];
   return patterns.some((p) => p.test(body));
 }
