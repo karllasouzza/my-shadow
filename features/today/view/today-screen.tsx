@@ -22,12 +22,15 @@ import { useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 const RECENT_LIMIT = 3;
+/** How often the app opens with the cat in the tall grass. */
+const GRASS_CHANCE = 1 / 3;
 
 export const TodayScreen = observer(function TodayScreen() {
   const { conversations } = useHistory();
   const [greeting, setGreeting] = useState(() =>
     greetingForHour(new Date().getHours()),
   );
+  const [startsInGrass] = useState(() => Math.random() < GRASS_CHANCE);
   const [needsModel, setNeedsModel] = useState(false);
 
   useFocusEffect(
@@ -49,6 +52,7 @@ export const TodayScreen = observer(function TodayScreen() {
     <ScrollView className="flex-1 bg-background">
       <CatScene
         pose="sitting"
+        startsInGrass={startsInGrass}
         title={greeting}
         message="Ainda não leio seus avisos. Por enquanto, a gente conversa."
         action={
@@ -92,7 +96,10 @@ export const TodayScreen = observer(function TodayScreen() {
               <Icon as={MessageCircle} className="size-5 text-foreground" />
             </Pressable>
             <Button size="lg" onPress={() => startVoiceConversation()}>
-              <Icon as={AudioLines} className="size-5 text-primary-foreground" />
+              <Icon
+                as={AudioLines}
+                className="size-5 text-primary-foreground"
+              />
               <Text>Conversar por voz</Text>
             </Button>
           </View>
