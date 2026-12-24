@@ -449,7 +449,7 @@ Proof: run voz | ✓ mede os três cenários em 3 rodadas
 Proof: run voz | ✓ registra memória e temperatura
 
 **C43** - Nem as gravações nem o que foi dito nelas estão no repositório (VOZ-43)
-Proof: `test -z "$(git ls-files | grep -iE "\.(wav|ogg)$")" && ! grep -rhE ""text": "[^(]" .specs/features/voice-loop/evidence`
+Proof: `test -z "$(git ls-files | grep -iE "\.(wav|ogg)$")" && ! grep -rhE '"text": "[^(]' .specs/features/voice-loop/evidence`
 
 **C44** - Ir para segundo plano para o som e fecha o microfone (VOZ-44)
 Proof: run unit | (pass) use-live-voice > para ao ir para segundo plano
