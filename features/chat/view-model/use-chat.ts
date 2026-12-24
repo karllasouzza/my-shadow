@@ -1,11 +1,11 @@
 import chatState$ from "@/database/chat";
+import type { ChatMessage } from "@/database/chat/types";
 import { aiError, aiInfo } from "@/shared/ai/log";
 import type {
   ToolDefinitionForEngine,
   ToolResultForEngine,
 } from "@/shared/ai/text-generation";
 import { getTextEngine } from "@/shared/ai/text-generation";
-import type { ToolDefinition } from "@/shared/ai/tools";
 import { getToolEngine, webSearchDefinition } from "@/shared/ai/tools";
 import { denyPendingConsents, requestConsent } from "@/shared/ai/tools/consent";
 import { recall } from "@/shared/memory";
@@ -14,6 +14,7 @@ import { useValue } from "@legendapp/state/react";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner-native";
 import { createChatMessage } from "../model/chat-message";
+import { wantsWeb } from "../model/wants-web";
 import { useConversation } from "./hooks/useConversation";
 import { useModelManager } from "./hooks/useModelManager";
 import { useStreamingGeneration } from "./hooks/useStreamingGeneration";
@@ -27,14 +28,16 @@ function validateChatMessage(content: string) {
   return { isValid: content.trim().length > 0 };
 }
 
-function toEngineToolDefs(
-  tools: readonly ToolDefinition[],
-): ToolDefinitionForEngine[] {
-  return tools.map((t) => ({
-    name: t.name,
-    description: t.description,
-    inputSchema: t.inputSchema,
-  }));
+function toolsFor(messages: readonly ChatMessage[]): ToolDefinitionForEngine[] {
+  const web = wantsWeb(messages);
+  return toolEngine
+    .getEnabled()
+    .filter(({ name }) => web || name !== webSearchDefinition.name)
+    .map(({ name, description, inputSchema }) => ({
+      name,
+      description,
+      inputSchema,
+    }));
 }
 
 export function useChat() {
@@ -173,7 +176,7 @@ export function useChat() {
       await stream.generate(prompt, {
         modelId: currentModelId,
         enableThinking: reasoningEnabled,
-        tools: toEngineToolDefs(toolEngine.getEnabled()),
+        tools: toolsFor(messages),
         onToolCall: handleToolCall,
         onComplete: (text, reasoning, messageId, timings) => {
           aiInfo(
@@ -257,7 +260,7 @@ export function useChat() {
     await stream.generate(prompt, {
       modelId: currentModelId,
       enableThinking: reasoningEnabled,
-      tools: toEngineToolDefs(toolEngine.getEnabled()),
+      tools: toolsFor(messages),
       onToolCall: handleToolCall,
       onComplete: (text, reasoning, messageId, timings) => {
         const assistantMessage = createChatMessage(
