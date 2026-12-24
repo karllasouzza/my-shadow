@@ -33,6 +33,8 @@ const ROUNDS = 3;
 const SCREEN_OPEN_MS = 20_000;
 const MANY_TURNS = 20;
 const TURN_TIMEOUT_MS = 90_000;
+/** The sound of a sentence is ready in 2 seconds, and lasts for 6. */
+const INTERRUPT_AFTER_MS = 4_000;
 
 interface VoiceRun {
   engine: TextEngine;
@@ -58,6 +60,7 @@ export async function runVoice(run: VoiceRun): Promise<void> {
   for (let round = 1; round <= ROUNDS; round++) {
     await measureTurns(run, speeches, round);
   }
+  await measureInterruption(run);
   await measureManyTurns(run, speeches[0]);
   const start = Date.now();
   await releaseSpeech();
@@ -293,6 +296,21 @@ async function measureTurns(run: VoiceRun, speeches: Speech[], round: number) {
   await measure("conversa longa", long, speeches[2]);
 
   for (const { id } of [short, long]) await run.engine.forgetConversation(id);
+}
+
+/** From the tap to the end of the sound, in the middle of a sentence. */
+async function measureInterruption({ emit }: VoiceRun) {
+  const speaker = createSpeaker(() => {});
+  for (let round = 1; round <= ROUNDS; round++) {
+    const sentence = `Esta é a frase número ${round}, comprida o bastante para ser interrompida no meio, bem antes de chegar ao fim.`;
+    const speech = speaker.speak(sentence);
+    await wait(INTERRUPT_AFTER_MS);
+    const start = Date.now();
+    speaker.stop();
+    await speech;
+    const value = { ms: since(start) };
+    emit({ event: "check", name: `interromper: ${round}`, value });
+  }
 }
 
 /** The memory must not grow with the conversation. */

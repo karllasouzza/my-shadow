@@ -336,7 +336,7 @@ Proof: run unit | (pass) speaker > gera a próxima frase enquanto a atual toca
 Proof: run unit | (pass) speaker > mantém a ordem quando a segunda fica pronta antes
 
 **C5** - Interromper para o som em até 300 ms e descarta a fila (VOZ-05)
-Proof: run unit | (pass) speaker > interromper para o som e descarta o resto
+Proof: run voz | ✓ para o som em até 300 ms
 
 **C6** - Uma falha na fala pausa a conversa com o aviso (VOZ-06)
 Proof: run unit | (pass) live-voice-session > pausa e avisa quando não consegue falar

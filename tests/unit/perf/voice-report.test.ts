@@ -32,6 +32,7 @@ const goodEvents = () => [
   ...Array.from({ length: 20 }, (_, i) =>
     event(`vinte turnos: ${i + 1}`, {}, 2000 + i),
   ),
+  ...[1, 2, 3].map((i) => event(`interromper: ${i}`, { ms: 90 })),
   event("fechar", { ms: 130 }),
   event("depois de fechar", {}, 1100),
 ];
@@ -83,6 +84,9 @@ describe("voice report", () => {
       e.name === "depois de fechar" ? { ...e, pssMb: 1900 } : e,
     );
     expect(failures(kept)).toEqual(["fecha em até 2 s e devolve a memória"]);
+
+    const slowStop = [...goodEvents(), event("interromper: 4", { ms: 301 })];
+    expect(failures(slowStop)).toEqual(["para o som em até 300 ms"]);
 
     const unmeasured = goodEvents().map((e) =>
       e.name === "turno: conversa nova"
