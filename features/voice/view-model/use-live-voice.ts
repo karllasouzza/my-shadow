@@ -41,7 +41,6 @@ import {
 import { releaseSpeech } from "@/shared/ai/speech";
 import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
 import { denyPendingConsents } from "@/shared/ai/tools";
-import { getDocument } from "@/shared/documents";
 import { recall } from "@/shared/memory";
 import { checkForHelp, type Risk } from "@/shared/safety";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -63,13 +62,6 @@ async function waitForEngine(signal: AbortSignal): Promise<void> {
 
 /** Enough of a story for the model to continue it. */
 const STORY_TAIL = 1_200;
-
-/** On the screen the documents have cards. Out loud, their titles. */
-function withTitles(text: string, documentIds: string[] = []): string {
-  if (!text.endsWith(":")) return text;
-  const titles = documentIds.map((id) => getDocument(id)?.title);
-  return `${text}\n${titles.map((title) => `- ${title}.`).join("\n")}`;
-}
 
 function wasStory(history: readonly ChatMessage[], storyId?: string): boolean {
   const last = history.findLast(({ role }) => role === "assistant");
@@ -130,8 +122,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       const action = await runAppAction(history, id).catch(() => null);
       signal.removeEventListener("abort", denyPendingConsents);
       if (action?.kind === "answer") {
-        const { documentIds } = action;
-        const said = withTitles(action.text, documentIds);
+        const { documentIds, text: said } = action;
         addMessage(id, {
           ...createChatMessage("assistant", said),
           ...(documentIds?.length && { documentIds }),
@@ -220,8 +211,15 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       }
       if (written.trim()) {
         const { documentIds, problem } = keep(written.trim());
+        // Where the answer came from is only for reading
+        const ending = action?.ending ?? "";
         addMessage(id, {
-          ...createChatMessage("assistant", written.trim(), undefined, modelId),
+          ...createChatMessage(
+            "assistant",
+            written.trim() + ending,
+            undefined,
+            modelId,
+          ),
           ...(memoryIds.length > 0 && !isLong && { memoryIds }),
           ...(documentIds?.length && { documentIds }),
         });
