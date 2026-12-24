@@ -27,6 +27,13 @@ bun run perf:android --model caminho/do/tucano.gguf --as tucano2-0.5b --import
 bun run perf:android --as tucano2-0.5b --stories
 ```
 
+Para testar outra escuta no lugar da que vem no pacote, passe a pasta dela, com os mesmos quatro nomes de arquivo. Com `off`, a do pacote volta:
+
+```bash
+bun run perf:android --listening pasta/do/modelo
+bun run perf:android --listening off
+```
+
 São 3 rodadas, em cerca de 6 minutos. O JSON traz a mediana de cada cenário, com o tempo do motor separado do tempo do app, a memória e a temperatura da bateria.
 
 ```bash

@@ -63,6 +63,7 @@ T9 → T10 → T11
 
 ```
 T11 → T12
+T11 → T13
 ```
 
 ---
@@ -321,6 +322,27 @@ T11 → T12
 
 ---
 
+### T13: Mostrar o texto ao vivo e testar a escuta mais leve
+
+**What**: Mostrar o texto enquanto a pessoa fala e permitir uma escuta em teste.
+**Where**: `features/voice/service/microphone.ts`
+**Depends on**: T11
+**Reuses**: `transcribeTurn`, `VOICE_PACK_FILES`
+**Requirement**: VOZ-60, VOZ-61, VOZ-62, VOZ-63
+
+**Done when**:
+
+- [x] O texto aparece durante a fala na conversa e no ditado
+- [x] A escuta em teste entra e sai pelo cabo, sem mexer no pacote da loja
+- [x] Gate `quick` passa
+
+**Tests**: unit
+**Gate**: quick
+
+**Commit**: `feat(voz): texto ao vivo e escuta mais leve em teste`
+
+---
+
 ## Checks
 
 **C1** - A fala sai do Supertonic no app, sem o motor do Android (VOZ-01)
@@ -499,6 +521,18 @@ Proof: run unit | (pass) use-live-voice > o app executa o pedido e fala o que fe
 
 **C59** - Uma história que não coube é avisada em voz alta (VOZ-59)
 Proof: run unit | (pass) use-live-voice > fala quando a história não pôde ser guardada
+
+**C60** - O texto aparece durante a fala, e a resposta usa a fala inteira (VOZ-60)
+Proof: run unit | (pass) microphone > mostra o que entendeu enquanto a pessoa ainda fala
+
+**C61** - O ditado mostra o texto e entrega o da fala inteira (VOZ-61)
+Proof: run unit | (pass) dictation > mostra o texto enquanto a pessoa fala, e entrega o da fala inteira
+
+**C62** - Com o Whisper, o texto só aparece no fim (VOZ-62)
+Proof: run unit | (pass) dictation > não mostra ao vivo com o Whisper, que é lento
+
+**C63** - O download nunca traz a escuta em teste (VOZ-63)
+Proof: run unit | (pass) voice-pack > o download nunca traz a escuta em teste
 
 ---
 

@@ -149,4 +149,29 @@ describe("voice-pack", () => {
     await Promise.all([pack.downloadVoicePack(), pack.downloadVoicePack()]);
     expect(requested).toHaveLength(11);
   });
+
+  it("usa a escuta em teste só com todos os arquivos, e volta à do pacote", async () => {
+    const usual = { path: pack.getVoicePath("listening"), isTrial: false };
+    expect(pack.getListeningModel()).toEqual(usual);
+
+    const source = fs.mkdtempSync(`${fileSystem.cacheRoot}/trial-`);
+    const names = pack.VOICE_PACK_FILES.filter(
+      ({ part }) => part === "listening",
+    ).map(({ name }) => name);
+    for (const name of names) fs.writeFileSync(`${source}/${name}`, name);
+    pack.setTrialListening(source);
+    const { path, isTrial } = pack.getListeningModel();
+    expect(isTrial).toBe(true);
+    expect(fs.readdirSync(path).sort()).toEqual([...names].sort());
+
+    fs.rmSync(`${path}/${names[0]}`);
+    expect(pack.getListeningModel()).toEqual(usual);
+    pack.setTrialListening(null);
+    expect(fs.existsSync(path)).toBe(false);
+  });
+
+  it("o download nunca traz a escuta em teste", async () => {
+    await pack.downloadVoicePack();
+    expect(pack.getListeningModel().isTrial).toBe(false);
+  });
 });

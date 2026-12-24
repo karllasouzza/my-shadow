@@ -113,6 +113,36 @@ export function getVoicePath(part: Part): string {
   return nativePath(directoryOf(part).uri);
 }
 
+const TRIAL_NAME = "listening-trial";
+
+/**
+ * A model in test, with the same file names, listens in place of the one of the
+ * pack. It only gets here by cable (scripts/perf/android.mjs), because its
+ * license forbids commercial use.
+ */
+export function getListeningModel(): { path: string; isTrial: boolean } {
+  const trial = new Directory(root(), TRIAL_NAME);
+  const isTrial = VOICE_PACK_FILES.every(
+    ({ part, name }) => part !== "listening" || new File(trial, name).exists,
+  );
+  return {
+    path: isTrial ? nativePath(trial.uri) : getVoicePath("listening"),
+    isTrial,
+  };
+}
+
+/** Without a folder to copy from, the model of the pack listens again. */
+export function setTrialListening(source: string | null): void {
+  const trial = new Directory(root(), TRIAL_NAME);
+  if (trial.exists) trial.delete();
+  if (!source) return;
+  trial.create({ intermediates: true, idempotent: true });
+  for (const { part, name } of VOICE_PACK_FILES) {
+    if (part !== "listening") continue;
+    new File(`file://${source}/${name}`).copy(new File(trial, name));
+  }
+}
+
 export function isVoicePackDownloaded(): boolean {
   return VOICE_PACK_FILES.every(isReady);
 }

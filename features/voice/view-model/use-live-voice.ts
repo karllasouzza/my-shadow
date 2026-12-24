@@ -264,7 +264,12 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         listen: async (options) => {
           speaker.rest();
           await setRecordingMode(true);
-          return ears.listen(options);
+          // Whisper is too slow to follow the person
+          return ears.listen(
+            models.listening === "light"
+              ? { ...options, onText: undefined }
+              : options,
+          );
         },
         transcribe: ears.understand,
         reply,

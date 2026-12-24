@@ -35,13 +35,14 @@ interface Job {
 }
 let jobs: Job[] = [];
 let noises = 0;
+let shown: string[] = [];
 const transcribe = (audio: Int16Array) =>
   new Promise<string>((resolve, reject) => {
     jobs.push({ frames: audio.length / FRAME, resolve, reject });
   });
 
 const signal = new AbortController().signal;
-async function open() {
+async function open(isLive = false) {
   const ears = createEars(transcribe, () => {});
   const finish = new AbortController();
   let turn: Int16Array | null | undefined;
@@ -51,6 +52,7 @@ async function open() {
       finish: finish.signal,
       onSpeechStart() {},
       onNoise: () => (noises += 1),
+      ...(isLive && { onText: (text: string) => void shown.push(text) }),
     })
     .then((audio) => (turn = audio));
   await new Promise((resolve) => setTimeout(resolve, 310));
@@ -60,6 +62,7 @@ async function open() {
 
 beforeEach(() => {
   jobs = [];
+  shown = [];
 });
 
 describe("microphone", () => {
@@ -75,6 +78,51 @@ describe("microphone", () => {
     await silence(12);
     // Nothing of the noise is left in the turn
     expect(turn()!.length / 1_600).toBeLessThan(30);
+  });
+
+  it("mostra o que entendeu enquanto a pessoa ainda fala", async () => {
+    const { ears, turn } = await open(true);
+    await talk(8);
+    expect(jobs).toHaveLength(1);
+    // Not one more until this one is done
+    await talk(8);
+    expect(jobs).toHaveLength(1);
+    jobs[0].resolve("Hoje eu");
+    await settled();
+    expect(shown).toEqual(["Hoje eu"]);
+
+    await silence(3);
+    jobs[1].resolve("Hoje eu acordei cedo.");
+    await settled();
+    await talk(8);
+    // After a pause, only what is new is heard again
+    expect(jobs[2].frames).toBeLessThan(10);
+    jobs[2].resolve("E fui correr.");
+    await settled();
+    expect(shown.at(-1)).toBe("Hoje eu acordei cedo. E fui correr.");
+
+    // The answer uses the whole turn, not what was on the screen
+    await silence(3);
+    expect(jobs[3].frames).toBeGreaterThan(25);
+    jobs[3].resolve("Hoje eu acordei cedo e fui correr.");
+    await silence(9);
+    expect(await ears.understand(turn()!, signal)).toBe(
+      "Hoje eu acordei cedo e fui correr.",
+    );
+  });
+
+  it("a pausa espera o texto ao vivo que estava em andamento", async () => {
+    const { ears, turn } = await open(true);
+    await talk(8);
+    await silence(3);
+    expect(jobs).toHaveLength(1);
+    jobs[0].reject(new Error("broken"));
+    await settled();
+    expect(jobs).toHaveLength(2);
+    jobs[1].resolve("Tudo bem?");
+    await settled();
+    await silence(4);
+    expect(await ears.understand(turn()!, signal)).toBe("Tudo bem?");
   });
 
   it("começa a transcrever em 300 ms de pausa", async () => {

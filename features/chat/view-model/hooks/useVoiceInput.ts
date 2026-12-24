@@ -34,6 +34,7 @@ export function useVoiceInput({
   onNavigateToModelDownload,
 }: UseVoiceInputOptions) {
   const [status, setStatus] = useState<VoiceInputStatus>("idle");
+  const [partialTranscript, setPartialTranscript] = useState("");
   const [seconds, setSeconds] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noModelPromptVisible, setNoModelPromptVisible] = useState(false);
@@ -53,6 +54,7 @@ export function useVoiceInput({
     const isOver = () => turnRef.current !== turn;
     setErrorMessage(null);
     setSeconds(0);
+    setPartialTranscript("");
     setStatus("preparing");
     try {
       const blocker = await askForMicrophone();
@@ -62,7 +64,9 @@ export function useVoiceInput({
         return setStatus("idle");
       }
       await setRecordingMode(true);
-      const { dictation, loaded } = await startDictation();
+      const { dictation, loaded } = await startDictation((text) => {
+        if (!isOver()) setPartialTranscript(text);
+      });
       if (isOver()) return dictation.cancel();
       dictationRef.current = dictation;
       setStatus("recording");
@@ -137,8 +141,8 @@ export function useVoiceInput({
       setNoModelPromptVisible(false);
       onNavigateToModelDownload();
     }, [onNavigateToModelDownload]),
-    /** Kept for the chat bar: the text only comes at the end. */
-    partialTranscript: "",
+    /** What was understood so far, while the person talks. */
+    partialTranscript,
     isCancelPreview: false,
   };
 }

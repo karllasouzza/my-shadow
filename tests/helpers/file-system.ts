@@ -7,7 +7,11 @@ export const cacheRoot = fs.mkdtempSync(path.join(os.tmpdir(), "my-shadow-"));
 export const disk = { free: 10 * 1024 ** 3 };
 
 const join = (parts: (string | Entry)[]) =>
-  path.join(...parts.map((p) => (typeof p === "string" ? p : p.path)));
+  path.join(
+    ...parts.map((p) =>
+      typeof p === "string" ? p.replace("file://", "") : p.path,
+    ),
+  );
 
 class Entry {
   path: string;
@@ -25,6 +29,9 @@ class Entry {
   }
   delete() {
     fs.rmSync(this.path, { recursive: true });
+  }
+  copy(destination: Entry) {
+    fs.copyFileSync(this.path, destination.path);
   }
   move(destination: Entry) {
     fs.renameSync(this.path, destination.path);

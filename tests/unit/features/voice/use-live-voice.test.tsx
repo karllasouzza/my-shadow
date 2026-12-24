@@ -10,6 +10,7 @@ let log: string[] = [];
 let onAppState: (status: string) => void = () => {};
 let isChatAnswering = false;
 let heard: ((audio: Int16Array) => void) | null = null;
+let isLive = false;
 let models: object = { listening: "full" };
 let finishLoading = () => {};
 
@@ -75,8 +76,9 @@ mock.module("@/features/voice/service/transcriber", () => ({
 }));
 mock.module("@/features/voice/service/microphone", () => ({
   createEars: () => ({
-    listen: ({ signal }: { signal: AbortSignal }) => {
+    listen: ({ signal, onText }: { signal: AbortSignal; onText?: object }) => {
       log.push("listen");
+      isLive = !!onText;
       return new Promise((resolve) => {
         heard = resolve;
         signal.addEventListener("abort", () => {
@@ -196,6 +198,7 @@ describe("use-live-voice", () => {
 
     expect(log).toEqual(["load", "loaded", "read conversation", "listen"]);
     expect(voice.state).toMatchObject({ phase: "listening", notice: null });
+    expect(isLive).toBe(true);
     act(() => screen.unmount());
   });
 
@@ -423,6 +426,8 @@ describe("use-live-voice", () => {
     expect(voice.state?.notice).toBe(
       "Pouca memória livre. Posso entender um pouco pior.",
     );
+    // Whisper is too slow for the live text
+    expect(isLive).toBe(false);
     act(() => screen.unmount());
   });
 });

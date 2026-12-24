@@ -22,6 +22,8 @@ export interface ListenOptions {
   onSpeechStart: () => void;
   /** What seemed a voice was only noise, and the microphone is still open. */
   onNoise: () => void;
+  /** Everything understood so far, while the person is still talking. */
+  onText?: (text: string) => void;
 }
 
 export interface VoiceSessionDeps {
@@ -155,6 +157,7 @@ export class LiveVoiceSession {
   ): Promise<Int16Array | null | "failed"> {
     const finish = new AbortController();
     this.finish = finish;
+    const { heard, reply } = this.state;
     try {
       return await this.deps.listen({
         signal,
@@ -163,7 +166,11 @@ export class LiveVoiceSession {
           if (!signal.aborted) this.update({ phase: "hearing", notice: null });
         },
         onNoise: () => {
-          if (!signal.aborted) this.update({ phase: "listening" });
+          if (!signal.aborted)
+            this.update({ phase: "listening", heard, reply });
+        },
+        onText: (text) => {
+          if (!signal.aborted) this.update({ heard: text, reply: "" });
         },
       });
     } catch {

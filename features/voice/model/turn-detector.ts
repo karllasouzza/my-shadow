@@ -1,5 +1,7 @@
 export const SAMPLE_RATE = 16_000;
 export const FRAME_MS = 100;
+/** How much more has to be said before the text on the screen is renewed. */
+export const LIVE_FRAMES = 800 / FRAME_MS;
 
 const MIN_THRESHOLD = 0.01;
 const MAX_THRESHOLD = 0.08;
@@ -64,6 +66,10 @@ export class TurnDetector {
 
   get roomNoise(): number {
     return Math.min(...this.levels);
+  }
+
+  get isLoud(): boolean {
+    return this.loudFrames > 0;
   }
 
   /** What was said before this pause is a whole sentence, so wait less. */

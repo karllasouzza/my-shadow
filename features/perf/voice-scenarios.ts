@@ -192,10 +192,11 @@ async function speakTurn(
 ) {
   const recording = createRecording(speech);
   const at: Partial<
-    Record<VoicePhase | "text" | "sentence" | "sound", number>
+    Record<VoicePhase | "live" | "text" | "sentence" | "sound", number>
   > = {};
   let timings: CompletionTimings | null = null;
   let newTokens = 0;
+  let liveTexts = 0;
   let firstLength = 0;
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
@@ -244,7 +245,11 @@ async function speakTurn(
     },
     speak: speaker.speak,
     stopSpeaking: speaker.stop,
-    onChange: ({ phase }) => {
+    onChange: ({ phase, heard }) => {
+      if (phase === "hearing" && heard) {
+        at.live ??= Date.now();
+        liveTexts += 1;
+      }
       at[phase] ??= Date.now();
       // Listening again, or stopped by a problem
       if (at.thinking && (phase === "listening" || phase === "paused")) {
@@ -263,6 +268,9 @@ async function speakTurn(
 
   const fromEnd = (time: number) => time - recording.speechEndedAt;
   return {
+    // From when the voice was noticed to the first words on the screen
+    firstLiveMs: at.live && at.hearing ? at.live - at.hearing : null,
+    liveTexts,
     understoodMs: fromEnd(at.thinking),
     firstTextMs: fromEnd(at.text),
     firstSentenceMs: fromEnd(at.sentence!),

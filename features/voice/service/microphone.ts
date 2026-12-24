@@ -1,5 +1,6 @@
 import {
   FRAME_MS,
+  LIVE_FRAMES,
   SAMPLE_RATE,
   TurnDetector,
   frameLevel,
@@ -88,21 +89,45 @@ export function createEars(
     finish,
     onSpeechStart,
     onNoise,
+    onText,
   }: ListenOptions): Promise<Int16Array | null> {
     const detector = new TurnDetector(roomNoise);
     let frames: Int16Array[] = [];
     let talking = false;
     let paused = false;
     let idleFrames = 0;
+    /** What was understood until the last pause, and how much audio it covers. */
+    let known = { text: "", frames: 0 };
+    let shownFrames = 0;
     guess = null;
     let settle: (audio: Int16Array | null) => void = () => {};
     const turn = new Promise<Int16Array | null>((resolve) => {
       settle = resolve;
     });
 
+    const show = (text: string) => {
+      if (talking && text) onText?.(text);
+    };
+
+    /** Only for the screen: the turn is understood as a whole at its end. */
+    const startLiveText = () => {
+      isGuessing = true;
+      shownFrames = frames.length;
+      const before = known;
+      transcribe(joinFrames(frames.slice(before.frames)), signal)
+        .then((text) => show(`${before.text} ${text}`.trim()))
+        // The next one tries again
+        .catch(() => {})
+        .finally(() => {
+          isGuessing = false;
+          if (paused && talking) startGuess();
+        });
+    };
+
     const startGuess = () => {
       if (isGuessing) return;
       isGuessing = true;
+      const count = frames.length;
       const current: Guess = {
         text: transcribe(joinFrames(frames), signal),
         isWhole: true,
@@ -110,6 +135,8 @@ export function createEars(
       guess = current;
       current.text
         .then((text) => {
+          if (talking) known = { text, frames: count };
+          show(text);
           if (current.isWhole && soundsFinished(text)) detector.finishSooner();
         })
         // The turn is transcribed again when it ends
@@ -133,6 +160,8 @@ export function createEars(
       const event = detector.push(level);
       if (event === "speech-start") {
         talking = true;
+        known = { text: "", frames: 0 };
+        shownFrames = 0;
         onSpeechStart();
       } else if (event === "pause") {
         paused = true;
@@ -150,6 +179,14 @@ export function createEars(
         frames = frames.slice(-LEAD_IN_FRAMES);
         idleFrames += 1;
         if (idleFrames >= IDLE_FRAMES) end(null);
+      } else if (
+        onText &&
+        // Not at the edge of a pause, which would have to wait for it
+        detector.isLoud &&
+        !isGuessing &&
+        frames.length - shownFrames >= LIVE_FRAMES
+      ) {
+        startLiveText();
       }
     });
 

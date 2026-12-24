@@ -39,6 +39,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | Vozes | Supertonic 3, `sid 0` (feminina, voz 1) e `sid 5` (masculina, voz 8) | Karlla escolheu 1 e 8 pelas amostras | y |
 | Voz inicial | A voz 1, com troca nas configurações | Foi a primeira que ela escolheu. A mudar se ela preferir a 8 | y |
 | Modelo de transcrição | Parakeet TDT 0.6B v3 int8 (640 MB) | No aparelho foi de 2 a 8 vezes mais rápido que o Whisper Base e errou menos nas gravações dela | y |
+| Escuta em teste | FastConformer em português da NVIDIA (135 MB), só no app de teste e posto pelo cabo. O Parakeet continua no pacote da loja | Karlla, 24/12/2026: "não, cvade o da nvide que era mais leve que esse ai?". A licença (CC BY-NC 4.0) proíbe uso comercial, e o app terá uma parte paga | y |
+| Texto ao vivo | O app transcreve de novo a cada 0,8 s, com o mesmo modelo, e a resposta usa a transcrição da fala inteira | Karlla, 24/12/2026: "e eu quero a transcrição em realtime". Um modelo de transcrição contínua seria mais um na memória | y |
 | Modelos mais leves | Se os três não couberem juntos, comparar modelos menores de escuta e fala em português antes de implementar o resto | Karlla: "se a memoria complicar, tente procurar modelos mais leves" | y |
 | Pouca memória livre | Usar o Whisper já baixado e avisar, no lugar do Parakeet | Abrir os três modelos sem memória faria o Android fechar o app | y |
 | Interrupção | Continua por toque | Falar por cima fica fora do escopo | y |
@@ -204,6 +206,10 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-57: WHEN uma história pedida por voz termina de ser escrita THEN o app SHALL guardá-la nos documentos da Sombra, e a continuação SHALL ir para o mesmo documento. (Karlla, 24/12/2026: "contrua ferramentas sabe, permtir ela criar docuemntos, ler eles, editar")
 - VOZ-58: WHEN a pessoa pede por voz para criar, ler, listar ou mudar um documento THEN o app SHALL executar o pedido ele mesmo, sem depender de o modelo escolher uma ferramenta, e falar o que aconteceu. (No teste da outra parte do projeto, os modelos pequenos disseram que guardaram sem guardar.)
 - VOZ-59: IF a história ou o texto não puder ser guardado THEN o app SHALL dizer isso em voz alta.
+- VOZ-60: WHILE a pessoa fala na conversa por voz THEN o app SHALL mostrar o que já entendeu, com um texto novo a cada 0,8 s de fala ou assim que o anterior terminar, e responder com base na fala inteira.
+- VOZ-61: WHILE a pessoa dita no chat THEN o app SHALL mostrar no campo o que já entendeu, e trocar pelo texto da fala inteira no fim.
+- VOZ-62: IF a escuta em uso for o Whisper THEN o app SHALL mostrar o texto só no fim da fala, porque ele é lento demais para acompanhar.
+- VOZ-63: The download do app SHALL trazer só modelos com uso comercial permitido. A escuta em teste SHALL entrar só pelo cabo e sair com um comando.
 
 ### Dimensões implícitas
 
@@ -284,5 +290,9 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-57 | Edge Cases | Tasks | In Tasks |
 | VOZ-58 | Edge Cases | Tasks | In Tasks |
 | VOZ-59 | Edge Cases | Tasks | In Tasks |
+| VOZ-60 | Edge Cases | Tasks | In Tasks |
+| VOZ-61 | Edge Cases | Tasks | In Tasks |
+| VOZ-62 | Edge Cases | Tasks | In Tasks |
+| VOZ-63 | Edge Cases | Tasks | In Tasks |
 
-**Coverage:** 59 no total, 59 em tarefas, 0 sem tarefa.
+**Coverage:** 63 no total, 63 em tarefas, 0 sem tarefa.
