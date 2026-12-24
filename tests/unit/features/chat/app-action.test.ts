@@ -22,6 +22,11 @@ mock.module("@/features/chat/model/chat-tools", () => ({
   runChatTool,
 }));
 
+const on = { web: true, files: true };
+mock.module("@/shared/abilities", () => ({
+  isAbilityOn: (ability: keyof typeof on) => on[ability],
+}));
+
 const { needsNoModel, runAppAction } =
   await import("@/features/chat/model/app-action");
 const docs = await import("@/shared/documents");
@@ -97,7 +102,9 @@ describe("arquivos", () => {
       { role: "user", content: "qual o remédio? procure nos meus arquivos" },
     ];
     expect(needsNoModel(messages, "c1")).toBe(true);
-    const action = await runAppAction(messages, "c1", true);
+    const action = await runAppAction(messages, "c1", {
+      withoutModel: true,
+    });
     expect(action).toMatchObject({ kind: "answer" });
     expect((action as { text: string }).text).toContain(
       "> Zuripex  \n> 1 por dia\n\n_Arquivo: receita.pdf_",
@@ -121,12 +128,15 @@ describe("arquivos", () => {
     });
   });
 
-  test("o app responde quando não acha ou quando a pessoa recusa", async () => {
+  test("o app responde quando não acha ou quando a busca está desligada", async () => {
     toolResult = { success: true, data: { files: [] } };
     expect(await ask("ache o pdf do boleto")).toMatchObject({ kind: "answer" });
-    toolResult = { success: false, errorCode: "USER_DECLINED" };
+    runChatTool.mockClear();
+    on.files = false;
     const action = await ask("ache o pdf do boleto");
-    expect((action as { text: string }).text).toContain("não abri nenhum");
+    on.files = true;
+    expect((action as { text: string }).text).toContain("está desligada");
+    expect(runChatTool).not.toHaveBeenCalled();
   });
 });
 
@@ -204,5 +214,50 @@ describe("documentos", () => {
       title: "Beba água.",
       text: "Beba água.\nDurma cedo.",
     });
+  });
+});
+
+describe("internet", () => {
+  const RESULT = {
+    title: "Dólar [hoje]",
+    url: "https://exemplo.com/a(1)",
+    snippet: "Fechou a R$ 5,42.",
+  };
+  const answerTo = async (text: string) =>
+    ((await ask(text)) as { text: string }).text;
+
+  test("o app pesquisa só o que foi pedido e o modelo resume", async () => {
+    toolResult = { success: true, data: { results: [RESULT] } };
+    const action = await ask("Briguei com a Ana. Pesquisa o preço do dólar.");
+    expect(runChatTool).toHaveBeenCalledTimes(1);
+    expect(runChatTool.mock.calls[0].slice(0, 2)).toEqual([
+      "web_search",
+      { query: "o preço do dólar" },
+    ]);
+    const { prompt, ending } = action as { prompt: string; ending: string };
+    expect(prompt).toContain("Fechou a R$ 5,42.");
+    expect(ending).toContain("[Dólar hoje](https://exemplo.com/a%281%29)");
+  });
+
+  test("desligada, nada sai do celular", async () => {
+    on.web = false;
+    expect(await answerTo("Quais as notícias de hoje?")).toContain("desligada");
+    on.web = true;
+    expect(runChatTool).not.toHaveBeenCalled();
+  });
+
+  test("diz quando não conseguiu, em vez de inventar", async () => {
+    expect(await answerTo("pesquisa isso na internet")).toContain("O que você");
+    toolResult = { success: false, errorCode: "UNAVAILABLE" };
+    expect(await answerTo("pesquisa gatos")).toContain("sem internet");
+    toolResult = { success: false, errorCode: "BLOCKED" };
+    expect(await answerTo("pesquisa gatos")).toContain("Não consegui");
+    toolResult = { success: true, data: { results: [] } };
+    expect(await answerTo("pesquisa gatos")).toContain("não achei nada");
+  });
+
+  test("pergunta de saúde não passa por cima da ajuda", () => {
+    const content = "pesquisa na internet quanto ibuprofeno posso tomar";
+    expect(needsNoModel([{ role: "user", content }], "c1")).toBe(false);
   });
 });

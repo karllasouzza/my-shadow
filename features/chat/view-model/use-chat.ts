@@ -1,11 +1,11 @@
 import chatState$ from "@/database/chat";
+import { isAbilityOn } from "@/shared/abilities";
 import { aiError, aiInfo } from "@/shared/ai/log";
 import { getTextEngine } from "@/shared/ai/text-generation";
-import { denyPendingConsents } from "@/shared/ai/tools";
 import { recall } from "@/shared/memory";
 import { checkForHelp } from "@/shared/safety";
 import { useValue } from "@legendapp/state/react";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { toast } from "sonner-native";
 import {
   needsNoModel,
@@ -14,7 +14,6 @@ import {
   type AppAction,
 } from "../model/app-action";
 import { createChatMessage } from "../model/chat-message";
-import { chatTools, runChatTool } from "../model/chat-tools";
 import { useConversation } from "./hooks/useConversation";
 import { useModelManager } from "./hooks/useModelManager";
 import { useStreamingGeneration } from "./hooks/useStreamingGeneration";
@@ -28,12 +27,7 @@ export function useChat() {
   const conversation = useConversation();
   const model = useModelManager();
   const stream = useStreamingGeneration();
-  const reasoningEnabled = useValue(chatState$.isReasoningEnabled) ?? false;
-
-  useEffect(() => {
-    if (!model.isReady) return;
-    void getTextEngine().prepareTools(chatTools([]));
-  }, [model.isReady, model.selectedId]);
+  const reasoningEnabled = useValue(() => isAbilityOn("thinking"));
 
   const resolveCurrentModelId = useCallback(() => {
     return model.selectedId ?? getTextEngine().getState().modelId ?? "unknown";
@@ -127,7 +121,6 @@ export function useChat() {
         conversationId,
         stream.cut.conversationId === conversationId ? stream.cut.messages : 0,
       );
-      const tools = chatTools(messages);
       const withoutModel = checkForHelp(messages)?.risk === "health";
       let action: AppAction | null = null;
 
@@ -141,13 +134,14 @@ export function useChat() {
         conversationId,
         modelId,
         enableThinking: reasoningEnabled,
-        tools,
-        onToolCall: runChatTool,
-        prepare: async () => {
-          action = await runAppAction(messages, conversationId, withoutModel);
-          if (!action) return { messages: prompt, tools };
+        prepare: async (signal, onSearch) => {
+          action = await runAppAction(messages, conversationId, {
+            withoutModel,
+            signal,
+            onSearch,
+          });
+          if (!action) return { messages: prompt };
           if (action.kind === "answer") return { answer: action.text };
-          // What the app already found leaves no reason to offer the tools.
           // Thinking took minutes on the phone, for text that is already there.
           return {
             messages: withLastMessage(prompt, action.prompt),
@@ -252,16 +246,10 @@ export function useChat() {
   }, [answerWithHelp, conversation, generateAnswer, resolveCurrentModelId]);
 
   const cancelGeneration = useCallback(() => {
-    denyPendingConsents();
     stream.cancel();
   }, [stream]);
 
-  const toggleReasoning = useCallback(() => {
-    chatState$.isReasoningEnabled.set((prev) => !prev);
-  }, []);
-
   const resetChatState = useCallback(() => {
-    denyPendingConsents();
     stream.cancel();
     stream.clearStreamingState();
     conversation.init(null);
@@ -337,7 +325,6 @@ export function useChat() {
       syncModelStatus: model.sync,
       sendMessage,
       cancelGeneration,
-      toggleReasoning,
       resetChatState,
       retryLastUserMessage,
       clearConversationError: conversation.clearError,
@@ -377,7 +364,6 @@ export function useChat() {
       initChat,
       sendMessage,
       cancelGeneration,
-      toggleReasoning,
       resetChatState,
       retryLastUserMessage,
       conversation.clearError,

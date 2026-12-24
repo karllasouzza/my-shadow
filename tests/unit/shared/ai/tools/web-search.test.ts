@@ -69,7 +69,12 @@ describe("Web Search", () => {
       const result = await webSearchHandler({ query: "example query" });
       expect(result.success).toBe(true);
       expect(result.data).toBeDefined();
-      expect(result.data.resultCount).toBeGreaterThan(0);
+      expect(result.data.results.length).toBeGreaterThan(0);
+      expect(result.data.results[0]).toMatchObject({
+        title: expect.any(String),
+        url: expect.any(String),
+        snippet: expect.any(String),
+      });
     });
 
     it("handles empty HTML response", async () => {
@@ -80,7 +85,7 @@ describe("Web Search", () => {
 
       const result = await webSearchHandler({ query: "test" });
       expect(result.success).toBe(true);
-      expect((result.data as any).message).toContain("No search results found");
+      expect(result.data.results).toEqual([]);
     });
 
     it("preserves abort signal", async () => {
@@ -99,20 +104,22 @@ describe("Web Search", () => {
       const result = await promise;
       expect(result).toBeDefined();
     });
-  });
 
-  it("formats the results as readable text for the model", async () => {
-    mockFetchUrlResponse = {
-      success: true,
-      data: {
-        html: readFileSync("tests/fixtures/duckduckgo-sample.html", "utf-8"),
-      },
-    };
-
-    const result = await webSearchHandler({ query: "example query" });
-    expect(result.data.results).toContain(
-      'Search results for "example query":',
-    );
-    expect(result.data.results).toContain("DuckDuckGo");
+    it("deixa os anúncios de fora", async () => {
+      const result = (href: string) =>
+        `<div class="result"><a class="result__a" href="${href}">Pão</a><a class="result__snippet">Receita</a></div>`;
+      mockFetchUrlResponse = {
+        success: true,
+        data: {
+          html:
+            result("https://duckduckgo.com/y.js?ad_domain=loja.com") +
+            result("//duckduckgo.com/l/?uddg=https%3A%2F%2Fexemplo.com%2Fpao"),
+        },
+      };
+      const { data } = await webSearchHandler({ query: "pão" });
+      expect(data.results).toEqual([
+        { title: "Pão", url: "https://exemplo.com/pao", snippet: "Receita" },
+      ]);
+    });
   });
 });

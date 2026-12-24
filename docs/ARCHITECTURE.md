@@ -8,7 +8,7 @@ As telas usam cada módulo somente pelo `index.ts` dele. O lint recusa importaç
 | `shared/ai/models` | Catálogo, download, carga e remoção de modelos |
 | `shared/ai/text-generation` | Configuração do llama.rn, geração, janela de contexto e ciclo de ferramentas |
 | `shared/ai/context-cache` | Arquivos com o contexto já lido de cada conversa |
-| `shared/ai/tools` | Ferramentas, como a busca na web, e o pedido de permissão |
+| `shared/ai/tools` | Busca na web e nos arquivos, que o app executa |
 | `shared/ai/stt` | Voz para texto com o Whisper |
 | `modules/ai-native` | Código Kotlin: memória, frequência dos núcleos e criptografia de arquivos |
 
