@@ -141,7 +141,8 @@ export function buildContextConfig(
     flash_attn: device.hasGPU && fileSizeBytes > FLASH_ATTENTION_MIN_BYTES,
     flash_attn_type: "auto",
     use_mlock: device.isIOS,
-    use_mmap: true,
+    // Reorganized weights are a copy, and the mapped file would stay in RAM too
+    use_mmap: device.hasGPU || memory.no_extra_bufts,
     // Past the limit the engine trims whole turns instead (context-window.ts)
     ctx_shift: false,
     n_parallel: 1,

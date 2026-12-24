@@ -53,3 +53,9 @@ speed th=2 np=768 ub=64 rep=1 kv=f16 fa=1 load_ms=1428 prefill_ms=12656 prefill_
 # f16: lote menor 0.000009 0.000451 0.000002 | em 2 idas 0.000022 0.000320 0.000003 | após cancelar 0.000022 0.000320 0.000003
 # q8_0: lote menor 0.000000 0.000000 0.000000 | em 2 idas 0.000054 0.000391 0.000002 | após cancelar 0.000054 0.000391 0.000002
 # o token mais provável foi igual em todos os casos
+
+# Arquivo mapeado (mmap) e reorganização dos pesos, 0.13.0, f16, contexto de 2560
+mmap=1 speed th=2 np=192 ub=64 rep=1 kv=f16 fa=1 load_ms=1414 prefill_tps=70.2 gen_tps=21.4 rss=1077MB
+mmap=0 speed th=2 np=192 ub=64 rep=1 kv=f16 fa=1 load_ms=1671 prefill_tps=71.1 gen_tps=21.5 rss=828MB
+mmap=1 speed th=2 np=192 ub=64 rep=1 kv=f16 fa=1 load_ms=1421 prefill_tps=70.9 gen_tps=21.2 rss=1078MB
+mmap=0 speed th=2 np=192 ub=64 rep=1 kv=f16 fa=1 load_ms=1669 prefill_tps=71.0 gen_tps=20.9 rss=828MB

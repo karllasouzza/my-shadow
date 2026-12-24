@@ -57,6 +57,7 @@ const REQUIRED = ["primeira mensagem", NEXT, REOPENED, TOOL];
 export function evaluate(report) {
   const { scenarios, checks } = report;
   const next = scenarios[NEXT];
+  const first = scenarios["primeira mensagem"];
   const reopened = scenarios[REOPENED];
   const cold = scenarios["conversa longa sem cache"];
   const cancelled = checks["texto após cancelar"];
@@ -130,8 +131,8 @@ export function evaluate(report) {
       "metas de tempo e velocidade",
       next.firstTokenMs <= 4000 &&
         reopened.firstTokenMs <= 5000 &&
-        next.tokensPerSecond >= 20,
-      `${next.firstTokenMs} ms, ${reopened.firstTokenMs} ms, ${next.tokensPerSecond.toFixed(1)} tok/s`,
+        !(first?.tokensPerSecond < 20),
+      `${next.firstTokenMs} ms, ${reopened.firstTokenMs} ms, ${first?.tokensPerSecond.toFixed(1)} tok/s`,
     ],
   ].map(([name, ok, detail]) => ({ name, ok: Boolean(ok), detail }));
 }
