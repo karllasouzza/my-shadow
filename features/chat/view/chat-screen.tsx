@@ -140,9 +140,11 @@ const ChatScreenInner = observer(function ChatScreenInner() {
           }
         />
 
+        {/* Above the list, where the cat does not cover it. */}
+        <ContextNotice cutMessages={chat.cutMessages} />
+
         {/* Messages List (extracted) */}
         <MessagesList chat={chat} onChooseModel={openOptions} />
-        <ContextNotice cutMessages={chat.cutMessages} />
 
         {/* Chat Bottom Bar */}
         <ChatBottomBar
