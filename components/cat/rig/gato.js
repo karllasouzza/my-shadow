@@ -2,13 +2,25 @@
 // Osso: [x, y, z] em radianos (x inclina, y vira, z tomba); zerado = sentado. _E e _D = esquerda e direita de quem olha.
 // Movimento: { dura, ossos, rosto, objetos }, cada trilha com quadros-chave [segundo, valores..., ritmo?].
 //   ritmo ate o quadro: nada = suave, 'r' = sai rapido e freia, 'a' = acelera, 'l' = linear. Ossos e rosto SOMAM a pose.
-//   objetos: [segundo, x, y, z, rx, ry, rz, escala]. desloca: [segundo, x, y, z] leva o gato inteiro. preso: { objeto: [osso, x, y, z, rx, ry, rz] }.
+//   objetos: [segundo, x, y, z, rx, ry, rz, escala]. desloca: [segundo, x, y, z] leva o gato inteiro. fio(): pontos por onde a linha passa, da ponta solta ate a bola. preso: { objeto: [osso, x, y, z, rx, ry, rz] }.
 // Tempos medidos em videos de gatos reais (lista no README) e exagerados para desenho.
 
+const RITMO = { r: (u) => 1 - (1 - u) ** 3, a: (u) => u * u, l: (u) => u, suave: (u) => u * u * (3 - 2 * u) };
 const R = 0.29; // raio do novelo
 const bola = (t, x, y = R, ritmo) => [t, x, y, 1.12, 0, 0, -x / R, 1, ritmo];
 const junto = (a, b) => ({ [a + '_E']: b, [a + '_D']: b });
 const parado = { dura: 3.4 }, NADA = { dura: 1 };
+
+// Linha do novelo: sempre um fio so, da ponta solta no chao ate a bola.
+const SOLTA = [1.5, 0.035, 1.25], CHAO = 0.035;
+const mistura = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u), lim01 = (v) => Math.max(0, Math.min(1, v));
+/** Do ponto p no chao ate a bola em b; quanto mais folga, mais ondas. */
+function noChao(p, b, comprimento = 2.1) {
+  const dx = p[0] - b[0], dz = p[2] - b[2], d = Math.hypot(dx, dz) || 1e-3, ux = dx / d, uz = dz / d, folga = 0.03 + 0.13 * lim01((comprimento - d) / 1.4), out = [];
+  for (let i = 0; i <= 9; i++) { const s = i / 9, q = d - (d - R * 0.95) * s, o = Math.sin(s * 10) * folga * Math.sin(s * Math.PI); out.push([b[0] + ux * q - uz * o, CHAO, b[2] + uz * q + ux * o]); }
+  out.push([b[0] + ux * R * 0.8, Math.max(CHAO, b[1] - R * 0.5), b[2] + uz * R * 0.8], [b[0], b[1], b[2]]); return out;
+}
+const daBola = ({ objetos }) => objetos.novelo.position.toArray();
 
 // Abre devagar, a cabeca sobe por ultimo, segura no auge e fecha de uma vez.
 const boceja = {
@@ -48,10 +60,9 @@ const lambe = {
 
 // Encara o novelo imovel, rebola, da o bote em 0,1 s; a bola freia sozinha, a cabeca segue atrasada e a outra pata prende.
 const brinca = {
-  dura: 4.6, foco: true, // foco: nao pisca sozinho no meio da acao
+  dura: 4.6, fio: (c) => noChao(SOLTA, daBola(c)), foco: true, // foco: nao pisca sozinho no meio da acao
   objetos: {
     novelo: [bola(0, 0.56), bola(1.02, 0.56), bola(1.3, 0.1, 0.46, 'r'), bola(1.55, -0.3), bola(1.9, -0.56, R, 'r'), bola(2.72, -0.56), bola(3, -0.1, 0.46, 'r'), bola(3.25, 0.3), bola(3.6, 0.56, R, 'r')],
-    fio: [[0, 0.56, 0, 1.1, 0, 0, 0, 1], [1.02, 0.56, 0, 1.1, 0, 0, 0, 1], [1.9, -0.56, 0, 1.1, 0, 0, 0, 1, 'r'], [2.72, -0.56, 0, 1.1, 0, 0, 0, 1], [3.6, 0.56, 0, 1.1, 0, 0, 0, 1, 'r']],
     riscos: [[1, 0.62, 0.38, 1.25, 0, 0, 0, 0], [1.08, 0.62, 0.38, 1.25, 0, 0, 0, 1.2, 'r'], [1.3, 0.7, 0.38, 1.25, 0, 0, 0, 0], [1.31, -0.62, 0.38, 1.25, 0, Math.PI, 0, 0], [2.7, -0.62, 0.38, 1.25, 0, Math.PI, 0, 0], [2.78, -0.62, 0.38, 1.25, 0, Math.PI, 0, 1.2, 'r'], [3, -0.7, 0.38, 1.25, 0, Math.PI, 0, 0]],
   },
   ossos: {
@@ -68,21 +79,42 @@ const brinca = {
     pupila_aberta: [[0, 0.5], [0.7, 1], [1.05, 1], [1.5, 0.6], [2.4, 1], [3.4, 0.6], [4.6, 0.5]],
   },
 };
-const VOLTAS = ['volta1', 'volta2', 'volta3', 'volta4'];
-const roda = Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI * 4 + 0.46; return [a, Math.sin(a) * 1.25, Math.cos(a) * 1.12]; });
-const enrola = { // a bola da duas voltas no gato e a cabeca tenta acompanhar
-  dura: 1.8,
-  objetos: {
-    novelo: roda.map(([a, x, z], i) => [i * 0.15, x, R + 0.1 + i * 0.07, z, a, 0, -a * 3, 1, 'l']),
-    ...Object.fromEntries(VOLTAS.map((n, i) => [n, [[0.35 + i * 0.4, 0, 0, 0, 0, 0, 0, 0], [0.55 + i * 0.4, 0, 0, 0, 0, 0, 0, 1.1], [0.65 + i * 0.4, 0, 0, 0, 0, 0, 0, 1]]])),
+// Contorno do corpo sentado, medido no modelo: raio a cada 30 graus, da frente ate as costas, em quatro alturas.
+const CORPO = [[0.45, [0.52, 0.69, 0.74, 0.72, 0.82, 0.86, 0.88]], [0.75, [0.48, 0.58, 0.66, 0.66, 0.75, 0.83, 0.86]], [1.05, [0.48, 0.51, 0.5, 0.55, 0.65, 0.74, 0.77]], [1.35, [0.5, 0.5, 0.48, 0.43, 0.42, 0.45, 0.46]]];
+function raio(a, h) {
+  const g = (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / Math.PI) * 6, i = Math.min(5, Math.floor(g)), em = (r) => r[i] + (r[i + 1] - r[i]) * (g - i);
+  const q = Math.max(0, Math.min(2.999, (h - 0.45) / 0.3)), k = Math.floor(q); return em(CORPO[k][1]) + (em(CORPO[k + 1][1]) - em(CORPO[k][1])) * (q - k);
+}
+const A0 = 0.46, GIRO = Math.PI * 6 + 1.25; // tres voltas e um pouco, comecando pela esquerda para fugir do rabo
+const sobe = (g) => R + 0.42 * RITMO.suave(lim01(g / 3.4)) + 0.47 * (g / GIRO); // altura da bola depois de girar g
+const volta = (g, folga = 0.05) => { const a = A0 - g, h = 0.5 + 0.68 * (g / GIRO) + 0.045 * Math.sin(g * 1.7), r = raio(a, h) + folga; return [Math.sin(a) * r, h, Math.cos(a) * r]; };
+/** Ponta solta, volta e volta no corpo ate o giro g, e dali ate a bola. fim = pontos entre o corpo e a bola. */
+function noCorpo(g, b, fim = []) {
+  if (g < 0.5) return noChao(SOLTA, b);
+  const k = RITMO.suave(lim01((g - 0.5) / 1.2)), ate = Math.max(0, g - 0.75), out = [SOLTA, [1.2, CHAO, 1.12], [0.95, CHAO, 1.24], [0.68, CHAO, 1.12]], v0 = volta(0);
+  out.push([0.5, CHAO + 0.02 * k, 0.98], mistura([0.3, CHAO, 0.98], [v0[0] + 0.06, 0.26, v0[2] + 0.13], k));
+  for (let q = 0; q < ate; q += 0.3) { const p = volta(q); if (q < 1.2) p[1] = CHAO + (p[1] - CHAO) * k; out.push(p); }
+  out.push(volta(ate), ...fim, b); return out;
+}
+// do pescoco ate o alto da cabeca, por cima da testa e ao lado do olho; coordenadas do osso da cabeca
+const TOPO = [0, 1.2, 0.08], TESTA = [[-0.56, 0.02, 0.36], [-0.7, 0.24, 0.32], [-0.66, 0.5, 0.36], [-0.5, 0.72, 0.42], [-0.36, 0.88, 0.42], [-0.27, 1.0, 0.34]];
+const enrola = { // a bola da tres voltas no gato, deixando a linha, e pula para a cabeca
+  dura: 3.2, foco: true, objetos: { novelo: [[0, 0.56, R, 1.12, 0, 0, 0, 1]] },
+  extra({ t, objetos, ponto }) {
+    const g = GIRO * RITMO.suave(lim01(t / 2.7)), a = A0 - g, h = sobe(g), r = Math.max(raio(a, h) + R + 0.1, 1.25 - g * 0.5), b = [Math.sin(a) * r, h, Math.cos(a) * r], u = lim01((t - 2.7) / 0.42), o = objetos.novelo;
+    const p = mistura(b, ponto('cabeca', ...TOPO), RITMO.suave(u)), fora = Math.sin(Math.sqrt(u) * Math.PI) * 0.55; p[0] -= fora; p[1] += Math.sin(u * Math.PI) * 0.5; p[2] += fora; o.position.set(...p); o.rotation.set(0, a, g * 2.5);
   },
-  ossos: { cabeca: [[0, 0, 0.32, 0], [0.3, 0, 0.7, 0.1], [0.65, 0, -0.7, -0.1], [1, 0, 0.6, 0.12], [1.35, 0, -0.5, -0.12], [1.8, -0.1, 0, 0]], orelha_E: [[1.2, 0, 0, 0], [1.8, -0.1, 0.3, 0.5]], orelha_D: [[1.2, 0, 0, 0], [1.8, -0.1, -0.3, -0.5]], peito: [[0, 0, 0, 0], [0.4, 0, 0.12, 0.05], [0.8, 0, -0.12, -0.05], [1.2, 0, 0.1, 0.05], [1.8, 0, 0, 0]] },
-  rosto: { pupila_aberta: [[0, 0.5], [0.4, 1], [1.8, 0.3]], ...junto('piscar', [[1.4, 0], [1.8, 0.4]]) },
+  fio({ t, objetos, ponto }) {
+    const g = GIRO * RITMO.suave(lim01(t / 2.7)), b = objetos.novelo.position.toArray(), u = RITMO.suave(lim01((t - 2.85) / 0.3)), p0 = volta(Math.max(0, g - 0.75));
+    return noCorpo(g, b, u ? TESTA.map((q, i) => mistura(mistura(p0, b, (i + 1) / 7), ponto('cabeca', ...q), u)) : []);
+  },
+  ossos: { rabo_4: [[0, 0, 0, 0], [0.6, 0, 0, -0.3]], cabeca: [[0, 0, 0.32, 0], [0.3, 0, 0, 0], [0.65, 0, -0.6, -0.1], [0.95, 0, 0.6, 0.1], [1.3, 0, -0.6, -0.1], [1.6, 0, 0.6, 0.12], [1.95, 0, -0.5, -0.12], [2.4, 0, 0.2, 0.05], [2.7, -0.1, -0.2, 0.05], [3, -0.16, 0, 0], [3.12, 0.06, 0, 0, 'r'], [3.2, 0.05, 0, 0]], orelha_E: [[2.4, 0, 0, 0], [3, -0.1, 0.3, 0.5]], orelha_D: [[2.4, 0, 0, 0], [3, -0.1, -0.3, -0.5]], peito: [[0, 0, 0.16, 0], [0.5, 0, 0.1, 0.03], [1, 0, -0.1, -0.03], [1.6, 0, 0.1, 0.03], [2.4, 0, 0, 0]] },
+  rosto: { pupila_aberta: [[0, 0.5], [0.4, 1], [2.7, 1], [3.2, 0.3]], ...junto('piscar', [[3, 0], [3.12, 1], [3.2, 0.4]]) },
 };
 const enrolado = { // desistiu: olha para a pessoa, suspira, e a bola fica na cabeca
-  dura: 4,
-  objetos: { ...Object.fromEntries(VOLTAS.map((n) => [n, [[0, 0, 0, 0, 0, 0, 0, 1]]])) }, preso: { novelo: ['cabeca', 0, 1, 0.05, 0.3, 0, 0] },
-  ossos: { orelha_E: [[0, -0.1, 0.3, 0.5]], orelha_D: [[0, -0.1, -0.3, -0.5]], cabeca: [[0, -0.1, 0, 0]], peito: [[1.2, 0, 0, 0], [1.9, -0.07, 0, 0], [2.7, 0.04, 0, 0], [3.4, 0, 0, 0]] },
+  dura: 4, preso: { novelo: ['cabeca', ...TOPO, 0.3, 0, 0] },
+  fio: ({ objetos, ponto }) => noCorpo(GIRO, objetos.novelo.position.toArray(), TESTA.map((q) => ponto('cabeca', ...q))),
+  ossos: { rabo_4: [[0, 0, 0, -0.3]], orelha_E: [[0, -0.1, 0.3, 0.5]], orelha_D: [[0, -0.1, -0.3, -0.5]], cabeca: [[0, 0.05, 0, 0], [0.5, -0.1, 0, 0], [3.4, -0.1, 0, 0], [4, 0.05, 0, 0]], peito: [[1.2, 0, 0, 0], [1.9, -0.05, 0, 0], [2.7, 0.03, 0, 0], [3.4, 0, 0, 0]] },
   rosto: { pupila_aberta: [[0, 0.3]], ...junto('piscar', [[0, 0.4], [1.9, 0.4], [2.1, 1], [2.5, 1], [2.8, 0.4]]), olhar_E: [[2.9, 0], [3.1, 0.8], [3.7, 0.8], [3.9, 0]] },
 };
 
@@ -173,7 +205,13 @@ const fofo = {
 const LACO = ['rabo_7', 0.02, 0.06, 0.2, 0, 0, -0.1];
 const amarra = {
   dura: 4, foco: true, preso: { laco: LACO },
-  objetos: { novelo: [[0, 0.1, R, 1.25, 0, 0, 0, 0], [0.25, 0.1, R, 1.25, 0, 0, 0, 1.1], [0.35, 0.1, R, 1.25, 0, 0, 0, 1], [1.1, 0.1, R, 1.25, 0, 0, 0, 1], [2.4, -0.35, R, 1.25, 0, 0, 1.6, 1]], fio: [[0.3, 0.1, 0, 1.2, 0, 0.1, 0, 0], [0.5, 0.1, 0, 1.2, 0, 0.1, 0, 0.9], [2.4, -0.35, 0, 1.2, 0, 0.1, 0, 1.2], [2.6, -0.35, 0, 1.2, 0, 0.1, 0, 0.6]],
+  fio({ t, objetos, ponto }) {
+    const b = objetos.novelo.position.toArray(), solta = [Math.min(1.25, b[0] + 1.6), CHAO, 1.35]; if (t < 0.25) return null;
+    const u = t < 2.45 ? RITMO.suave(lim01((t - 1) / 0.35)) : 1 - RITMO.a(lim01((t - 2.45) / 0.25)), p = mistura(solta, ponto(...LACO.slice(0, 4)), u); // sobe com a pata; depois do laco, a sobra cai
+    if (u < 0.02) return noChao(solta, b);
+    const chao = noChao([0.75 + 0.5 * (1 - u), CHAO, 1.35], b); return [p, mistura(p, chao[0], 0.35).map((v, i) => v + (i === 1 ? -0.12 * u : i === 2 ? 0.1 * u : 0)), mistura(p, chao[0], 0.75).map((v, i) => Math.max(i === 1 ? CHAO : -9, v + (i === 1 ? -0.1 * u : i === 2 ? 0.12 * u : 0))), ...chao];
+  },
+  objetos: { novelo: [[0, 0.1, R, 1.25, 0, 0, 0, 0], [0.25, 0.1, R, 1.25, 0, 0, 0, 1.1], [0.35, 0.1, R, 1.25, 0, 0, 0, 1], [1.1, 0.1, R, 1.25, 0, 0, 0, 1], [2.4, -0.35, R, 1.25, 0, 0, 1.6, 1], [2.75, -0.35, R, 1.25, 0, 0, 1.6, 1], [3.9, -3.2, R, 1.25, 0, 0, 11.4, 1, 'a']],
     laco: [[2.38, 0, 0, 0, 0, 0, 0, 0], [2.55, 0, 0, 0, 0, 0, 0, 1.5, 'r'], [2.7, 0, 0, 0, 0, 0, 0, 1.15]], estrela: [[2.5, 1.25, 2.3, 1, 0, 0, 0, 0], [2.65, 1.25, 2.3, 1, 0, 0, 0.5, 1.3], [3, 1.25, 2.3, 1, 0, 0, 1.3, 0]] },
   ossos: {
     rabo_1: [[0.3, 0, 0, 0], [1, 0, -0.75, 0], [4, 0, -0.75, 0]], rabo_5: [[0.3, 0, 0, 0], [1, 0, 0, 0.3], [2.7, 0, 0, 0.3], [3.2, 0, 0, 0]],
@@ -205,17 +243,18 @@ const senta = {
 
 // Ajeita o peso, a pata falha, some da beirada. Volta, olha para o lado e lambe a pata como se nada tivesse acontecido.
 const escorrega = {
-  dura: 7.4, foco: true, objetos: { prateleira: [[0, 0, 0, 0, 0, 0, 0, 1]], riscos: [[1.28, 1.75, 0.6, 1.2, 0, 0, 1.57, 0], [1.38, 1.75, 0.6, 1.2, 0, 0, 1.57, 1.5, 'r'], [1.75, 1.75, 0.8, 1.2, 0, 0, 1.57, 0]] },
-  desloca: [[0, 0, 0, 0], [0.45, 0, 0, 0], [0.7, 0.25, 0, 0], [0.95, 0.75, -0.08, 0.1], [1.12, 0.95, -0.12, 0.2], [1.6, 1.5, -5, 0.4, 'a'], [2.7, 1.5, -5, 0.4], [3.1, 1.15, 0.45, 0.3, 'r'], [3.42, 0, 0, 0, 'a']],
+  dura: 7.4, foco: true, objetos: { prateleira: [[0, 0, 0, 0, 0, 0, 0, 1]], riscos: [[1.6, 0.9, 1.2, 1.2, 0, 0, 1.57, 0], [1.75, 0.9, 1.5, 1.2, 0, 0, 1.57, 1.6, 'r'], [2.1, 0.9, 1.9, 1.2, 0, 0, 1.57, 0]] },
+  // a beirada fica em x = -0.05: ele so desce com o corpo todo para fora, e so volta por cima dela
+  desloca: [[0, -0.65, 0, 0], [0.45, -0.65, 0, 0], [0.75, -0.55, 0, 0], [1.1, 0.6, 0, 0, 'r'], [1.5, 0.62, 0.03, 0], [2, 0.7, -5, 0, 'a'], [2.65, 0.7, -5, 0], [3.08, 0.7, 0.3, 0, 'r'], [3.25, 0.1, 0.36, 0, 'l'], [3.42, -0.65, 0.06, 0, 'l'], [3.6, -0.65, 0.05, 0], [3.85, -0.65, 0, 0]],
   ossos: {
-    raiz: [[0.45, 0, 0, 0], [0.7, 0, 0, 0.05], [0.95, 0, 0, -0.3], [1.12, 0, 0, -0.36], [1.6, 0, 0, -1.3, 'a'], [2.6, 0, 0, -1.3], [2.65, 0, 0, 0.25], [3.1, 0, 0, 0.25], [3.42, 0, 0, 0]],
-    coluna: [[3.38, 0, 0, 0], [3.5, 0.2, 0, 0, 'r'], [3.75, 0, 0, 0]], peito: [[0.8, 0, 0, 0], [1, 0, 0, 0.3], [1.5, 0, 0, 0.3], [2.6, 0, 0, 0], [3.38, 0, 0, 0], [3.5, 0.16, 0, 0], [3.8, 0, 0, 0], [4.7, 0.12, 0.04, 0.03], [6.5, 0.12, 0.04, 0.03], [7, 0, 0, 0]],
-    ...junto('braco', [[0.85, 0, 0, 0], [1, -1.5, 0, 0.2], [1.12, -1.2, 0, -0.2], [1.24, -1.6, 0, 0.2], [2.5, 0, 0, 0]]),
-    braco_D: [[0.85, 0, 0, 0], [1, -1.5, 0, 0.4], [1.12, -1.1, 0, 0.8], [1.24, -1.6, 0, 0.4], [2.5, 0, 0, 0], [4.3, 0, 0, 0], [4.8, -1.02, 0, -0.22], [6.5, -1.02, 0, -0.22], [6.9, 0, 0, 0]], antebraco_D: [[4.3, 0, 0, 0], [4.8, -1.1, 0, 0], [6.5, -1.1, 0, 0], [6.9, 0, 0, 0]], pata_D: [[4.3, 0, 0, 0], [4.8, 0.7, 0, 0], [6.5, 0.7, 0, 0], [6.9, 0, 0, 0]],
-    cabeca: [[0, 0, 0, 0], [0.7, 0, 0.1, 0], [1, -0.15, 0.1, 0.25], [1.5, -0.2, 0.1, 0.3], [2.6, 0, 0, 0], [3.42, 0.1, 0, 0], [3.7, -0.04, 0, 0], [3.85, -0.05, -0.5, 0.08], [4.5, -0.05, -0.5, 0.08], [4.8, 0.3, 0.12, 0.08], ...[4.9, 5.35].flatMap((t) => [[t + 0.14, 0.4, 0.1, 0.05], [t + 0.32, 0.16, 0.16, 0.12]]), [5.85, 0.1, 0, 0.05], [6.25, 0.1, 0, 0.05], [6.45, 0.35, 0.12, 0.05], [7, 0, 0, 0]],
+    raiz: [[0.45, 0, 0, 0], [0.75, 0, 0, 0.05], [1.1, 0, 0, -0.36, 'r'], [1.5, 0, 0, -0.3], [2, 0, 0, -0.45], [2.6, 0, 0, -0.45], [2.65, 0, 0, -0.32], [3.08, 0, 0, -0.32], [3.25, 0, 0, 0.12], [3.42, 0, 0, 0]],
+    coluna: [[3.38, 0, 0, 0], [3.5, 0.06, 0, 0, 'r'], [3.75, 0, 0, 0]], peito: [[0.8, 0, 0, 0], [1, 0, 0, 0.08], [1.5, 0, 0, 0.05], [2.6, 0, 0, 0], [3.38, 0, 0, 0], [3.5, 0.05, 0, 0], [3.8, 0, 0, 0], [4.7, 0.12, 0.04, 0.03], [6.5, 0.12, 0.04, 0.03], [7, 0, 0, 0]],
+    ...junto('braco', [[0.85, 0, 0, 0], [1, -1.5, 0, 0.2], [1.12, -1.2, 0, -0.2], [1.24, -1.6, 0, 0.2], [1.36, -1.2, 0, -0.2], [1.5, -1.7, 0, 0.1], [2.5, -1.7, 0, 0], [3.1, -1.2, 0, 0], [3.4, 0, 0, 0]]),
+    braco_D: [[0.85, 0, 0, 0], [1, -1.5, 0, 0.4], [1.12, -1.1, 0, 0.8], [1.24, -1.6, 0, 0.4], [1.36, -1.1, 0, 0.8], [1.5, -1.7, 0, 0.3], [2.5, -1.7, 0, 0], [3.1, -1.2, 0, 0], [3.4, 0, 0, 0], [4.3, 0, 0, 0], [4.8, -1.02, 0, -0.22], [6.5, -1.02, 0, -0.22], [6.9, 0, 0, 0]], antebraco_D: [[4.3, 0, 0, 0], [4.8, -1.1, 0, 0], [6.5, -1.1, 0, 0], [6.9, 0, 0, 0]], pata_D: [[4.3, 0, 0, 0], [4.8, 0.7, 0, 0], [6.5, 0.7, 0, 0], [6.9, 0, 0, 0]],
+    cabeca: [[0, 0, 0, 0], [0.7, 0, 0.1, 0], [1, -0.12, 0.1, 0.1], [1.15, 0.3, 0.1, 0], [1.32, 0.3, 0.1, 0], [1.44, -0.08, 0, 0.1], [2, -0.2, 0, 0.1], [2.6, 0, 0, 0], [3.42, 0.1, 0, 0], [3.7, -0.04, 0, 0], [3.85, -0.05, -0.5, 0.08], [4.5, -0.05, -0.5, 0.08], [4.8, 0.3, 0.12, 0.08], ...[4.9, 5.35].flatMap((t) => [[t + 0.14, 0.4, 0.1, 0.05], [t + 0.32, 0.16, 0.16, 0.12]]), [5.85, 0.1, 0, 0.05], [6.25, 0.1, 0, 0.05], [6.45, 0.35, 0.12, 0.05], [7, 0, 0, 0]],
     ...junto('orelha', [[0.85, 0, 0, 0], [1, -0.4, 0, 0], [2.6, 0, 0, 0]]),
   },
-  rosto: { pupila_aberta: [[0.75, 0], [0.95, 1], [3.6, 1], [4.2, 0]], boca_aberta: [[0.9, 0], [1.02, 0.55], [1.6, 0.55], [2, 0]], ...junto('piscar', [[3.6, 0], [3.8, 0.45], [4.7, 0.6], [5.8, 0.6], [5.95, 0.2], [6.25, 0.2], [6.4, 0.6], [7, 0]]), olhar_E: [[3.7, 0], [3.85, 0.9], [4.5, 0.9], [4.7, 0]], olhar_D: [[5.8, 0], [5.9, 0.4], [6.2, 0.4], [6.3, 0]], lingua: [4.9, 5.35].flatMap((t) => [[t, 0], [t + 0.12, 1], [t + 0.28, 1], [t + 0.38, 0]]) },
+  rosto: { pupila_aberta: [[0.75, 0], [0.95, 1], [3.6, 1], [4.2, 0]], boca_aberta: [[1.4, 0], [1.5, 0.7], [2, 0.7], [2.2, 0]], ...junto('piscar', [[3.6, 0], [3.8, 0.45], [4.7, 0.6], [5.8, 0.6], [5.95, 0.2], [6.25, 0.2], [6.4, 0.6], [7, 0]]), olhar_E: [[3.7, 0], [3.85, 0.9], [4.5, 0.9], [4.7, 0]], olhar_D: [[5.8, 0], [5.9, 0.4], [6.2, 0.4], [6.3, 0]], lingua: [4.9, 5.35].flatMap((t) => [[t, 0], [t + 0.12, 1], [t + 0.28, 1], [t + 0.38, 0]]) },
 };
 
 // De frente para a parede: ergue a pata, a sombra copia atrasada, ele tenta pegar, desconfia e olha para voce.
@@ -284,6 +323,56 @@ const cochila = { // enrolado: o corpo inteiro sobe e desce devagar
   escala: { coluna: [[0, 1], [1.8, 1.07], [2.1, 1.07], [4.6, 1]], braco_E: [[0, 0.3]], braco_D: [[0, 0.3]] },
 };
 
+// No mato alto: o capim cresce, ele abre caminho com as patas, espanta-se com o tamanho, uma borboleta pousa no focinho e o espirro balanca tudo.
+const MATO = [ // [x, z, inclinacao parado, quanto fecha no comeco, tamanho]; mato1..4 sao a cortina da frente
+  [-1.0, 1.15, 0.3, -0.62, 0.9], [1.0, 1.15, -0.3, 0.62, 0.88], [-1.6, 1.0, 0.12, -0.4, 0.95], [1.65, 1.0, -0.12, 0.4, 1], [-2.15, -0.3, 0, 0, 1.05], [2.3, -0.4, 0, 0, 1],
+  [-0.55, -1.75, 0.05, 0, 1.1], [0.6, -1.8, -0.05, 0, 1.05], [-1.4, -1.7, 0, 0, 1], [1.45, -1.65, 0, 0, 1.1], [0, -2, 0, 0, 1.12], [-2.3, -1.6, 0, 0, 1.1],
+];
+const TUFOS = [[-1.55, 1.45, 1], [1.5, 1.5, 0.9], [-0.95, 1.6, 0.6], [0.85, 1.65, 0.55], [-1.2, -0.5, 1.1], [1.9, 0.5, 0.9]], FLORES = [[-1.35, 0.35, 0.95], [1.75, -1.1, 1.12]];
+function campo({ agora, objetos }, { fecha = 0, t = 9, sopro = 0 } = {}) {
+  const poe = (n, x, z, s, rz, atraso) => { const o = objetos[n]; if (!o) return; const u = lim01((t - atraso) / 0.4), c = u * (1 + 0.5 * Math.sin(u * Math.PI)); o.visible = u > 0.01; o.position.set(x, -0.05, z); o.scale.setScalar(Math.max(0.01, s * c)); // cresce passando um pouco do ponto
+    o.rotation.set(-sopro * 0.2, 0, rz + 0.035 * Math.sin(agora * 1.4 - x * 0.9) + 0.02 * Math.sin(agora * 2.9 + z * 2 + x)); };
+  MATO.forEach(([x, z, r, f, s], i) => poe('mato' + (i + 1), x, z, s, r + f * fecha - Math.sign(x) * sopro * 0.2, 0.03 * i));
+  TUFOS.forEach(([x, z, s], i) => poe('tufo' + (i + 1), x, z, s, -Math.sign(x) * sopro * 0.5, 0.1 + 0.04 * i)); FLORES.forEach(([x, z, s], i) => poe('flor' + (i + 1), x, z, s, -Math.sign(x) * sopro * 0.3, 0.3 + 0.1 * i));
+  poe('longe', 0, -2.6, 1, 0, 0); if (objetos.chao) { objetos.chao.visible = true; objetos.chao.position.set(0, 0, 0); objetos.chao.rotation.set(0, 0, 0); objetos.chao.scale.setScalar(1); }
+}
+const chega = {
+  dura: 3.6, foco: true, extra: (c) => campo(c, { t: c.t, fecha: ler([[0, 0.8], [1.5, 0.8], [1.7, 0.65], [1.85, 0.78], [2.35, 0, 'r']], c.t, 1)[0] }),
+  desloca: [[0, 0, -0.25, -0.4], [1.9, 0, -0.25, -0.4], [2.15, 0, 0.12, -0.2, 'r'], [2.4, 0, 0, 0, 'a']],
+  escala: { raiz: [[0, 0.01], [0.35, 0.01], [0.36, 1]] },
+  ossos: {
+    coluna: [[0, 0.2, 0, 0], [1.9, 0.2, 0, 0], [2.15, -0.05, 0, 0], [2.42, 0.14, 0, 0, 'a'], [2.7, 0, 0, 0]], peito: [[0, 0.2, 0, 0], [1.9, 0.2, 0, 0], [2.15, 0, 0, 0], [2.7, 0, 0, 0]],
+    cabeca: [[0, -0.3, 0, 0], [0.7, -0.3, -0.3, 0], [1.1, -0.3, 0.3, 0], [1.5, -0.3, 0, 0], [2.15, 0, 0, 0], [2.45, 0.12, 0, 0], [2.7, 0, 0, 0], [2.95, 0, 0, 0.14], [3.05, 0, 0, -0.14], [3.15, 0, 0, 0.1], [3.25, 0, 0, 0]],
+    braco_E: [[1.4, 0, 0, 0], [1.7, -1.55, 0, 0.1], [1.9, -1.55, 0, 0.1], [2.2, -1.45, 0, -0.75, 'r'], [2.4, -0.9, 0, -0.5], [2.6, 0, 0, 0]], braco_D: [[1.4, 0, 0, 0], [1.7, -1.55, 0, -0.1], [1.9, -1.55, 0, -0.1], [2.2, -1.45, 0, 0.75, 'r'], [2.4, -0.9, 0, 0.5], [2.6, 0, 0, 0]],
+    ...junto('antebraco', [[1.4, 0, 0, 0], [1.7, -0.5, 0, 0], [2.2, -0.2, 0, 0], [2.6, 0, 0, 0]]),
+  },
+  rosto: { pupila_aberta: [[0, 1], [2.4, 1], [3.6, 0.6]], olhar_E: [[0.5, 0], [0.6, 0.8], [0.9, 0.8], [1, 0]], olhar_D: [[0.95, 0], [1.05, 0.8], [1.35, 0.8], [1.45, 0]], ...junto('piscar', [[2.85, 0], [2.95, 1], [3.15, 1], [3.3, 0]]) },
+};
+const FOCINHO = [0, 0.27, 0.76]; // onde a borboleta pousa, no osso da cabeca
+const VOO = [[1.7, 2.3, 3.2, 0.9], [2.3, 1.2, 2.6, 1.1], [2.8, 0.5, 2.95, 1.2], [3.3, -0.5, 2.6, 1.2], [3.8, -1.05, 2.0, 1.25], [4.3, -0.5, 1.75, 1.3], [4.8, 0.2, 2.35, 1.3]];
+const passeia = {
+  dura: 11, foco: true,
+  extra(c) {
+    const { t, agora, objetos, ponto } = c, sopro = ler([[7.55, 0], [7.68, 1, 'r'], [8, 0.55], [8.25, 0.8], [8.6, -0.2], [9, 0.12], [9.5, 0]], t, 1)[0]; campo(c, { sopro });
+    if (t < 1.7 || t > 8.7) return;
+    let p = ler(VOO, t, 3), pousa = 0; const f = ponto('cabeca', ...FOCINHO);
+    if (t > 4.8) p = mistura(p, f, pousa = RITMO.suave(lim01((t - 4.8) / 0.6)));
+    if (t > 7.6) { p = mistura(f, [1.9, 4.3, 1.6], RITMO.r(lim01((t - 7.6) / 1))); pousa = 0; } // o espirro joga para longe
+    const bate = pousa === 1 ? 0.75 + 0.3 * Math.sin(agora * 2.6) : 0.1 + 1.05 * Math.abs(Math.sin(agora * 13)), y = p[1] + (1 - pousa) * 0.07 * Math.sin(agora * 9);
+    for (const [n, l] of [['asa_E', -1], ['asa_D', 1]]) { const o = objetos[n]; if (o) { o.visible = true; o.position.set(p[0], y, p[2]); o.scale.setScalar(1 - 0.25 * pousa); o.rotation.set(-0.25, l * -bate, t > 7.6 ? (t - 7.6) * 7 : 0.25 * Math.sin(agora * 3) * (1 - pousa)); } }
+  },
+  ossos: {
+    cabeca: [[0, 0, 0, 0], [0.3, -0.05, 0, 0], [0.7, -0.34, -0.3, 0.06], [1.1, -0.36, -0.1, 0], [1.6, -0.36, 0.35, -0.06], [2.2, -0.25, 0.45, -0.05], [2.8, -0.22, 0.2, 0], [3.3, -0.12, -0.2, 0.05], [3.8, 0, -0.42, 0.1], [4.3, 0.06, -0.2, 0.05], [4.8, -0.08, 0.05, 0], [5.4, 0, 0, 0], [5.55, 0.05, 0, 0], [6, 0.02, 0, 0.1], [6.6, 0.02, 0, 0.1], [6.9, -0.1, 0, 0], [7.15, -0.16, 0, 0], [7.25, -0.1, 0, 0], [7.52, -0.3, 0, 0], [7.64, 0.4, 0, 0, 'a'], [7.9, 0.3, 0, 0], [8.3, 0, 0, 0], [8.55, 0, 0.2, 0.2], [8.67, 0, -0.2, -0.2], [8.79, 0, 0.2, 0.18], [8.91, 0, -0.1, -0.1], [9.1, 0, 0, 0], [9.7, -0.2, 0.25, 0], [10.3, -0.2, 0.25, 0], [11, 0, 0, 0]],
+    pescoco: [[0.3, 0, 0, 0], [0.9, -0.1, 0, 0], [1.7, -0.1, 0, 0], [3, 0, 0, 0], [7.2, 0, 0, 0], [7.52, -0.12, 0, 0], [7.64, 0.2, 0, 0, 'a'], [8.3, 0, 0, 0]], peito: [[7, 0, 0, 0], [7.5, -0.12, 0, 0], [7.64, 0.2, 0, 0, 'a'], [8.3, 0, 0, 0]],
+    braco_D: [[2.4, 0, 0, 0], [2.7, -1.5, 0, 0.1], [2.85, -2, 0, 0.1, 'a'], [3, -1.6, 0, -0.1], [3.15, -1.95, 0, -0.1, 'a'], [3.6, 0, 0, 0]], antebraco_D: [[2.4, 0, 0, 0], [2.7, -0.9, 0, 0], [2.85, -0.15, 0, 0, 'a'], [3, -0.7, 0, 0], [3.15, -0.1, 0, 0, 'a'], [3.6, 0, 0, 0]],
+    orelha_E: [[5.4, 0, 0, 0], [5.5, 0.15, 0.3, 0], [6.4, 0.15, 0.3, 0], [6.5, 0, 0, 0], [7.4, -0.2, 0, 0.2], [7.64, -0.4, 0, 0.4], [8.3, 0, 0, 0]], orelha_D: [[5.4, 0, 0, 0], [5.5, 0.15, -0.3, 0], [6.4, 0.15, -0.3, 0], [6.5, 0, 0, 0], [7.4, -0.2, 0, -0.2], [7.64, -0.4, 0, -0.4], [8.3, 0, 0, 0]],
+  },
+  rosto: {
+    olhar_cima: [[0.4, 0], [0.6, 1], [2.9, 1], [3.4, 0], [9.4, 0], [9.6, 0.8], [10.3, 0.8], [10.6, 0]], olhar_E: [[0.4, 0], [0.6, 0.6], [1, 0], [3.2, 0], [3.6, 0.9], [4.4, 0.5], [4.8, 0]], olhar_D: [[1.2, 0], [1.5, 0.8], [2.6, 0.6], [3.1, 0], [9.4, 0], [9.6, 0.6], [10.3, 0.6], [10.6, 0]], olhar_baixo: [[5.3, 0], [5.5, 1], [6.9, 1], [7.2, 0]],
+    pupila_aberta: [[0, 0.6], [1.8, 0.5], [2.2, 1], [5.5, 1], [7.3, 0.4], [9, 0.3], [11, 0.6]], ...junto('piscar', [[6, 0], [6.08, 1], [6.16, 1], [6.3, 0], [7.1, 0], [7.45, 0.7], [7.6, 1], [8.1, 1], [8.5, 0.6], [9, 0.6], [9.2, 0]]), boca_aberta: [[7.1, 0], [7.45, 0.4], [7.6, 1, 'a'], [7.85, 0.6], [8.1, 0]],
+  },
+};
+
 // movimentos tocam em ordem; ao acabar, volta para o indice repete (0 se faltar).
 export const ESTADOS = {
   presente: { movimentos: [parado, boceja, parado, lambe] },
@@ -307,10 +396,10 @@ export const ESTADOS = {
     calmo: true, rosto: { piscar_E: 1, piscar_D: 1 }, movimentos: [cochila],
     ossos: { raiz: [0, -0.7, 0], coluna: [0.95, 0, 0], peito: [0.75, 0.2, 0], pescoco: [0.1, 0.2, 0], cabeca: [-1.75, 0.5, 0.25], orelha_E: [-0.15, 0, 0.2], orelha_D: [-0.15, 0, -0.2], rabo_1: [0, -0.5, 0], rabo_2: [0, -0.5, -0.3], rabo_3: [0, -0.5, -0.5], rabo_4: [0, -0.4, -0.4] },
   },
+  natureza: { movimentos: [chega, passeia], repete: 1 },
   espelho: { sombra: true, ossos: { raiz: [0, 2.75, 0] }, movimentos: [espelha] },
 };
 
-const RITMO = { r: (u) => 1 - (1 - u) ** 3, a: (u) => u * u, l: (u) => u, suave: (u) => u * u * (3 - 2 * u) };
 /** Valor da trilha no segundo t, para n numeros por quadro-chave. */
 function ler(trilha, t, n) {
   let i = 0; while (i < trilha.length && trilha[i][0] <= t) i++;
@@ -330,6 +419,24 @@ export function criarGato(cena, cenaObjetos) {
   const controles = Object.keys(malhas[0].morphTargetDictionary);
   for (const n of controles) rosto[n] = 0;
   for (const o of cenaObjetos ? [...cenaObjetos.children] : []) { objetos[o.name] = o; o.visible = false; }
+
+  // a linha: cada vertice guarda o lugar no comprimento (x de 0 a 1) e o lado do tubo (y, z)
+  const tubo = objetos.fio?.geometry?.attributes.position, linha = [], ANEIS = 170;
+  if (tubo) for (let i = 0; i < tubo.count; i++) linha.push([Math.round(tubo.getX(i) * (ANEIS - 1)), tubo.getY(i), tubo.getZ(i)]);
+  function tecer(P) {
+    const fino = [], d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; // curva que passa por todos os pontos
+      for (let s = 0; s < 6; s++) { const u = s / 6; fino.push(b.map((v, k) => v + 0.5 * u * (c[k] - a[k] + u * (2 * a[k] - 5 * v + 4 * c[k] - d[k] + u * (3 * (v - c[k]) + d[k] - a[k]))))); } }
+    fino.push(P[P.length - 1]); const L = [0]; for (let i = 1; i < fino.length; i++) L.push(L[i - 1] + d3(fino[i], fino[i - 1]));
+    const C = [], quadro = []; let j = 1, la = [0.3, 0.9, 0.3];
+    for (let i = 0; i < ANEIS; i++) { const q = (L[L.length - 1] * i) / (ANEIS - 1); while (j < L.length - 1 && L[j] < q) j++; C.push(mistura(fino[j - 1], fino[j], (q - L[j - 1]) / (L[j] - L[j - 1] || 1))); }
+    for (let i = 0; i < ANEIS; i++) { const a = C[Math.max(0, i - 1)], b = C[Math.min(ANEIS - 1, i + 1)], n = d3(a, b) || 1, tg = a.map((v, k) => (b[k] - v) / n), e = la[0] * tg[0] + la[1] * tg[1] + la[2] * tg[2]; la = la.map((v, k) => v - tg[k] * e); const m = Math.hypot(...la) || 1; la = la.map((v) => v / m);
+      quadro.push([la, [tg[1] * la[2] - tg[2] * la[1], tg[2] * la[0] - tg[0] * la[2], tg[0] * la[1] - tg[1] * la[0]]]); }
+    const o = objetos.fio; for (const m of [o, ...o.children]) { const p = m.geometry.attributes.position, n = m.geometry.attributes.normal; m.frustumCulled = false; // o contorno e uma copia: curva junto
+      linha.forEach(([i, y, z], v) => { const [a, b] = quadro[i], w = i === 0 ? 0.05 : 1, x = a.map((q, k) => q * y + b[k] * z), h = Math.hypot(...x) || 1; p.setXYZ(v, C[i][0] + x[0] * w, C[i][1] + x[1] * w, C[i][2] + x[2] * w); n.setXYZ(v, x[0] / h, x[1] / h, x[2] / h); }); p.needsUpdate = n.needsUpdate = true; }
+  }
+  /** Ponto preso a um osso, nas coordenadas dos objetos. */
+  const ponto = (b, x, y, z) => { const o = objetos.novelo, v = o.position.clone().set(x, y, z); ossos[b].updateWorldMatrix(true, false); ossos[b].localToWorld(v); o.parent.worldToLocal(v); return v.toArray(); };
 
   let alvo = ESTADOS.presente, t = 0, inicio = 0, indice = 0, noMov = 0, proxima = 2, somado = { ossos: {}, rosto: {}, escala: {}, raiz: [0, 0, 0] }, resto = somado, volume = 0;
   const mola = (forca, freio) => ({ x: 0, v: 0, ir(a, dt) { // passos curtos: estavel mesmo a 12 quadros por segundo
@@ -394,7 +501,8 @@ export function criarGato(cena, cenaObjetos) {
         if (preso) { const [b, x, y, z, rx, ry, rz] = preso; ossos[b].updateWorldMatrix(true, false); o.position.set(x, y, z); ossos[b].localToWorld(o.position); o.parent.worldToLocal(o.position);
           ossos[b].getWorldQuaternion(o.quaternion); o.rotateX(rx); o.rotateY(ry); o.rotateZ(rz); if (!q) o.scale.setScalar(1); }
       }
-      mov?.extra?.({ t: noMov, objetos, ossos, progresso: this.progresso });
+      const cena = { t: noMov, agora: t, objetos, ossos, ponto, progresso: this.progresso }; mov?.extra?.(cena);
+      if (tubo) { const P = mov?.fio?.(cena); objetos.fio.visible = !!P; if (P) tecer(P); }
       let pisca = 0;
       if (vivo) { if (t > proxima + 0.18) proxima = t + 2 + Math.random() * 4; if (t > proxima && !mov?.foco) pisca = Math.sin(((t - proxima) / 0.18) * Math.PI); }
       for (const m of malhas) for (const n of controles) {
