@@ -28,7 +28,6 @@ interface InternalState {
   modelId: ModelId | null;
   config: ContextConfig | null;
   path: string | null;
-  stopFn: (() => Promise<void>) | null;
   isGenerating: boolean;
   isToolUseSupported: boolean;
   isThinkingSupported: boolean;
@@ -40,7 +39,6 @@ export class TextEngine {
     modelId: null,
     config: null,
     path: null,
-    stopFn: null,
     isGenerating: false,
     isToolUseSupported: false,
     isThinkingSupported: false,
@@ -90,7 +88,6 @@ export class TextEngine {
     aiInfo("UNLOAD:start", `modelId=${this.state.modelId}`);
     try {
       await this.cancel();
-      await this.state.context?.parallel?.disable?.().catch(() => {});
       await this.state.context?.release?.().catch(() => {});
       this.resetState();
       const duration = Date.now() - start;
@@ -106,18 +103,7 @@ export class TextEngine {
   }
 
   async cancel(): Promise<void> {
-    await this.state.stopFn?.();
-    this.state.stopFn = null;
-  }
-
-  // ─── Internal helpers for submodules ───
-
-  setGenerating(value: boolean): void {
-    this.state.isGenerating = value;
-  }
-
-  setStopFn(fn: (() => Promise<void>) | null): void {
-    this.state.stopFn = fn;
+    if (this.state.isGenerating) await this.state.context?.stopCompletion();
   }
 
   // ─── Private Methods ───
@@ -154,7 +140,6 @@ export class TextEngine {
 
       const context = await initLlama({ model: path, ...config });
 
-      await context.parallel.enable({ n_parallel: 1 });
       this.state.context = context;
       this.state.modelId = modelId as ModelId;
       this.state.path = path;
@@ -203,7 +188,6 @@ export class TextEngine {
 
       const context = await initLlama({ model: path, ...config });
 
-      await context.parallel.enable({ n_parallel: 1 });
       this.state.context = context;
       this.state.modelId = modelId as ModelId;
       this.state.path = path;
@@ -360,27 +344,12 @@ export class TextEngine {
       // If tool calls are enabled, use the pipeline
       if (options.onToolCall && toolDefs) {
         const completionFn = (msgs: readonly Message[]) =>
-          runStream(context, msgs, options, config, toolDefs, (stop) => {
-            this.state.stopFn = async () => {
-              stop();
-            };
-          });
+          runStream(context, msgs, options, config, toolDefs);
         return await runToolPipeline(messages, options, completionFn);
       }
 
       // Simple generation without tools
-      return await runStream(
-        context,
-        messages,
-        options,
-        config,
-        toolDefs,
-        (stop) => {
-          this.state.stopFn = async () => {
-            stop();
-          };
-        },
-      );
+      return await runStream(context, messages, options, config, toolDefs);
     } catch (error) {
       return fail(
         "GENERATION_FAILED",
@@ -389,7 +358,6 @@ export class TextEngine {
       );
     } finally {
       this.state.isGenerating = false;
-      this.state.stopFn = null;
     }
   }
 
@@ -398,7 +366,6 @@ export class TextEngine {
     this.state.modelId = null;
     this.state.path = null;
     this.state.config = null;
-    this.state.stopFn = null;
     this.state.isGenerating = false;
     this.state.isToolUseSupported = false;
     this.state.isThinkingSupported = false;

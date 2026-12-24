@@ -64,7 +64,10 @@ export interface CompletionOutput {
 }
 
 export interface CompletionTimings {
+  /** Tokens read from the prompt, without the ones already in the cache. */
   readonly promptTokens: number;
+  /** Tokens of the prompt reused from the cache; absent in old messages. */
+  readonly cachedTokens?: number;
   readonly generatedTokens: number;
   readonly totalMs: number;
   readonly tokensPerSecond: number;
@@ -149,7 +152,6 @@ export interface StreamAccumulator {
   text: string;
   reasoning: string;
   toolCalls: ToolCall[];
-  seenToolCallIds: Set<string>;
   ttftMs: number | null;
   startTime: number;
 }

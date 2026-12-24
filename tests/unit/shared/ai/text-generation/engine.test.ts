@@ -47,21 +47,19 @@ mock.module("llama.rn", () => ({
     loads.push(params);
     return {
       model: {},
-      completion: async () => ({}),
+      clearCache: async () => {},
       release: async () => {},
-      parallel: {
-        enable: async () => {},
-        disable: async () => {},
-        completion: async (
-          _params: unknown,
-          onToken: (slot: number, data: { token: string }) => void,
-        ) => {
-          if (streamedBeforeFailure) {
-            onToken(0, { token: streamedBeforeFailure });
-          }
-          const next = completions.shift();
-          return { promise: next ? next() : Promise.resolve({}), stop() {} };
-        },
+      stopCompletion: async () => {},
+      completion: async (
+        params: { n_predict: number },
+        onToken: (data: { token: string }) => void,
+      ) => {
+        if (params.n_predict <= 1) return {}; // warmup
+        if (streamedBeforeFailure) onToken({ token: streamedBeforeFailure });
+        return completions.shift()?.() ?? {};
+      },
+      get parallel() {
+        throw new Error("o modo paralelo não deve ser usado");
       },
     };
   },
@@ -129,6 +127,16 @@ describe("TextEngine", () => {
 
     expect(result.ok).toBe(true);
     expect(loads.map((l) => l.n_ctx)).toEqual([4096, 2048]);
+  });
+
+  it("gera sem o modo paralelo", async () => {
+    const engine = new TextEngine();
+    await engine.loadModel("a", "/a.gguf", GB);
+    completions = [async () => ({ text: "Olá" })];
+
+    expect((await engine.generate(messages, {})).ok).toBe(true);
+    expect(completions).toHaveLength(0);
+    expect((await engine.unloadModel()).ok).toBe(true);
   });
 
   it("does not retry forever, nor after part of the answer was shown", async () => {

@@ -157,9 +157,9 @@ T15 → T16 → T17 → T18
 
 **Done when**:
 
-- [ ] Usa `context.completion` e `stopCompletion`
-- [ ] `cachedTokens` e `promptTokens` vêm das medidas nativas
-- [ ] Gate `quick` passa sem falhas novas
+- [x] Usa `context.completion` e `stopCompletion`
+- [x] `cachedTokens` e `promptTokens` vêm das medidas nativas
+- [x] Gate `quick` passa sem falhas novas
 
 **Tests**: unit
 **Gate**: quick
