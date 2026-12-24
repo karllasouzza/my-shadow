@@ -32,8 +32,8 @@ export function CircularProgress({
   progress,
   size = 24,
   strokeWidth = 2.5,
-  trackColor = "rgba(153, 159, 243, 0.15)",
-  strokeColor = "#999ff3",
+  trackColor = "rgba(185, 180, 240, 0.3)",
+  strokeColor = "#9C95DE",
 }: CircularProgressProps) {
   const progressValue = useSharedValue(0);
   const prevProgress = useRef(progress);

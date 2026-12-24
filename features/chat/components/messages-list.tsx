@@ -1,3 +1,5 @@
+import { Text } from "@/components/ui/text";
+import { CatFigure } from "@/components/cat/cat-figure";
 import { Button } from "@/components/ui/button";
 import { ChatMessage } from "@/database/chat/types";
 import { AIBubble } from "@/features/chat/components/ai-bubble";
@@ -10,7 +12,7 @@ import { LegendList } from "@legendapp/list";
 import { observer } from "@legendapp/state/react";
 import { Link, router } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 interface MessagesListProps {
   chat: {
@@ -90,21 +92,22 @@ export const MessagesList = observer(function MessagesList({
       <View style={{ flex: 1 }}>
         {!chat.isModelReady ? (
           <View className="flex-1 items-center justify-center px-8">
-            <Text className="text-foreground text-2xl font-semibold">
+            <CatFigure pose="sleeping" height={130} />
+            <Text className="mb-2 mt-6 text-center font-display text-2xl font-bold">
               {chat.availableModels.length === 0
-                ? "Nenhum modelo baixado"
+                ? "Preciso de um modelo de IA"
                 : "Nenhum modelo carregado"}
             </Text>
-            <Text className="text-foreground/75 text-center text-base">
+            <Text className="text-muted-foreground text-center text-base">
               {chat.availableModels.length === 0
-                ? "Baixe um modelo para começar a conversar."
-                : "Selecione um modelo no seletor acima."}
+                ? "Ele é baixado uma vez e depois funciona sem internet."
+                : "Escolha um no seletor abaixo."}
             </Text>
             {chat.availableModels.length === 0 && (
               <Link href="/models" asChild>
                 <Button className="mt-6">
-                  <Text className="text-sm text-primary-foreground">
-                    Baixar Modelos
+                  <Text className="font-semibold text-primary-foreground">
+                    Escolher modelo
                   </Text>
                 </Button>
               </Link>
@@ -145,7 +148,11 @@ export const MessagesList = observer(function MessagesList({
         keyExtractor={(item, index) =>
           (item as any)._key ?? `msg-${(item as any).id ?? index}`
         }
-        contentContainerClassName="px-4 pt-6 pb-2"
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 24,
+          paddingBottom: 8,
+        }}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         style={{ flex: 1 }}

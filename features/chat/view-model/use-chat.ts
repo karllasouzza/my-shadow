@@ -321,12 +321,16 @@ export function useChat() {
     [conversation, model],
   );
 
+  // Followed live, because the voice screen writes to the same conversation.
+  const storedMessages = useValue(() =>
+    conversation.id
+      ? chatState$.conversations[conversation.id]?.messages.get()
+      : undefined,
+  );
   const displayMessages = useMemo(() => {
-    const messages = conversation.id
-      ? conversation.getMessages(conversation.id)
-      : [];
+    const messages = storedMessages ?? [];
     return stream.streaming ? [...messages, stream.streaming] : messages;
-  }, [conversation.id, stream.streaming]);
+  }, [storedMessages, stream.streaming]);
 
   const hasContent = useMemo(
     () => displayMessages.length > 0,

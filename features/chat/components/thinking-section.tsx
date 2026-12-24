@@ -1,17 +1,11 @@
+import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { observer } from "@legendapp/state/react";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Easing,
-  LayoutAnimation,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { Animated, Easing, LayoutAnimation, ScrollView, View } from "react-native";
 
 interface ThinkingSectionProps {
   reasoning_content: string;
@@ -87,7 +81,7 @@ export const ThinkingSection = observer(function ThinkingSection({
       {expanded ? (
         <View className="px-3 max-h-96">
           <Text
-            className="text-muted-foreground/55 text-sm leading-5"
+            className="text-muted-foreground text-sm leading-5"
             selectable
           >
             {displayText}
@@ -102,7 +96,7 @@ export const ThinkingSection = observer(function ThinkingSection({
             scrollEnabled={false}
           >
             <Text
-              className="text-muted-foreground/55 text-sm leading-5"
+              className="text-muted-foreground text-sm leading-5"
               selectable={false}
             >
               {displayText}

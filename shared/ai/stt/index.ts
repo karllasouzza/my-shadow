@@ -2,4 +2,4 @@ export {
   startRealtimeTranscription,
   stopRealtimeTranscription,
 } from "./realtime";
-export { getWhisperRuntime } from "./runtime";
+export { getActiveContext, getWhisperRuntime } from "./runtime";
