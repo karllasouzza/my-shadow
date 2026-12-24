@@ -39,10 +39,17 @@ export function DownloadStatus() {
 
   const received = toMegabytes((fileSizeBytes * progress) / 100);
   return (
-    <View className="gap-2">
+    // Android keeps the first value it read from the bar, so the label says it
+    <View
+      className="gap-2"
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Baixando o ${displayName}: ${received} de ${firstModelSize()}`}
+    >
       <Progress
         value={progress}
-        accessibilityLabel={`Baixando o ${displayName}`}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
       />
       <Text className="text-sm text-muted-foreground">
         {displayName}: {received} de {firstModelSize()}

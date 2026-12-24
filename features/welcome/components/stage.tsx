@@ -3,7 +3,7 @@ import { WindowLight } from "@/components/cat/window-light";
 import { Text } from "@/components/ui/text";
 import type { CatLook } from "@/shared/profile";
 import type { ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -22,6 +22,8 @@ export interface Scene {
 
 interface StageProps extends Scene {
   label?: string | null;
+  /** A small link at the top of the panel, to leave the question unanswered. */
+  skip?: { label: string; onPress: () => void };
   title: string;
   children?: ReactNode;
   /** The buttons, always at the end of the screen. */
@@ -35,6 +37,7 @@ export function Stage({
   look,
   isBig = false,
   label,
+  skip,
   title,
   children,
   actions,
@@ -69,19 +72,41 @@ export function Stage({
 
         <View
           className="flex-1 gap-4 rounded-t-3xl bg-background px-6 pt-6"
-          style={{
-            marginTop: -PANEL_OVERLAP,
-            paddingBottom: insets.bottom + 16,
-          }}
+          style={{ marginTop: -PANEL_OVERLAP }}
         >
-          {label && (
-            <Text className="text-sm text-muted-foreground">{label}</Text>
+          {(label || skip) && (
+            <View className="-mb-1 flex-row items-center justify-between">
+              <Text className="text-sm text-muted-foreground">{label}</Text>
+              {skip && (
+                <Pressable
+                  onPress={skip.onPress}
+                  accessibilityRole="button"
+                  hitSlop={16}
+                  className="active:opacity-60"
+                >
+                  <Text className="text-sm text-muted-foreground underline">
+                    {skip.label}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           )}
           <Text variant="h3">{title}</Text>
           {children}
-          <View className="mt-auto gap-1 pt-4">{actions}</View>
         </View>
       </ScrollView>
+      {/* Outside the scroll, so the keyboard never covers the buttons */}
+      <View
+        className="gap-1 bg-background px-6 pt-3"
+        style={{ paddingBottom: insets.bottom + 16 }}
+      >
+        {actions}
+      </View>
+      {/* What scrolls up goes behind the clock, not through it */}
+      <View
+        className="absolute inset-x-0 top-0 bg-wall"
+        style={{ height: insets.top, pointerEvents: "none" }}
+      />
     </KeyboardAvoidingView>
   );
 }
