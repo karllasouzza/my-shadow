@@ -70,6 +70,7 @@ export function evaluateVoice({ errors, whisperBaseErrors, events }) {
   const pss = events.map((/** @type {any} */ e) => e.pssMb).filter(Boolean);
   const many = named(MANY);
   const open = many.at(-1);
+  const stops = named("interromper: ").map((e) => e.value.ms);
   const growth = many.at(-1)?.pssMb - many[4]?.pssMb;
 
   return [
@@ -102,6 +103,11 @@ export function evaluateVoice({ errors, whisperBaseErrors, events }) {
       "não acumula memória em 20 turnos",
       many.length === 20 && growth <= 50,
       `${growth} MB do turno 5 ao 20`,
+    ],
+    [
+      "para o som em até 300 ms",
+      stops.length >= 3 && Math.max(...stops) <= 300,
+      `${stops.join(", ")} ms`,
     ],
     [
       "fecha em até 2 s e devolve a memória",
