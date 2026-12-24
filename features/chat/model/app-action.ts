@@ -16,6 +16,7 @@ import {
   titleFrom,
 } from "@/features/documents/utils/document-labels";
 import {
+  asksForSummary,
   parseChatRequest,
   questionIn,
   writingPrompt,
@@ -233,6 +234,39 @@ function continueDocument(id: string, request: string): AppAction {
   };
 }
 
+/**
+ * What the person told, in order and in their words. The small models left
+ * subjects out of a summary, or changed who did what.
+ */
+function saveSummary(
+  title: string,
+  messages: readonly Message[],
+  conversationId: string,
+): AppAction {
+  const told = messages
+    .filter(
+      ({ role, content }) =>
+        role === "user" &&
+        !parseChatRequest(content, listDocuments(), conversationId),
+    )
+    .flatMap(({ content }) => content.split(/\n+|(?<=[.!?])\s+/))
+    .map((sentence) => sentence.trim())
+    // "Ainda não." says nothing without the question before it.
+    .filter((sentence) => keywords(sentence).length > 1);
+  if (told.length === 0) {
+    return answer("Ainda não há o que resumir nesta conversa.");
+  }
+  const text = `O que você contou, com as suas palavras:\n\n${told.map((sentence) => `- ${sentence}`).join("\n")}`;
+  return saved(
+    createDocument({
+      title,
+      text,
+      conversationId,
+    }),
+    text,
+  );
+}
+
 function runDocumentRequest(
   request: ChatRequest,
   text: string,
@@ -282,6 +316,13 @@ function runDocumentRequest(
       );
     }
     case "save_answer":
+      if (asksForSummary(text)) {
+        return saveSummary(
+          request.title ?? "Resumo da conversa",
+          messages,
+          conversationId,
+        );
+      }
       return {
         kind: "ask_model",
         prompt: writingPrompt(text),
