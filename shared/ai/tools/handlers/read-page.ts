@@ -119,11 +119,12 @@ export const readPageDefinition: ToolRegistration = {
     if (text.length < MIN_TEXT_CHARS) {
       return toolFail("PARSE_ERROR", "This page has no text to read.");
     }
+    const isPortuguese = !page.language || /^pt/i.test(page.language);
     const words = keywords(about);
     const covered = countWords(`${page.title} ${text}`, words);
     return toolOk<WebPage>({
       blocks,
-      isAboutIt: covered >= words.length / 2,
+      isGoodMatch: isPortuguese && covered >= words.length / 2,
     });
   },
 };
