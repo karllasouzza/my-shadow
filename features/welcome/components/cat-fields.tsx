@@ -99,10 +99,13 @@ interface LookChoiceProps {
   onChange: (value: CatLook) => void;
 }
 
-/** Every look in motion: one drawing over all the buttons, as each one is slow to open. */
+/**
+ * Every look in motion, in one drawing over all the buttons, as each drawing is
+ * slow to open.
+ */
 function LookChoice({ sex, value, onChange }: LookChoiceProps) {
   const [corners, setCorners] = useState<Partial<Record<CatLook, Corner>>>({});
-  const [isStill, setIsStill] = useState(false);
+  const [isMoving, setIsMoving] = useState(false);
   const tiles = toTiles(corners);
 
   const measure = (look: CatLook, { nativeEvent }: LayoutChangeEvent) => {
@@ -140,7 +143,7 @@ function LookChoice({ sex, value, onChange }: LookChoiceProps) {
                 look === value ? "border-foreground" : "border-transparent",
               )}
             >
-              {isStill && (
+              {!isMoving && (
                 <Image
                   {...CAT_IMAGE_CACHE}
                   source={CAT_IMAGES[look]["portrait-calm"]}
@@ -160,12 +163,12 @@ function LookChoice({ sex, value, onChange }: LookChoiceProps) {
             </Text>
           </Pressable>
         ))}
-        {tiles && !isStill && (
+        {tiles && (
           <CatCanvas
             state="presente"
             camera={FACE}
             tiles={tiles}
-            onUnavailable={() => setIsStill(true)}
+            onVisibleChange={setIsMoving}
           />
         )}
       </View>

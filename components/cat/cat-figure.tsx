@@ -8,23 +8,34 @@ import { FULL_BODY, FULL_BODY_FRAME } from "./cat-framing";
 import { CAT_IMAGE_CACHE, CAT_IMAGES, type CatImage } from "./cat-images";
 import type { CatState } from "./cat-stage";
 
-interface Pose {
-  state: CatState;
-  /** For phones that cannot draw the 3D, or where less motion was asked for. */
+interface Still {
   image: CatImage;
   /** Where the image was cut from in the full picture. */
   crop: { x: number; y: number; width: number; height: number };
 }
 
-/** The cat wakes up in the same place where it naps. */
-const BED = { x: 220, y: 171, width: 992, height: 927 };
+interface Pose extends Still {
+  state: CatState;
+  /**
+   * Shown while the 3D opens, when the animation does not begin like the still
+   * image. Null for a scene that begins without the cat.
+   */
+  opening?: Still | null;
+}
+
+const SITTING: Still = {
+  image: "sitting",
+  crop: { x: 411, y: 206, width: 828, height: 867 },
+};
+
+/** The same cut as `waking`, so the cat wakes up in the same place. */
+const NAPPING: Still = {
+  image: "napping",
+  crop: { x: 220, y: 171, width: 992, height: 927 },
+};
 
 const POSES = {
-  sitting: {
-    image: "sitting",
-    state: "presente",
-    crop: { x: 411, y: 206, width: 828, height: 867 },
-  },
+  sitting: { ...SITTING, state: "presente" },
   listening: {
     image: "listening",
     state: "ouvindo",
@@ -54,6 +65,7 @@ const POSES = {
     image: "arriving",
     state: "chegada",
     crop: { x: 333, y: 198, width: 931, height: 881 },
+    opening: null,
   },
   cuddling: {
     image: "cuddling",
@@ -64,13 +76,20 @@ const POSES = {
     image: "collar",
     state: "coleira",
     crop: { x: 411, y: 217, width: 806, height: 853 },
+    opening: SITTING,
   },
-  napping: { image: "napping", state: "dormindo", crop: BED },
-  waking: { image: "waking", state: "acorda", crop: BED },
+  napping: { ...NAPPING, state: "dormindo" },
+  waking: {
+    image: "waking",
+    state: "acorda",
+    crop: NAPPING.crop,
+    opening: NAPPING,
+  },
   celebrating: {
     image: "celebrating",
     state: "pronto",
     crop: { x: 376, y: 179, width: 792, height: 902 },
+    opening: SITTING,
   },
 } satisfies Record<string, Pose>;
 
@@ -83,26 +102,29 @@ interface CatFigureProps {
   label?: string;
   /** To try a look on. Without it the cat wears the one that was chosen. */
   look?: CatLook;
-  /** Keeps the place of the cat, without the cat. */
-  isAway?: boolean;
+  /** False only while another 3D cat opens to take the place of this one. */
+  animated?: boolean;
 }
 
 /**
- * The whole cat in 3D. Only for parts of a screen: windows such as dialogs are
- * outside the navigation it depends on.
+ * The whole cat in 3D, with a still image only until it opens or where it cannot
+ * be drawn. For parts of a screen: windows such as dialogs are outside the
+ * navigation it depends on.
  */
 export function CatFigure({
   pose,
   height,
   label,
   look: triedLook,
-  isAway = false,
+  animated = true,
 }: CatFigureProps) {
   const { look: chosenLook } = useValue(getCat);
   const look = triedLook ?? chosenLook;
-  const [isStill, setIsStill] = useState(false);
-  const { state, crop, image }: Pose = POSES[pose];
+  const [isMoving, setIsMoving] = useState(false);
+  const [isStill, setIsStill] = useState(!animated);
+  const { state, crop, opening, ...still }: Pose = POSES[pose];
   const scale = height / crop.height;
+  const shown = isStill || opening === undefined ? { ...still, crop } : opening;
 
   return (
     <View
@@ -111,15 +133,22 @@ export function CatFigure({
       accessibilityRole={label ? "image" : undefined}
       accessibilityLabel={label}
     >
-      {!isAway && isStill && (
+      {shown && (
         <Image
           {...CAT_IMAGE_CACHE}
-          source={CAT_IMAGES[look][image]}
-          style={{ width: "100%", height: "100%" }}
+          source={CAT_IMAGES[look][shown.image]}
+          style={{
+            position: "absolute",
+            left: (shown.crop.x - crop.x) * scale,
+            top: (shown.crop.y - crop.y) * scale,
+            width: shown.crop.width * scale,
+            height: shown.crop.height * scale,
+            opacity: isMoving ? 0 : 1,
+          }}
           contentFit="contain"
         />
       )}
-      {!isAway && !isStill && (
+      {animated && (
         <View
           style={{
             position: "absolute",
@@ -134,6 +163,7 @@ export function CatFigure({
             state={state}
             look={look}
             camera={FULL_BODY}
+            onVisibleChange={setIsMoving}
             onUnavailable={() => setIsStill(true)}
           />
         </View>
