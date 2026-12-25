@@ -18,6 +18,7 @@ import {
   type Model,
   noteDownloadedModel,
 } from "@/shared/ai/models";
+import { endVoiceCall } from "@/features/voice/view-model/voice-call";
 import { releaseSpeech } from "@/shared/ai/speech";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ModelItemStatus } from "./types";
@@ -201,6 +202,7 @@ export function useModels() {
     try {
       const voice = findVoiceModel(modelId);
       if (voice) {
+        endVoiceCall();
         await releaseSpeech();
         voice.remove();
         return;

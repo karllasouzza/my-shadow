@@ -53,7 +53,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 3. INT-03: WHEN o app entende na fala da pessoa alguma palavra além de "aham", "uhum", "hum", "ah" e "hã" THEN o app SHALL cancelar o resto da resposta.
 4. INT-04: WHEN a resposta é cancelada pela fala THEN o app SHALL responder ao que a pessoa disse, incluindo as primeiras palavras.
 5. INT-05: IF o som era barulho ou só uma dessas palavras THEN o app SHALL retomar a voz do ponto em que parou.
-6. INT-06: WHILE a Sombra pensa ou fala the app SHALL ignorar o limite de 45 s de silêncio.
+6. INT-06: WHILE a Sombra pensa ou fala the app SHALL ignorar o limite de 3 minutos de silêncio (VOZ-76).
 7. INT-07: WHILE a Sombra pensa ou fala the app SHALL mostrar o botão "Pausar" no lugar de "Interromper".
 8. INT-08: IF o aparelho não tem cancelamento de eco THEN o app SHALL fechar o microfone enquanto a Sombra fala e manter o botão "Interromper".
 9. INT-09: WHEN a conversa é pausada ou a tela fecha THEN o app SHALL fechar o microfone.

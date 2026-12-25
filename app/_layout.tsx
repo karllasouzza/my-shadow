@@ -6,6 +6,7 @@ import { getTextEngine } from "@/shared/ai/text-generation";
 import { onMemoryForgotten } from "@/shared/memory";
 import { onProfileChanged } from "@/shared/profile";
 import { updateAppIconOnLeaving } from "@/features/welcome/service/app-icon";
+import { VoiceCallHost } from "@/features/voice/view/voice-call-host";
 import { refreshWidgets } from "@/features/widgets/widget-task";
 import { PortalHost } from "@rn-primitives/portal";
 import { Stack } from "expo-router";
@@ -48,85 +49,87 @@ export default function RootLayout() {
       <KeyboardProvider>
         <SafeAreaProvider>
           <UserPreferencesProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-              }}
-              initialRouteName="(tabs)"
-            >
-              <Stack.Screen
-                name="(tabs)"
-                options={{
-                  animation: "fade",
+            <VoiceCallHost>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
                 }}
-              />
-              <Stack.Screen
-                name="inicio"
-                options={{
-                  animation: "fade",
-                }}
-              />
-              <Stack.Screen
-                name="sobre-gato"
-                options={{
-                  animation: "slide_from_right",
-                }}
-              />
-              <Stack.Screen
-                name="sobre-voce/index"
-                options={{
-                  animation: "slide_from_right",
-                }}
-              />
-              <Stack.Screen
-                name="sobre-voce/[id]"
-                options={{
-                  animation: "slide_from_right",
-                }}
-              />
-              <Stack.Screen
-                name="models"
-                options={{
-                  animation: "slide_from_right",
-                }}
-              />
-              <Stack.Screen
-                name="controle"
-                options={{
-                  animation: "slide_from_right",
-                }}
-              />
-              <Stack.Screen
-                name="lembrancas/index"
-                options={{
-                  animation: "slide_from_right",
-                }}
-              />
-              <Stack.Screen
-                name="lembrancas/[id]"
-                options={{
-                  animation: "slide_from_right",
-                }}
-              />
-              <Stack.Screen
-                name="documentos/index"
-                options={{
-                  animation: "slide_from_right",
-                }}
-              />
-              <Stack.Screen
-                name="documentos/[id]"
-                options={{
-                  animation: "slide_from_right",
-                }}
-              />
-              <Stack.Screen
-                name="falar"
-                options={{
-                  animation: "fade_from_bottom",
-                }}
-              />
-            </Stack>
+                initialRouteName="(tabs)"
+              >
+                <Stack.Screen
+                  name="(tabs)"
+                  options={{
+                    animation: "fade",
+                  }}
+                />
+                <Stack.Screen
+                  name="inicio"
+                  options={{
+                    animation: "fade",
+                  }}
+                />
+                <Stack.Screen
+                  name="sobre-gato"
+                  options={{
+                    animation: "slide_from_right",
+                  }}
+                />
+                <Stack.Screen
+                  name="sobre-voce/index"
+                  options={{
+                    animation: "slide_from_right",
+                  }}
+                />
+                <Stack.Screen
+                  name="sobre-voce/[id]"
+                  options={{
+                    animation: "slide_from_right",
+                  }}
+                />
+                <Stack.Screen
+                  name="models"
+                  options={{
+                    animation: "slide_from_right",
+                  }}
+                />
+                <Stack.Screen
+                  name="controle"
+                  options={{
+                    animation: "slide_from_right",
+                  }}
+                />
+                <Stack.Screen
+                  name="lembrancas/index"
+                  options={{
+                    animation: "slide_from_right",
+                  }}
+                />
+                <Stack.Screen
+                  name="lembrancas/[id]"
+                  options={{
+                    animation: "slide_from_right",
+                  }}
+                />
+                <Stack.Screen
+                  name="documentos/index"
+                  options={{
+                    animation: "slide_from_right",
+                  }}
+                />
+                <Stack.Screen
+                  name="documentos/[id]"
+                  options={{
+                    animation: "slide_from_right",
+                  }}
+                />
+                <Stack.Screen
+                  name="falar"
+                  options={{
+                    animation: "fade_from_bottom",
+                  }}
+                />
+              </Stack>
+            </VoiceCallHost>
             <PortalHost />
             <Toaster />
           </UserPreferencesProvider>

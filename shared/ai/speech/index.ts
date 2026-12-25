@@ -1,5 +1,6 @@
 export {
   cancelsEcho,
+  dropSound,
   hasReliablePeriods,
   holdSpeaking,
   loadListening,

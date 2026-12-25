@@ -209,13 +209,33 @@ const native = () => {
 export async function synthesize(
   sentence: string,
   speaker: number,
+  /** The sound can be played many times, until `releaseSpeech`. */
+  keep = false,
 ): Promise<number | null> {
-  return native().synthesize(sentence, speaker);
+  return native().synthesize(sentence, speaker, keep);
+}
+
+/** Frees a sound that will not be played. */
+export function dropSound(sound: number): void {
+  nativeSpeech?.dropSound(sound);
 }
 
 /** Resolves when the sound ends or is stopped. */
-export async function play(sound: number, isFirst = true): Promise<Playback> {
-  return native().play(sound, isFirst);
+export async function play(
+  sound: number,
+  isFirst = true,
+  /** It begins to be heard, and the words last for `spokenMs`. */
+  onStart?: (spokenMs: number) => void,
+): Promise<Playback> {
+  const module = native();
+  const subscription = module.addListener("onSoundStart", (started) => {
+    if (started.sound === sound) onStart?.(started.spokenMs);
+  });
+  try {
+    return await module.play(sound, isFirst);
+  } finally {
+    subscription.remove();
+  }
 }
 
 /** The sound waits where it is until `resumeSpeaking`. */

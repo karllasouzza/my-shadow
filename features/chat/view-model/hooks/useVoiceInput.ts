@@ -6,6 +6,7 @@ import {
   askForMicrophone,
   setRecordingMode,
 } from "@/features/voice/service/microphone-access";
+import { getVoiceCall } from "@/features/voice/view-model/voice-call";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, AppState } from "react-native";
@@ -63,6 +64,7 @@ export function useVoiceInput({
         setErrorMessage(ERRORS[blocker]);
         return setStatus("idle");
       }
+      getVoiceCall().voice?.stop();
       await setRecordingMode(true);
       const { dictation, loaded } = await startDictation((text) => {
         if (!isOver()) setPartialTranscript(text);

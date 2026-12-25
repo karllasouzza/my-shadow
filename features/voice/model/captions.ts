@@ -1,10 +1,8 @@
-/** The line being said and the one after it. */
+/** The line being said, or empty before the voice begins, and the next one. */
 export type Caption = readonly [string, string];
 
 /** Fits the width of a small phone with the letters of the caption. */
 const LINE_LENGTH = 28;
-/** Measured in both voices. Each piece starts on time, so errors do not add. */
-const MS_PER_LETTER = 65;
 
 function toLines(text: string): string[] {
   const lines: string[] = [];
@@ -22,10 +20,11 @@ export class Captions {
   private lines: string[] = [];
   /** The first line of each piece that was not said yet. */
   private starts: number[] = [];
-  private position = 0;
+  /** The line being said, or -1 while there is no voice. */
+  private position = -1;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** Shows the next line, when the piece being said has one. */
-  private advance: (() => void) | null = null;
+  /** What is left of the line being said, when the piece has another one. */
+  private rest: { ms: number; since: number; next: () => void } | null = null;
 
   constructor(private readonly onChange: (caption: Caption) => void) {}
 
@@ -37,47 +36,60 @@ export class Captions {
     if (this.position + 1 >= this.starts.at(-1)!) this.show();
   }
 
-  /** The next piece begins to be said. */
-  start(): void {
+  /** The next piece begins to be heard, and takes `spokenMs`. */
+  start(spokenMs: number): void {
     const first = this.starts.shift();
     if (first === undefined) return;
-    this.moveTo(first, this.starts[0] ?? this.lines.length);
+    const end = this.starts[0] ?? this.lines.length;
+    const letters = this.lines.slice(first, end).join("").length;
+    this.moveTo(first, end, spokenMs / letters);
   }
 
   /** The voice is on hold, so the line stays. */
   hold(): void {
+    if (this.rest && this.timer) this.rest.ms -= Date.now() - this.rest.since;
     clearTimeout(this.timer);
+    this.timer = undefined;
   }
 
   resume(): void {
-    this.hold();
-    if (!this.advance) return;
-    const letters = this.lines[this.position].length;
-    this.timer = setTimeout(this.advance, letters * MS_PER_LETTER);
+    clearTimeout(this.timer);
+    if (!this.rest) return;
+    this.rest.since = Date.now();
+    this.timer = setTimeout(this.rest.next, this.rest.ms);
   }
 
   /** Forgets everything, for a new answer. */
   reset(): void {
-    this.hold();
-    this.advance = null;
+    this.stop();
     this.lines = [];
     this.starts = [];
-    this.position = 0;
+    this.position = -1;
   }
 
-  /** The voice ended, and the last two lines stay. */
+  /** The voice ended, and the last line stays. */
   finish(): void {
-    this.hold();
-    this.advance = null;
-    this.position = Math.max(0, this.lines.length - 2);
+    this.stop();
+    this.position = this.lines.length - 1;
     this.show();
   }
 
-  private moveTo(position: number, end: number): void {
+  private stop(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.rest = null;
+  }
+
+  private moveTo(position: number, end: number, msPerLetter: number): void {
+    this.stop();
     this.position = position;
     this.show();
-    this.advance =
-      position + 1 < end ? () => this.moveTo(position + 1, end) : null;
+    if (position + 1 >= end) return;
+    this.rest = {
+      ms: this.lines[position].length * msPerLetter,
+      since: 0,
+      next: () => this.moveTo(position + 1, end, msPerLetter),
+    };
     this.resume();
   }
 

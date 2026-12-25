@@ -15,6 +15,11 @@ class SpeechEdgesTest {
     assertEquals(20 + 300 + 350, withoutEdges(sound, rate, "Ele disse \"vamos.\"").size)
   }
 
+  @Test fun measuresTheWordsWithoutThePause() {
+    val cut = withoutEdges(sound, rate, "Todos os dias.")
+    assertEquals(320.0, spokenMs(cut, rate), 0.0)
+  }
+
   @Test fun losesNothingOfTheVoice() {
     val cut = withoutEdges(sound, rate, "Oi")
     assertArrayEquals(voice, cut.copyOfRange(20, 320), 0f)

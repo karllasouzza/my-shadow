@@ -17,6 +17,7 @@ import {
   exportConversation,
 } from "@/features/chat/utils/export-conversation";
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
+import { useVoiceCallBarHeight } from "@/features/voice/view/voice-call-host";
 import { useChat } from "@/features/chat/view-model/use-chat";
 import { observer } from "@legendapp/state/react";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -49,6 +50,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
   const [optionsOpen, setOptionsOpen] = useState(false);
 
   const insets = useSafeAreaInsets();
+  const callBarHeight = useVoiceCallBarHeight();
 
   const { conversationId, openedAt, pergunta } = useLocalSearchParams<{
     conversationId?: string;
@@ -118,7 +120,7 @@ const ChatScreenInner = observer(function ChatScreenInner() {
     <View style={{ flex: 1 }} className="bg-background">
       <ScreenContainer
         behavior="padding"
-        keyboardVerticalOffset={40 - insets.top}
+        keyboardVerticalOffset={40 - insets.top + callBarHeight}
         style={{
           flex: 1,
           gap: 0,
