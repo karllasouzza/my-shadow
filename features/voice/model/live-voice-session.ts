@@ -66,6 +66,8 @@ export interface VoiceSessionDeps {
    * and the person interrupts her by talking.
    */
   overlap?: boolean;
+  /** Whether `text` only says what was missing in the request `before`. */
+  completes?: (before: string, text: string) => boolean;
   onChange: (state: VoiceState) => void;
 }
 
@@ -79,6 +81,12 @@ export const NOTICES = {
   asked: "Pausei. Toque em Continuar quando quiser.",
   speech: "Não consegui falar em voz alta. O texto ficou na tela.",
 } as const;
+
+/** Who goes on this soon, and before any answer, had not finished talking. */
+const SAME_TURN_MS = 2_000;
+
+const joinTurns = (before: string, after: string): string =>
+  `${before.replace(/[\s.!?…]+$/u, "")} ${after}`;
 
 /** What the person said, or why the conversation has to stop. */
 type Turn = { text: string } | { problem: string } | null;
@@ -104,6 +112,10 @@ export class LiveVoiceSession {
   private finish: AbortController | null = null;
   /** The cat is answering or saying the opening. */
   private isTalking = false;
+  /** When the last turn of the person ended. */
+  private turnEnd = 0;
+  /** This turn began right after the last one, with no answer in between. */
+  private isSameTurn = false;
   /** Someone made a sound over the cat, and it is not clear yet what it was. */
   private isHeld = false;
   /** The person paused the cat in the middle of what she was saying. */
@@ -199,6 +211,7 @@ export class LiveVoiceSession {
     notice: string | null,
   ): Promise<void> {
     const { overlap } = this.deps;
+    let last = "";
     let next: Promise<Turn> | null = null;
     if (opening) {
       const opened = this.open(opening);
@@ -221,7 +234,10 @@ export class LiveVoiceSession {
       if (asksForPause(turn.text)) return this.pause(NOTICES.asked);
 
       notice = null;
-      const answer = this.answer(turn.text);
+      const goesOn = this.isSameTurn || this.deps.completes?.(last, turn.text);
+      const text = last && goesOn ? joinTurns(last, turn.text) : turn.text;
+      last = text;
+      const answer = this.answer(text);
       if (overlap) next = this.hear(signal);
       const problem = await answer;
       if (signal.aborted) return;
@@ -283,6 +299,7 @@ export class LiveVoiceSession {
     while (!signal.aborted) {
       const audio = await this.listen(signal, notice);
       if (signal.aborted) return null;
+      if (!this.isHeld) this.turnEnd = Date.now();
       if (audio === "failed") return { problem: NOTICES.microphone };
       if (!audio) return { problem: NOTICES.idle };
 
@@ -327,6 +344,10 @@ export class LiveVoiceSession {
         },
         onSpeechStart: () => {
           if (signal.aborted) return;
+          this.isSameTurn =
+            this.isTalking &&
+            this.talkPhase === "thinking" &&
+            Date.now() - this.turnEnd < SAME_TURN_MS;
           before = {};
           if (this.isTalking) {
             this.isHeld = true;
