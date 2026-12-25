@@ -128,6 +128,7 @@ describe("checkForHelp", () => {
       { ...answer("Como foi o dia?"), isProactive: true },
       user("não adianta"),
     ];
-    expect(checkForHelp(talk)).not.toBeNull();
+    expect(checkForHelp(talk)?.risk).toBe("life");
+    expect(checkForHelp(talk)?.text).toContain("188");
   });
 });

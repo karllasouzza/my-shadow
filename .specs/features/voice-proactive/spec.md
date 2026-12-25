@@ -30,9 +30,11 @@ Na chamada, a Sombra só fala quando a pessoa fala. No silêncio ela fica muda, 
 | Depois de história, tarefa ou resposta do app | A fala da pausa é a de presença, que não fica salva | Uma pergunta salva depois da história quebraria "continua" e "guarda a última resposta" | n |
 | Abertura e fala da pausa no chat escrito | Aparecem para a pessoa, e o modelo do chat escrito não as lê | Alguns modelos recusam duas mensagens seguidas do mesmo lado | n |
 | Ajuda e a pergunta do widget | Depois de ajuda recente, a frase neutra vale também no lugar da pergunta do widget | PRO-04 não tem exceção | n |
-
 | Quem escreve a fala da pausa | Só perguntas escritas à mão; o modelo não escreve nenhuma | Com o Tucano 2 em 40 conversas fictícias, no máximo 24 frases passaram no filtro, e boa parte delas não fazia sentido. A especificação pede 36 de 40. A Karlla ainda não leu as frases às cegas: estão em `evidence/tom.txt` | n |
 | Repetição em muitas chamadas no mesmo dia | Depois de nove chamadas seguidas o tipo pode repetir, mas a frase não | Não há mais tipos com assunto novo | n |
+| Primeira chamada de todas | "Oi, [nome]. Posso puxar assunto, ou você quer começar?", antes da ordem dos assuntos | É a frase da especificação da Karlla para a primeira chamada | y |
+| "Pode falar" | Só traz os assuntos de volta depois de um pedido de silêncio; fora disso é uma resposta comum | A mesma frase responde à primeira abertura | n |
+| Pergunta do widget com ajuda recente e a opção desligada | A frase neutra entra no lugar da pergunta | A pessoa tocou no widget, e a segurança vem antes | n |
 
 **Open questions:** none - all resolved or logged above.
 

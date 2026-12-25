@@ -68,9 +68,9 @@ export const asksForPause = (text: string): boolean =>
   only(text, PAUSE_REQUEST);
 
 const LISTEN_ONLY =
-  "((fica|fique|ficar) (quiet[oa]|calad[oa]|em silencio)( ai)?|(so|apenas) (me )?(escuta|escute|escutar|ouve|ouca|ouvir)|(me )?(deixa|deixe) (eu )?(so )?pensar|(preciso|quero) pensar|(nao|para de) (puxa|puxe|puxar) assunto)";
+  "((fica|fique|ficar) (quiet(inh)?[oa]|calad(inh)?[oa]|em silencio)( ai)?|(so|apenas) (me )?(escuta|escute|escutar|ouve|ouca|ouvir)|(me )?(deixa|deixe) (eu )?(so )?pensar|(preciso|quero) pensar|(nao|para de) (puxa|puxe|puxar) assunto)";
 const LISTEN_REQUEST = new RegExp(
-  `^((${AROUND}|${PAUSE}) )*${LISTEN_ONLY}( (${AROUND}|so|em voz alta|um (pouco|pouquinho|momento|minuto)))*$`,
+  `^((${AROUND}|${PAUSE}) )*${LISTEN_ONLY}( (${AROUND}|so|em voz alta|por enquanto|um (pouco|pouquinho|momento|minuto|minutinho|instante|segundo)))*$`,
 );
 const TALK_AGAIN =
   "((pode )?(volta|volte|voltar) a (falar|conversar|puxar assunto)|pode (falar|conversar|puxar assunto)|(puxa|puxe) (um )?assunto|(fala|conversa) comigo)";

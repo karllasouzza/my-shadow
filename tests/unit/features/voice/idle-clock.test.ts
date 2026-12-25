@@ -120,6 +120,24 @@ describe("idle-clock", () => {
     expect(log).toEqual(["pause", "end"]);
   });
 
+  it("continuar depois de uma pausa recomeça o tempo (DES-02)", () => {
+    clock.follow("paused");
+    seconds(35);
+    clock.follow("listening");
+    seconds(39);
+    expect(log).toEqual([]);
+    seconds(1);
+    expect(log).toEqual(["end"]);
+
+    log = [];
+    hasHelp = true;
+    clock.follow("paused");
+    seconds(300);
+    clock.follow("listening");
+    seconds(179);
+    expect(log).toEqual([]);
+  });
+
   it("espera 3 min quando a pessoa pede só para ouvir (PRO-15)", () => {
     isQuiet = true;
     clock.follow("listening");
