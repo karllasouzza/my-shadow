@@ -1,6 +1,6 @@
 # voice-proactive proofs
 
-**HEAD**: 7eb7fa2
+**HEAD**: 731e00d
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 38 pass, 0 fail
@@ -65,7 +65,7 @@
  262 pass
  0 fail
  1082 expect() calls
-Ran 262 tests across 27 files. [19.23s]
+Ran 262 tests across 27 files. [19.13s]
 ```
 
 `Run ajuda` - exit 0
@@ -85,7 +85,7 @@ Ran 262 tests across 27 files. [19.23s]
  452 pass
  0 fail
  464 expect() calls
-Ran 452 tests across 1 file. [70.00ms]
+Ran 452 tests across 1 file. [63.00ms]
 ```
 
 `Run chat` - exit 0
@@ -104,6 +104,6 @@ Ran 452 tests across 1 file. [70.00ms]
 
  192 pass
  0 fail
- 1509 expect() calls
-Ran 192 tests across 24 files. [1066.00ms]
+ 1511 expect() calls
+Ran 192 tests across 24 files. [1071.00ms]
 ```
