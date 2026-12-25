@@ -2,11 +2,11 @@ export { agreeWith } from "./agreement";
 export { DEFAULT_CAT_NAME, calledAsSombra, describeCat, getCat } from "./cat";
 export { LOOK_IDS, LOOKS } from "./looks";
 export {
-  answerFromProfile,
   capitalize,
   startWithProfile,
   withProfile,
 } from "./prompt";
+export { answerFromProfile } from "./questions";
 export {
   canSaveProfile,
   clearProfile,
