@@ -30,7 +30,8 @@ Na chamada, a Sombra só fala quando a pessoa fala. No silêncio ela fica muda, 
 | Depois de história, tarefa ou resposta do app | A fala da pausa é a de presença, que não fica salva | Uma pergunta salva depois da história quebraria "continua" e "guarda a última resposta" | n |
 | Abertura e fala da pausa no chat escrito | Aparecem para a pessoa, e o modelo do chat escrito não as lê | Alguns modelos recusam duas mensagens seguidas do mesmo lado | n |
 | Ajuda e a pergunta do widget | Depois de ajuda recente, a frase neutra vale também no lugar da pergunta do widget | PRO-04 não tem exceção | n |
-| Quem escreve a fala da pausa | Só perguntas escritas à mão; o modelo não escreve nenhuma | Com o Tucano 2 em 40 conversas fictícias, no máximo 24 frases passaram no filtro, e boa parte delas não fazia sentido. A especificação pede 36 de 40. A Karlla ainda não leu as frases às cegas: estão em `evidence/tom.txt` | n |
+| Quem escreve a fala da pausa | Só perguntas escritas à mão; o modelo não escreve nenhuma | Karlla, em 25/12/2026: "pode ser mais tem que ser mais de interação, como bom dia karlla, como posso te ajudar hoje? sabe". Com o Tucano 2, no máximo 24 de 40 frases passaram no filtro (`evidence/tom.txt`) | y |
+| Tom das frases | Toda abertura, menos a do widget, começa com a saudação e o nome, e as frases convidam a conversar ou oferecem ajuda | A mesma resposta da Karlla | y |
 | Repetição em muitas chamadas no mesmo dia | Depois de nove chamadas seguidas o tipo pode repetir, mas a frase não | Não há mais tipos com assunto novo | n |
 | Primeira chamada de todas | "Oi, [nome]. Posso puxar assunto, ou você quer começar?", antes da ordem dos assuntos | É a frase da especificação da Karlla para a primeira chamada | y |
 | "Pode falar" | Só traz os assuntos de volta depois de um pedido de silêncio; fora disso é uma resposta comum | A mesma frase responde à primeira abertura | n |
@@ -143,7 +144,7 @@ Na chamada, a Sombra só fala quando a pessoa fala. No silêncio ela fica muda, 
 
 - [ ] Os testes no celular da especificação passam.
 - [x] O pico de memória sobe no máximo 50 MB, e o tempo de resposta não piora mais de 10%. Com o celular a 40–41 °C nas duas medições: pico de 1693 para 1676 MB, e primeira fala de 3703 para 3601 ms (`evidence/voice-before-hot.json` e `evidence/voice-after.json`).
-- [ ] Tom: a Karlla aprova às cegas pelo menos 36 de 40 frases do modelo. Abaixo disso, a pausa usa só as perguntas escritas à mão.
+- [x] Tom: a pausa usa só perguntas escritas à mão, com jeito de conversa, como a Karlla decidiu.
 
 ## Checks
 

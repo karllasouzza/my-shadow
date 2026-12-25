@@ -30,17 +30,17 @@ export const PRESENCE: readonly string[] = [
  * asked in 40 pauses made sense (voice-proactive/evidence/tom.txt).
  */
 export const ANY_TOPIC_QUESTIONS: readonly string[] = [
-  "O que mais pesou nisso para você?",
-  "O que você queria que acontecesse?",
-  "O que passou pela sua cabeça nessa hora?",
-  "Por onde isso começou?",
-  "Que parte disso é a mais importante para você?",
-  "O que ainda falta dizer sobre isso?",
-  "O que você faria se dependesse só de você?",
-  "Como você gostaria que isso continuasse?",
-  "O que mais surpreendeu você nisso?",
-  "Quem mais faz parte dessa história?",
-  "O que você diria a alguém na mesma situação?",
+  "Me conta mais, como foi isso?",
+  "Quer que eu te ajude a pensar nisso?",
+  "E como você está se sentindo com isso?",
+  "Posso te ajudar com isso de algum jeito?",
+  "E agora, o que você quer fazer?",
+  "Quer me contar mais um pouco?",
+  "O que você acha que ajudaria agora?",
+  "Vamos pensar no próximo passo?",
+  "Tem mais alguma coisa que você quer me contar?",
+  "E o que você gostaria que acontecesse?",
+  "Quer continuar nisso ou falar de outra coisa?",
 ];
 
 export type NudgeKind = "question" | "presence";

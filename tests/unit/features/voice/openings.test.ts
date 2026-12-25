@@ -46,16 +46,16 @@ describe("openings", () => {
       text: question,
     });
     expect(choose(FULL).text).toBe(
-      "Você parou em: Quero voltar a estudar inglês. Continua daí?",
+      "Boa noite, Karlla. Da última vez, você me disse: Quero voltar a estudar inglês. Vamos continuar daí?",
     );
     expect(choose({ ...FULL, lastSaid: undefined }).text).toBe(
-      "Você me pediu para não esquecer: Quero ler mais. Como isso está hoje?",
+      "Boa noite, Karlla. Você me pediu para não esquecer: Quero ler mais. Como está indo?",
     );
     expect(choose({ goals: ["me organizar"] }).kind).toBe("goal");
-    expect(choose({}).text).toBe(
-      "Boa noite, Karlla. Que parte do dia ainda está na sua cabeça?",
+    expect(choose({}).text).toBe("Boa noite, Karlla. Como foi o seu dia?");
+    expect(choose({}, new Date(2026, 11, 25, 8)).text).toBe(
+      "Bom dia, Karlla. Como posso te ajudar hoje?",
     );
-    expect(choose({}, new Date(2026, 11, 25, 8)).text).toStartWith("Bom dia");
     expect(choose({}, new Date(2026, 11, 25, 15)).text).toStartWith(
       "Boa tarde",
     );
@@ -112,7 +112,8 @@ describe("openings", () => {
     for (const phrases of groups) {
       expect(phrases.length).toBeGreaterThanOrEqual(3);
       for (const phrase of phrases) {
-        expect([phrase, countWords(phrase) <= 18]).toEqual([phrase, true]);
+        const said = phrase.replace(/^(?!Bo[am] )/, "Boa noite, Karlla. ");
+        expect([said, countWords(said) <= 18]).toEqual([said, true]);
         expect(phrase.match(/\?/g)).toHaveLength(1);
       }
     }

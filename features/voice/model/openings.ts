@@ -39,82 +39,82 @@ export interface OpeningContext {
 type Quoting = (quote: string) => string;
 
 export const RESUMING: readonly Quoting[] = [
-  (quote) => `Você parou em: ${quote} Continua daí?`,
-  (quote) => `Da última vez, você me disse: ${quote} Quer seguir desse ponto?`,
-  (quote) => `A gente ficou nisto: ${quote} O que aconteceu depois?`,
+  (quote) => `Da última vez, você me disse: ${quote} Vamos continuar daí?`,
+  (quote) => `A gente ficou nisto: ${quote} Me conta, como ficou?`,
+  (quote) => `Você parou em: ${quote} Quer que eu te ajude com isso?`,
 ];
 
 export const REMEMBERING: readonly Quoting[] = [
-  (quote) => `Você me pediu para não esquecer: ${quote} Como isso está hoje?`,
+  (quote) => `Você me pediu para não esquecer: ${quote} Como está indo?`,
   (quote) =>
-    `Guardei isto que você me contou: ${quote} O que mudou de lá para cá?`,
-  (quote) => `Lembrei de uma coisa sua: ${quote} Quer falar sobre isso?`,
+    `Lembrei disto que você me contou: ${quote} Quer conversar sobre isso?`,
+  (quote) => `Guardei isto para você: ${quote} Posso te ajudar com isso hoje?`,
 ];
 
 /** With the same names as `GOALS`, in the profile. */
 export const GOAL_OPENINGS: Record<string, readonly string[]> = {
   ler: [
-    "Você queria ler mais. Que livro está por perto agora?",
-    "Você queria ler mais. O que você leu por último?",
-    "Você queria ler mais. Em que hora do dia caberia uma página?",
+    "Você queria ler mais. Me conta, que livro está por perto?",
+    "Você queria ler mais. Quer me contar o que está lendo?",
+    "Você queria ler mais. Vamos achar um horário para isso hoje?",
   ],
   estudar: [
-    "Você queria estudar mais. O que dá vontade de aprender primeiro?",
-    "Você queria estudar mais. Onde foi que você parou?",
-    "Você queria estudar mais. O que costuma atrapalhar?",
+    "Você queria estudar mais. O que vamos aprender hoje?",
+    "Você queria estudar mais. Posso te ajudar com alguma matéria?",
+    "Você queria estudar mais. Me conta, onde você parou?",
   ],
   "aprender um idioma": [
-    "Você queria aprender um idioma. Que palavra nova ficou na cabeça?",
-    "Você queria aprender um idioma. Com quem você gostaria de conversar nele?",
-    "Você queria aprender um idioma. O que você já consegue dizer?",
+    "Você queria aprender um idioma. Vamos praticar um pouco?",
+    "Você queria aprender um idioma. Me conta, qual palavra nova você aprendeu?",
+    "Você queria aprender um idioma. Como posso te ajudar com isso hoje?",
   ],
   "dormir melhor": [
-    "Você queria dormir melhor. Como foi a noite passada?",
-    "Você queria dormir melhor. O que você faz na última hora do dia?",
-    "Você queria dormir melhor. O que tem ficado na cabeça antes de deitar?",
+    "Você queria dormir melhor. Me conta, como foi a sua noite?",
+    "Você queria dormir melhor. Conseguiu descansar?",
+    "Você queria dormir melhor. Vamos pensar em uma rotina para a noite?",
   ],
   "me mexer": [
-    "Você queria se mexer mais. Que movimento dá prazer de verdade?",
-    "Você queria se mexer mais. Aonde daria para ir a pé hoje?",
-    "Você queria se mexer mais. Qual foi a última vez que deu certo?",
+    "Você queria se mexer mais. Vamos combinar algo para hoje?",
+    "Você queria se mexer mais. Me conta, deu para andar um pouco?",
+    "Você queria se mexer mais. Que movimento você gosta de fazer?",
   ],
   "menos celular": [
-    "Você queria menos celular. Em que momento ele mais puxa você?",
-    "Você queria menos celular. O que você faria com uma hora livre dele?",
-    "Você queria menos celular. Onde ele poderia ficar de noite?",
+    "Você queria menos celular. Me conta, como está indo?",
+    "Você queria menos celular. Vamos pensar no que fazer longe dele?",
+    "Você queria menos celular. Como posso te ajudar com isso hoje?",
   ],
   "criar coisas": [
-    "Você queria criar mais coisas. Que ideia está esperando a vez dela?",
-    "Você queria criar mais coisas. O que você fez por último com as mãos?",
-    "Você queria criar mais coisas. O que falta para começar uma pequena?",
+    "Você queria criar mais coisas. Me conta, que ideia você tem agora?",
+    "Você queria criar mais coisas. Vamos inventar alguma coisa hoje?",
+    "Você queria criar mais coisas. Posso te ajudar a começar uma?",
   ],
   "ver mais gente": [
-    "Você queria ver mais gente. Quem você gostaria de encontrar esta semana?",
-    "Você queria ver mais gente. Com quem a conversa sempre rende?",
-    "Você queria ver mais gente. Quem você não vê faz tempo?",
+    "Você queria ver mais gente. Me conta, encontrou alguém esses dias?",
+    "Você queria ver mais gente. Quem você quer chamar esta semana?",
+    "Você queria ver mais gente. Vamos combinar um convite?",
   ],
   "me organizar": [
-    "Você queria se organizar melhor. O que ficou mais solto esta semana?",
-    "Você queria se organizar melhor. O que sairia da lista primeiro?",
-    "Você queria se organizar melhor. Que parte do dia mais escapa?",
+    "Você queria se organizar melhor. Vamos planejar o dia?",
+    "Você queria se organizar melhor. Por onde quer começar?",
+    "Você queria se organizar melhor. Como posso te ajudar hoje?",
   ],
 };
 
 export const MOMENT_OPENINGS = {
   "Bom dia": [
-    "O que você quer que aconteça hoje?",
-    "Com que vontade você acordou?",
-    "Qual vai ser a melhor parte do dia?",
+    "Como posso te ajudar hoje?",
+    "Dormiu bem? Me conta como você está.",
+    "Quais são os planos para hoje?",
   ],
   "Boa tarde": [
-    "Como o dia está indo até aqui?",
-    "O que já deu para resolver hoje?",
-    "O que ainda falta para o dia valer?",
+    "Como posso te ajudar agora?",
+    "Como está o seu dia até aqui?",
+    "Quer me contar o que você fez hoje?",
   ],
   "Boa noite": [
-    "Que parte do dia ainda está na sua cabeça?",
-    "O que foi bom hoje, mesmo que pequeno?",
-    "O que pode ficar para amanhã?",
+    "Como foi o seu dia?",
+    "Como posso te ajudar esta noite?",
+    "Me conta, o que teve de bom hoje?",
   ],
 } as const;
 
@@ -164,11 +164,16 @@ export function chooseOpening(
       : hour >= 12 && hour < 18
         ? "Boa tarde"
         : "Boa noite";
+  const hello = (text: string) => `${greeting(moment, name)} ${text}`;
   const todays = questionForDate(now);
   const today = DAILY_QUESTIONS.findIndex((one) => one === todays);
   const daily = DAILY_QUESTIONS.map((_, index) => {
     const at = (today + index) % DAILY_QUESTIONS.length;
-    return { kind: "daily", item: String(at), text: DAILY_QUESTIONS[at] };
+    return {
+      kind: "daily",
+      item: String(at),
+      text: hello(DAILY_QUESTIONS[at]),
+    };
   });
 
   /** In order: the first kind with something to say wins. */
@@ -176,26 +181,26 @@ export function chooseOpening(
     ...(lastSaid && isSafe(lastSaid.text) ? [lastSaid] : []).map((said) => ({
       kind: "resumed",
       item: said.id,
-      text: pick(RESUMING)(toQuote(said.text)),
+      text: hello(pick(RESUMING)(toQuote(said.text))),
     })),
     ...pinned
       .filter(({ text }) => isSafe(text))
       .map((memory) => ({
         kind: "pinned",
         item: memory.id,
-        text: pick(REMEMBERING)(toQuote(memory.text)),
+        text: hello(pick(REMEMBERING)(toQuote(memory.text))),
       })),
     ...goals
       .filter((goal) => goal in GOAL_OPENINGS)
       .map((goal) => ({
         kind: "goal",
         item: goal,
-        text: pick(GOAL_OPENINGS[goal]),
+        text: hello(pick(GOAL_OPENINGS[goal])),
       })),
     ...MOMENT_OPENINGS[moment].map((text, index) => ({
       kind: "moment",
       item: `${moment} ${index}`,
-      text: `${greeting(moment, name)} ${text}`,
+      text: hello(text),
     })),
     ...daily,
   ];
