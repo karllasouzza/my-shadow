@@ -9,9 +9,7 @@ module.exports = ({ config }) => {
     android: {
       ...config.android,
       package: "com.myshadow.app.perf",
-      // expo-image keeps the pictures by a number that changes with each build,
-      // and forgets them only when the version changes: with a fixed one, the
-      // white cat came out as the black one of an older build.
+      // Android refuses to install an older number over the last one
       versionCode: Math.floor(Date.now() / 60_000),
     },
   };

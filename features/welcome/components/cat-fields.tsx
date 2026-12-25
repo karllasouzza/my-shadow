@@ -9,7 +9,7 @@ import {
   type CatLook,
   type CatSex,
 } from "@/shared/profile";
-import { CAT_IMAGES } from "@/components/cat/cat-images";
+import { CAT_IMAGE_CACHE, CAT_IMAGES } from "@/components/cat/cat-images";
 import { Image } from "expo-image";
 import { Pressable, View } from "react-native";
 import { changeCatDraft, type CatDraft } from "../model/cat-draft";
@@ -97,6 +97,7 @@ function LookChoice({ sex, value, onChange }: LookChoiceProps) {
               )}
             >
               <Image
+                {...CAT_IMAGE_CACHE}
                 source={CAT_IMAGES[look]["portrait-calm"]}
                 // A little larger, to leave the tip of the tail out
                 style={{ position: "absolute", inset: -6 }}
