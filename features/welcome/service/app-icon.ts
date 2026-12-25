@@ -1,4 +1,5 @@
 import { setSplashLook } from "@/modules/cat-splash";
+import { getVoiceCall } from "@/features/voice/view-model/voice-call";
 import { capitalize, getCat } from "@/shared/profile";
 import { DEFAULT_LOOK } from "@/shared/profile/looks";
 import {
@@ -39,7 +40,10 @@ export function updateAppIconOnLeaving(): () => void {
   if (Platform.OS !== "android") return () => {};
   updateSplash();
   const subscription = AppState.addEventListener("change", (state) => {
-    if (state === "background") void updateAppIcon();
+    // The change can close the app, and the conversation with it
+    if (state === "background" && !getVoiceCall().isActive) {
+      void updateAppIcon();
+    }
   });
   return () => subscription.remove();
 }

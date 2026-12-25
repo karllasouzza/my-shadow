@@ -1,3 +1,4 @@
+import { getVoiceCall } from "@/features/voice/view-model/voice-call";
 import chatState$ from "@/database/chat";
 import { isAbilityOn } from "@/shared/abilities";
 import { aiError, aiInfo } from "@/shared/ai/log";
@@ -28,6 +29,9 @@ import { useStreamingGeneration } from "./hooks/useStreamingGeneration";
 function validateChatMessage(content: string) {
   return { isValid: content.trim().length > 0 };
 }
+
+/** The model answers one at a time, and what is asked in writing comes first. */
+const stopVoice = () => getVoiceCall().voice?.stop();
 
 export function useChat() {
   const conversation = useConversation();
@@ -220,6 +224,7 @@ export function useChat() {
       const validation = validateChatMessage(content);
       if (!validation.isValid || !model.isReady) return;
 
+      stopVoice();
       const currentModelId = resolveCurrentModelId();
 
       let conversationId = conversation.id;
@@ -249,6 +254,7 @@ export function useChat() {
   const retryLastUserMessage = useCallback(async () => {
     if (!conversation.id) return;
 
+    stopVoice();
     const conversationId = conversation.id;
     conversation.removeLastAssistant(conversationId);
 

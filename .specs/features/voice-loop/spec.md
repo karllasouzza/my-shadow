@@ -190,9 +190,9 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 
 ## Edge Cases
 
-- VOZ-44: IF o app for para segundo plano durante o ciclo THEN o app SHALL parar o som e fechar o microfone em até 1 s.
+- VOZ-44: IF o app for para segundo plano e o celular não permitir manter a conversa (VOZ-73) THEN o app SHALL parar o som e fechar o microfone em até 1 s.
 - VOZ-45: IF uma ligação ou outro app tomar o áudio enquanto a Sombra fala THEN o app SHALL parar a fala e pausar a conversa.
-- VOZ-46: IF a pessoa sair da tela durante a transcrição ou a geração da fala THEN o app SHALL cancelar o trabalho antes de liberar os modelos.
+- VOZ-46: IF a pessoa encerrar a conversa durante a transcrição ou a geração da fala THEN o app SHALL cancelar o trabalho antes de liberar os modelos.
 - VOZ-47: WHEN a fala chega a 28 s THEN o app SHALL encerrar o turno e responder ao que foi dito.
 - VOZ-48: IF o motor de texto estiver respondendo no chat THEN a conversa por voz SHALL esperar essa resposta terminar antes de responder.
 - VOZ-49: WHEN a resposta só tem emoji, código ou símbolos THEN o app SHALL pular o trecho sem som e voltar a ouvir.
@@ -219,6 +219,10 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-70: WHEN o turno termina e o primeiro som da resposta ainda não está pronto THEN o app SHALL dizer uma abertura curta, já gerada na voz escolhida, sem repetir a última e sem guardá-la na conversa. A abertura SHALL dizer o que a Sombra está fazendo, como "Estou pensando, um segundo…", e não imitar hesitação. (Karlla, 25/12/2026: "a abertura parece falsa") (Karlla, 25/12/2026, escolheu "Preparar antes e abrir com som curto")
 - VOZ-71: IF a pessoa só cumprimentar, agradecer ou estiver em perigo THEN o app SHALL responder sem abertura.
 - VOZ-72: WHEN o som de um trecho começa THEN a tela SHALL destacar a linha dele, e WHILE ele toca as linhas SHALL avançar pela duração real do som. Antes do som, a linha SHALL aparecer só como a próxima. (Karlla, 25/12/2026: "a frase que mostra destacada na tela não é a que está sendo dita")
+- VOZ-73: WHILE a conversa por voz está aberta no Android THEN ela SHALL continuar com o app fora da tela e com o celular bloqueado, com um aviso fixo do sistema que tem "Pausar" e "Encerrar" e não mostra nada do que foi dito. (Karlla, 25/12/2026: "tem que permtir conversar ao sair do app e com a tela apagada/bloqueada")
+- VOZ-74: WHEN a pessoa sai da tela da conversa sem encerrar THEN o app SHALL manter a conversa e mostrar uma barra no topo das outras telas, que volta para ela ou a encerra. (Karlla, 25/12/2026: "mostra uma barra na parte de cima indicando que está nessa chamada mas não precisa finalizar")
+- VOZ-75: WHEN a pessoa envia uma mensagem escrita ou dita no chat durante a conversa por voz THEN o app SHALL pausar a voz, porque as duas usam o mesmo modelo e o mesmo microfone.
+- VOZ-76: IF ninguém falar por 3 minutos THEN o app SHALL pausar a conversa, e IF ela ficar em pausa por 10 minutos THEN o app SHALL encerrá-la.
 
 ### Dimensões implícitas
 
@@ -312,5 +316,9 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-70 | Edge Cases | Medido no celular | Implemented |
 | VOZ-71 | Edge Cases | Implementado, falta medir no celular | Implemented |
 | VOZ-72 | Edge Cases | Implementado, falta medir no celular | Implemented |
+| VOZ-73 | Edge Cases | Implementado, falta testar no celular | Implemented |
+| VOZ-74 | Edge Cases | Implementado, falta testar no celular | Implemented |
+| VOZ-75 | Edge Cases | Implementado, falta testar no celular | Implemented |
+| VOZ-76 | Edge Cases | Implementado, falta testar no celular | Implemented |
 
 **Coverage:** 67 no total, 67 em tarefas, 0 sem tarefa.

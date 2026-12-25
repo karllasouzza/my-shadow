@@ -12,7 +12,8 @@ import AudioStream from "@fugood/react-native-audio-pcm-stream";
 const FRAME_BYTES = (SAMPLE_RATE * 2 * FRAME_MS) / 1_000;
 /** Kept from before the voice was noticed, so the first syllable is not lost. */
 const LEAD_IN_FRAMES = 1_000 / FRAME_MS;
-const IDLE_FRAMES = 45_000 / FRAME_MS;
+/** As in a call, the person may think for a while before going on. */
+const IDLE_FRAMES = 180_000 / FRAME_MS;
 /** Android's MediaRecorder.AudioSource.VOICE_RECOGNITION. */
 const VOICE_RECOGNITION = 6;
 /** The one where Android takes the sound of the phone itself out. */

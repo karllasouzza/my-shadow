@@ -11,10 +11,13 @@ import {
   NOTICES,
   type VoicePhase,
 } from "@/features/voice/model/live-voice-session";
+import type { VoiceBlocker } from "@/features/voice/view-model/use-live-voice";
 import {
-  useLiveVoice,
-  type VoiceBlocker,
-} from "@/features/voice/view-model/use-live-voice";
+  endVoiceCall,
+  getVoiceCall,
+  openVoiceCall,
+  useVoiceCall,
+} from "@/features/voice/view-model/voice-call";
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { getCat } from "@/shared/profile";
 import { useValue } from "@legendapp/state/react";
@@ -30,7 +33,8 @@ import {
   Play,
   type LucideIcon,
 } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, ScrollView, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -39,6 +43,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+const KEEP_AWAKE_TAG = "live-voice";
 /** The whole face fits in the width up to this height. */
 const CAT_HEIGHT_PER_WIDTH = 1.35;
 /** The rest of the picture is for the name, above the ears. */
@@ -92,7 +97,7 @@ const BLOCKERS: Record<
   "microphone-denied": {
     title: "Preciso do microfone",
     message:
-      "Nesta conversa, ele só fica aberto enquanto esta tela está aberta.",
+      "Nesta conversa, ele fica aberto até você pausar ou encerrar, mesmo fora do app.",
     action: "Permitir microfone",
   },
   "microphone-blocked": {
@@ -183,35 +188,64 @@ export function LiveVoiceScreen() {
   }>();
   // Links can come from outside the app, so only known questions are accepted.
   const question = DAILY_QUESTIONS.find((known) => known === pergunta);
-  const voice = useLiveVoice({
-    conversationId: conversationId || null,
-    question,
-  });
-  const { state, blocker } = voice;
+  const { isActive, voice } = useVoiceCall();
+  const state = voice?.state ?? null;
+  const blocker = voice?.blocker ?? null;
   const textRef = useRef<ScrollView>(null);
 
   // Help has to be read at once, and without sound only the text is left
-  const isReplyWhole = !!voice.helpRisk || state?.notice === NOTICES.speech;
+  const isReplyWhole = !!voice?.helpRisk || state?.notice === NOTICES.speech;
 
-  const close = () => {
-    const id = voice.getConversationId();
+  useEffect(() => {
+    openVoiceCall({ conversationId: conversationId || null, question });
+    // Without it there is no conversation to go back to
+    return () => {
+      if (getVoiceCall().voice?.blocker) endVoiceCall();
+    };
+  }, [conversationId, question]);
+
+  const leave = useCallback(() => {
+    const { voice, options } = getVoiceCall();
+    const id = voice?.getConversationId() ?? options.conversationId;
     if (id) openConversation(id);
     else if (router.canGoBack()) router.back();
     else router.replace("/");
-  };
+  }, []);
+  const close = endVoiceCall;
+
+  // It can also end in the notice, with this screen open
+  const hasBegun = useRef(false);
+  useEffect(() => {
+    if (!isActive && hasBegun.current) leave();
+    hasBegun.current = isActive;
+  }, [isActive, leave]);
+
+  // The subtitles are for reading, so the screen does not turn off by itself
+  const isAwake =
+    state !== null &&
+    state.phase !== "paused" &&
+    !(voice?.isMuted && state.phase === "listening");
+  useEffect(() => {
+    if (!isAwake) return;
+    // Failing here only lets the screen turn off
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+    };
+  }, [isAwake]);
 
   const solveBlocker = () => {
     if (blocker === "text" || blocker === "voice") router.replace("/models");
     else if (blocker === "microphone-blocked") void Linking.openSettings();
-    else voice.retry();
+    else voice?.retry();
   };
 
   const isTalking = state?.phase === "thinking" || state?.phase === "speaking";
   /** Where the microphone hears the cat, only a touch can stop her. */
-  const needsTouch = isTalking && !voice.canTalkOver;
+  const needsTouch = isTalking && !voice?.canTalkOver;
 
   const act = () => {
-    if (!state) return;
+    if (!voice || !state) return;
     if (state.phase === "paused") voice.resume();
     else if (state.phase === "hearing") voice.finishTurn();
     else if (needsTouch) voice.interrupt();
@@ -225,12 +259,12 @@ export function LiveVoiceScreen() {
           ...PHASES[state.phase],
           message:
             state.notice ??
-            (voice.isMuted && state.phase !== "paused"
+            (voice?.isMuted && state.phase !== "paused"
               ? "Seu microfone está desligado. Ligue para eu ouvir você."
-              : state.phase === "speaking" && voice.canTalkOver
+              : state.phase === "speaking" && voice?.canTalkOver
                 ? "Para me interromper, é só falar."
                 : null),
-          ...(voice.isMuted &&
+          ...(voice?.isMuted &&
             state.phase === "listening" && { title: "Não estou ouvindo" }),
           ...(needsTouch && { action: "Interromper" }),
         }
@@ -258,7 +292,7 @@ export function LiveVoiceScreen() {
           className="w-full items-center justify-center"
           style={{ pointerEvents: "none" }}
         >
-          <VoiceHalo level={voice.level} />
+          {voice && <VoiceHalo level={voice.level} />}
           <CatPortrait
             mood={view.mood}
             height={Math.min(
@@ -287,12 +321,12 @@ export function LiveVoiceScreen() {
                 </Text>
               )}
             </View>
-            {voice.getConversationId() ? (
+            {voice?.getConversationId() ? (
               <Button
                 variant="ghost"
                 size="icon"
-                onPress={close}
-                accessibilityLabel="Ver por escrito"
+                onPress={leave}
+                accessibilityLabel="Ver por escrito, sem encerrar"
               >
                 <Icon
                   as={MessageCircle}
@@ -331,7 +365,7 @@ export function LiveVoiceScreen() {
                   <VoiceCaption lines={state.caption} />
                 )
               ) : null}
-              {voice.helpRisk && <HelpContacts risk={voice.helpRisk} />}
+              {voice?.helpRisk && <HelpContacts risk={voice.helpRisk} />}
             </ScrollView>
           )}
         </View>
@@ -344,7 +378,7 @@ export function LiveVoiceScreen() {
           </Button>
         )}
         <View className="flex-row justify-center">
-          {state && !blocker && (
+          {voice && state && !blocker && (
             <>
               <CallButton
                 icon={

@@ -40,6 +40,10 @@ import {
   type MicrophoneBlocker,
 } from "@/features/voice/service/microphone-access";
 import { createDraftReplies } from "@/features/voice/service/draft-replies";
+import {
+  keepCallAlive,
+  type LiveCall,
+} from "@/features/voice/service/live-call";
 import { createSpeaker, type Speaker } from "@/features/voice/service/speaker";
 import {
   completesSearch,
@@ -70,14 +74,12 @@ import {
   withProfile,
 } from "@/shared/profile";
 import { checkForHelp, type Risk } from "@/shared/safety";
-import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
 export type VoiceBlocker = MissingModel | MicrophoneBlocker;
 
-const KEEP_AWAKE_TAG = "live-voice";
 const ENGINE_POLL_MS = 200;
 
 /** The chat tab may still be writing an answer with the same engine. */
@@ -187,13 +189,21 @@ async function recordOpeners(
   }
 }
 
-interface LiveVoiceOptions {
+export interface LiveVoiceOptions {
   conversationId: string | null;
   /** What the cat asked in the widget that opened this conversation. */
   question?: string;
+  /** The person ended the conversation outside the app. */
+  onEnd: () => void;
 }
 
-export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
+export type LiveVoice = ReturnType<typeof useLiveVoice>;
+
+export function useLiveVoice({
+  conversationId,
+  question,
+  onEnd,
+}: LiveVoiceOptions) {
   const { create, addMessage, getMessages } = useConversation();
   const conversationRef = useRef(
     conversationId && chatState$.conversations.peek()?.[conversationId]
@@ -213,6 +223,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   const isMutedRef = useRef(false);
   const earsRef = useRef<ReturnType<typeof createEars> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  /** Null where the conversation cannot go on out of sight. */
+  const callRef = useRef<LiveCall | null>(null);
   /** Shows who to call while the last answer was help. */
   const [helpRisk, setHelpRisk] = useState<Risk | null>(null);
 
@@ -409,15 +421,31 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
 
   useEffect(() => {
     let active = true;
+    const endCall = () => {
+      callRef.current?.end();
+      callRef.current = null;
+    };
 
     const prepare = async () => {
       const microphoneProblem = await askForMicrophone();
       if (!active) return;
       if (microphoneProblem) return setBlocker(microphoneProblem);
 
+      // Before the models, because the person may leave while they open
+      const call = await keepCallAlive((action) => {
+        if (action === "end") onEnd();
+        else if (action === "pause") sessionRef.current?.suspend();
+        else sessionRef.current?.resume();
+      });
+      if (!active) return call?.end();
+      callRef.current = call;
+
       const models = await loadVoiceModels(() => active);
       if (!active || !models) return;
-      if ("missing" in models) return setBlocker(models.missing);
+      if ("missing" in models) {
+        endCall();
+        return setBlocker(models.missing);
+      }
 
       // The first answer does not wait for the whole conversation to be read
       const id = conversationRef.current;
@@ -476,7 +504,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         },
       });
       sessionRef.current = session;
-      if (AppState.currentState === "background") {
+      if (AppState.currentState === "background" && !call) {
         setState(session.getState());
       } else {
         session.start(
@@ -495,21 +523,28 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     };
 
     prepare().catch(() => {
-      if (active) setBlocker("load-failed");
+      if (!active) return;
+      endCall();
+      setBlocker("load-failed");
     });
 
     return () => {
       active = false;
       sessionRef.current?.pause();
       sessionRef.current = null;
+      endCall();
       void releaseSpeech();
     };
-  }, [attempt, draftReply, getMessages, level, question, reply]);
+  }, [attempt, draftReply, getMessages, level, onEnd, question, reply]);
 
-  // The microphone never stays open while the app is out of sight.
+  const isPaused = state?.phase === "paused";
+  useEffect(() => callRef.current?.setPaused(isPaused), [isPaused]);
+
+  // Without the notice of a call, the microphone never stays open out of sight.
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (status) => {
       const session = sessionRef.current;
+      if (callRef.current) return;
       // Paused by the person, the microphone is already off
       if (status === "background" && !session?.canGoOn) session?.pause();
     });
@@ -530,20 +565,6 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     return () => subscription.remove();
   }, [blocker, retry]);
 
-  // Waiting with the microphone off, the screen may turn off and pause it all
-  const awake =
-    state !== null &&
-    state.phase !== "paused" &&
-    !(isMuted && state.phase === "listening");
-  useEffect(() => {
-    if (!awake) return;
-    // Failing here only lets the screen turn off by itself.
-    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
-    return () => {
-      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
-    };
-  }, [awake]);
-
   return {
     state,
     blocker,
@@ -554,6 +575,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     getConversationId: useCallback(() => conversationRef.current, []),
     resume: useCallback(() => sessionRef.current?.resume(), []),
     pause: useCallback(() => sessionRef.current?.suspend(), []),
+    /** Frees the microphone and the text model for something else. */
+    stop: useCallback(() => sessionRef.current?.pause(), []),
     interrupt: useCallback(() => sessionRef.current?.interrupt(), []),
     setMuted: useCallback((value: boolean) => {
       const isPaused = sessionRef.current?.getState().phase === "paused";
