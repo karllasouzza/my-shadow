@@ -1,6 +1,7 @@
 import { nativeVoiceCall, type VoiceCallAction } from "@/modules/voice-call";
+import { CAT_IMAGES, type CatImage } from "@/components/cat/cat-images";
 import { getCat } from "@/shared/profile";
-import { AppRegistry, PermissionsAndroid, Platform } from "react-native";
+import { AppRegistry, Image, PermissionsAndroid, Platform } from "react-native";
 
 /** The same name is in VoiceCallService.kt. */
 const TASK = "VoiceCall";
@@ -66,3 +67,25 @@ export async function keepCallAlive(
   }
   return { setPaused: (isPaused) => native.setPaused(isPaused), end };
 }
+
+export interface CallWindow {
+  image: CatImage;
+  label: string;
+  isPaused: boolean;
+}
+
+/**
+ * What the cat shows in a small window when the person leaves the app. With null
+ * only the notice stays outside.
+ */
+export function setCallWindow(shown: CallWindow | null): void {
+  if (!shown) return nativeVoiceCall?.hideWindow();
+  const { image, label, isPaused } = shown;
+  const picture = Image.resolveAssetSource(
+    CAT_IMAGES[getCat().look][image] as number,
+  ).uri;
+  nativeVoiceCall?.showWindow(picture, label, isPaused);
+}
+
+/** Whether the phone can keep the conversation outside the app. */
+export const canLeaveApp = nativeVoiceCall !== null;

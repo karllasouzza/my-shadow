@@ -1,3 +1,7 @@
+import type { CatImage } from "@/components/cat/cat-images";
+import { setCallWindow } from "@/features/voice/service/live-call";
+import { isHeadphoneMode } from "@/features/voice/service/voice-choice";
+import { useValue } from "@legendapp/state/react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
@@ -34,6 +38,16 @@ const STATUS: Record<VoicePhase, string> = {
   paused: "Em pausa",
 };
 
+/** The still cat of the small window. */
+const PICTURES: Record<VoicePhase, CatImage> = {
+  listening: "portrait-listening",
+  hearing: "portrait-listening",
+  transcribing: "portrait-thinking",
+  thinking: "portrait-thinking",
+  speaking: "portrait-speaking",
+  paused: "portrait-asleep",
+};
+
 function statusOf(voice: LiveVoice | null): string {
   if (voice?.blocker) return "Toque para ver o que falta";
   const phase = voice?.state?.phase;
@@ -62,6 +76,22 @@ const RunningCall = memo(function RunningCall({
     const timer = setTimeout(endVoiceCall, FORGOTTEN_MS);
     return () => clearTimeout(timer);
   }, [isPaused]);
+
+  const phase = voice.blocker ? undefined : voice.state?.phase;
+  const label = statusOf(voice);
+  const hasWindow = !useValue(isHeadphoneMode);
+  useEffect(() => {
+    if (!phase || !hasWindow) return;
+    setCallWindow({
+      image: PICTURES[phase],
+      label,
+      isPaused: phase === "paused",
+    });
+  }, [hasWindow, label, phase]);
+  const isShown = !!phase && hasWindow;
+  useEffect(() => {
+    if (isShown) return () => setCallWindow(null);
+  }, [isShown]);
   return null;
 });
 

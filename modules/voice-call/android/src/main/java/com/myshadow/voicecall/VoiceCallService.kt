@@ -90,14 +90,9 @@ class VoiceCallService : HeadlessJsTaskService() {
       .setCategory(NotificationCompat.CATEGORY_CALL)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-      .addAction(0, getString(toggleLabel), actionIntent(toggle))
-      .addAction(0, getString(R.string.voice_call_end), actionIntent("end"))
+      .addAction(0, getString(toggleLabel), actionIntent(this, toggle))
+      .addAction(0, getString(R.string.voice_call_end), actionIntent(this, "end"))
       .build()
-  }
-
-  private fun actionIntent(action: String): PendingIntent {
-    val intent = Intent(this, VoiceCallService::class.java).putExtra(EXTRA_ACTION, action)
-    return PendingIntent.getService(this, action.hashCode(), intent, FLAGS)
   }
 
   companion object {
@@ -115,6 +110,12 @@ class VoiceCallService : HeadlessJsTaskService() {
 
     fun startIntent(context: Context, title: String): Intent =
       Intent(context, VoiceCallService::class.java).putExtra(EXTRA_TITLE, title)
+
+    /** For the buttons outside the app. */
+    fun actionIntent(context: Context, action: String): PendingIntent {
+      val intent = Intent(context, VoiceCallService::class.java).putExtra(EXTRA_ACTION, action)
+      return PendingIntent.getService(context, action.hashCode(), intent, FLAGS)
+    }
 
     fun setPaused(isPaused: Boolean) {
       current?.update(isPaused)

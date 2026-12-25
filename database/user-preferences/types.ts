@@ -6,6 +6,8 @@ export type UserPreferences = {
   backgroundColor: string;
   /** The voice of the cat in spoken conversations. */
   voice?: "feminina" | "masculina";
+  /** Outside the app, a voice conversation shows no window, only the notice. */
+  isHeadphoneMode?: boolean;
   /** The first questions were answered or skipped. The answers are not here. */
   hasBeenWelcomed?: boolean;
   /** Use it through shared/abilities, which also checks the Android access. */
