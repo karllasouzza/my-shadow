@@ -110,39 +110,39 @@ Na chamada, a Sombra só fala quando a pessoa fala. No silêncio ela fica muda, 
 
 | ID | Story | Status |
 | --- | --- | --- |
-| DES-01 | Desligamento | Pending |
-| DES-02 | Desligamento | Pending |
-| DES-03 | Desligamento | Pending |
-| DES-04 | Desligamento | Pending |
-| DES-05 | Desligamento | Pending |
-| DES-06 | Desligamento | Pending |
-| DES-07 | Desligamento | Pending |
-| DES-08 | Desligamento | Pending |
-| PRO-01 | Abertura | Pending |
-| PRO-02 | Abertura | Pending |
-| PRO-03 | Abertura | Pending |
-| PRO-04 | Abertura | Pending |
-| PRO-05 | Abertura | Pending |
-| PRO-06 | Abertura | Pending |
-| PRO-07 | Abertura | Pending |
-| PRO-10 | Pausas | Pending |
-| PRO-11 | Pausas | Pending |
-| PRO-12 | Pausas | Pending |
-| PRO-13 | Pausas | Pending |
-| PRO-14 | Pausas | Pending |
-| PRO-15 | Pausas | Pending |
-| PRO-16 | Pausas | Pending |
-| PRO-17 | Pausas | Pending |
-| PRO-18 | Pausas | Pending |
-| PRO-19 | Pausas | Pending |
-| PRO-20 | Pausas | Pending |
-| PRO-21 | Pausas | Pending |
-| PRO-22 | Pausas | Pending |
+| DES-01 | Desligamento | Implemented |
+| DES-02 | Desligamento | Implemented |
+| DES-03 | Desligamento | Implemented |
+| DES-04 | Desligamento | Implemented |
+| DES-05 | Desligamento | Implemented |
+| DES-06 | Desligamento | Implemented |
+| DES-07 | Desligamento | Implemented |
+| DES-08 | Desligamento | Implemented |
+| PRO-01 | Abertura | Implemented |
+| PRO-02 | Abertura | Implemented |
+| PRO-03 | Abertura | Implemented |
+| PRO-04 | Abertura | Implemented |
+| PRO-05 | Abertura | Implemented |
+| PRO-06 | Abertura | Implemented |
+| PRO-07 | Abertura | Implemented |
+| PRO-10 | Pausas | Implemented |
+| PRO-11 | Pausas | Implemented |
+| PRO-12 | Pausas | Implemented |
+| PRO-13 | Pausas | Implemented |
+| PRO-14 | Pausas | Implemented |
+| PRO-15 | Pausas | Implemented |
+| PRO-16 | Pausas | Implemented |
+| PRO-17 | Pausas | Implemented |
+| PRO-18 | Pausas | Implemented |
+| PRO-19 | Pausas | Implemented |
+| PRO-20 | Pausas | Implemented |
+| PRO-21 | Pausas | Implemented |
+| PRO-22 | Pausas | Implemented |
 
 ## Success Criteria
 
 - [ ] Os testes no celular da especificação passam.
-- [ ] O pico de memória sobe no máximo 50 MB, e o tempo de resposta não piora mais de 10%.
+- [x] O pico de memória sobe no máximo 50 MB, e o tempo de resposta não piora mais de 10%. Com o celular a 40–41 °C nas duas medições: pico de 1693 para 1676 MB, e primeira fala de 3703 para 3601 ms (`evidence/voice-before-hot.json` e `evidence/voice-after.json`).
 - [ ] Tom: a Karlla aprova às cegas pelo menos 36 de 40 frases do modelo. Abaixo disso, a pausa usa só as perguntas escritas à mão.
 
 ## Checks
