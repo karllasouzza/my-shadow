@@ -5,6 +5,8 @@ import {
   type Result,
 } from "@/shared/utils/app-error";
 
+import type { PageBlock } from "./utils/page-text";
+
 // ─── Branded Types ───
 export type ToolName = string & { readonly __brand: "ToolName" };
 
@@ -111,6 +113,8 @@ export interface FetchUrlOptions {
   readonly retryAttempts?: number;
   readonly headers?: Record<string, string>;
   readonly signal?: AbortSignal;
+  /** Any page can mention "captcha" in a script, and still bring its text. */
+  readonly isArticle?: boolean;
 }
 
 export interface FetchedPage {
@@ -159,6 +163,15 @@ export interface LinkInfo {
 }
 
 // ─── Web Search Types ───
+export interface WebPage {
+  /** Copied from the page, in order. */
+  readonly blocks: readonly PageBlock[];
+  /** When it was written or updated, if the page says. */
+  readonly date: number | null;
+  /** In Portuguese, recent if it has to be, and with what was asked. */
+  readonly isGoodMatch: boolean;
+}
+
 export interface SearchResult {
   readonly title: string;
   readonly url: string;
