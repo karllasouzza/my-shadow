@@ -81,6 +81,7 @@ mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
 }));
 mock.module("@/shared/memory", () => ({
   recall: () => ({ messages: [], memoryIds: [] }),
+  startWithPinned: (messages: unknown[]) => messages,
 }));
 mock.module("@/features/voice/service/transcriber", () => ({
   transcribeTurn: async () => "Oi",

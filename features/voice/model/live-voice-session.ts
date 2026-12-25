@@ -54,6 +54,8 @@ export interface VoiceSessionDeps {
     onText: (text: string) => void,
     onWait: (opener: string) => void,
   ) => Promise<ReplyResult>;
+  /** The person is still talking, and what they said can already be read. */
+  readAhead?: (text: string) => void;
   /** The person may be done with `text`, so its answer can begin in silence. */
   draftReply?: (text: string) => void;
   /** They were not done, or the conversation stopped. */
@@ -399,6 +401,7 @@ export class LiveVoiceSession {
           const { heard, reply } = this.state;
           before = { heard, reply, ...before };
           this.update({ heard: text, reply: "" });
+          if (!this.isTalking) this.deps.readAhead?.(this.joinToLast(text));
         },
       });
     } catch {

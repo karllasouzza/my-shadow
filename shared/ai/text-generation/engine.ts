@@ -179,17 +179,26 @@ export class TextEngine {
     });
   }
 
-  /** Reads a conversation before its next message, as when a screen opens. */
+  /**
+   * Reads a conversation before its next message, as when a screen opens. When
+   * it ends with the person, that message may still be growing.
+   */
   async prepareConversation(
     history: readonly Message[],
     options: Pick<GenerateOptions, "conversationId" | "enableThinking">,
   ): Promise<void> {
+    const isGrowing = history.at(-1)?.role === "user";
     await this.exclusive(async () => {
       const { context, config } = this.state;
       if (!context || !config || this.generation) return;
+      // It would take out of the cache what is read here
+      clearTimeout(this.idleTimer);
       const { conversationId } = options;
       await this.switchConversation(context, conversationId, config.n_ctx!);
-      await this.prepare([...history, NEXT_USER_MESSAGE], options);
+      await this.prepare(
+        isGrowing ? history : [...history, NEXT_USER_MESSAGE],
+        options,
+      );
     });
   }
 

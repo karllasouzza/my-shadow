@@ -490,6 +490,7 @@ async function speakTurn(
   };
   const drafts = createDraftReplies<Awaited<ReturnType<typeof write>>>(speaker);
   let hasDraft = false;
+  let isReading = false;
   let timings: CompletionTimings | null = null;
   const withMessage = (content: string): Message[] => [
     ...conversation.history,
@@ -498,6 +499,17 @@ async function speakTurn(
   const session = new LiveVoiceSession({
     listen: ears.listen,
     transcribe: ears.understand,
+    readAhead: (heard) => {
+      if (isStory || isReading || engine.getState().isGenerating) return;
+      isReading = true;
+      engine
+        .prepareConversation(toVoiceMessages(withMessage(heard) as never), {
+          conversationId: voiceCacheId(conversation.id),
+          enableThinking: false,
+        })
+        .catch(() => {})
+        .finally(() => (isReading = false));
+    },
     draftReply: (heard) => {
       if (isStory) return;
       hasDraft = true;
