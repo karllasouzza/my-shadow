@@ -1,5 +1,8 @@
+import { nudgeCounts } from "@/features/voice/service/topics";
 import {
+  bringsUpTopics,
   getVoice,
+  setBringsUpTopics,
   setVoice,
   VOICES,
 } from "@/features/voice/service/voice-choice";
@@ -15,6 +18,8 @@ import { useCallback, useState } from "react";
 export function VoiceSettingsScreen() {
   const router = useRouter();
   const selected = useValue(getVoice);
+  const isBringingUp = useValue(bringsUpTopics);
+  const nudges = useValue(nudgeCounts);
   const [isDownloaded, setIsDownloaded] = useState(isVoicePackDownloaded);
 
   useFocusEffect(
@@ -32,6 +37,9 @@ export function VoiceSettingsScreen() {
       voices={VOICES}
       selected={selected}
       onSelect={setVoice}
+      bringsUpTopics={isBringingUp}
+      onBringUpTopics={setBringsUpTopics}
+      nudges={nudges ?? null}
       playSample={(voice) => {
         getVoiceCall().voice?.stop();
         return playSample(voice);

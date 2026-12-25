@@ -1,8 +1,8 @@
 import chatState$ from "@/database/chat";
 import { ChatConversation, ChatMessage } from "@/database/chat/types";
 import {
-    autoGenerateTitle,
-    createChatConversation,
+  autoGenerateTitle,
+  createChatConversation,
 } from "@/features/chat/model/chat-conversation";
 import { aiDebug } from "@/shared/ai/log";
 
@@ -161,15 +161,12 @@ export function useConversation() {
         (message) => message.role === "user",
       );
 
-      const lastAssistantIdx = conv.messages.findLastIndex(
-        (message, index) => message.role === "assistant" && index > lastUserIdx,
-      );
-
-      if (lastAssistantIdx <= lastUserIdx) return prev;
-
+      // After the answer, the cat may have brought something up
       const newMessages = conv.messages.filter(
-        (_, index) => index !== lastAssistantIdx,
+        ({ role }, index) => index < lastUserIdx || role !== "assistant",
       );
+
+      if (newMessages.length === conv.messages.length) return prev;
 
       const lastMessage = newMessages[newMessages.length - 1];
       const updatedConversation: ChatConversation = {

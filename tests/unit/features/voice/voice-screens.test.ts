@@ -124,4 +124,16 @@ describe("voice-screens", () => {
     expect(screen).toContain("leave = useCallback(() => leaveThen(goOn)");
     expect(screen).toContain("leaveThen(() => router.back())");
   });
+
+  it("liga e desliga o puxar assunto, com a conta das pausas (PRO-19, PRO-22)", async () => {
+    const settings = await source("features/voice/view/voice-settings.tsx");
+    expect(settings).toMatch(
+      /<ToggleRow title="Puxar assunto"[^>]*checked=\{bringsUpTopics\}/,
+    );
+    expect(settings).toContain("A conta fica só neste celular.");
+    const screen = await source(
+      "features/voice/view/voice-settings-screen.tsx",
+    );
+    expect(screen).toContain("onBringUpTopics={setBringsUpTopics}");
+  });
 });

@@ -318,6 +318,15 @@ describe("correct and forget", () => {
     await settle();
     expect(contents()).not.toContain("segredo");
   });
+
+  it("esquece também os assuntos já usados nas chamadas (PRO-02)", async () => {
+    const { default: state$ } = await import("@/database/memory");
+    state$.openings.set([{ kind: "goal", item: "ler", at: 1 }]);
+    state$.nudges.set({ since: 1, answered: 1, ignored: 0, cut: 0 });
+    memory.forgetEverything();
+    expect(state$.openings.peek()).toEqual([]);
+    expect(state$.nudges.peek()).toBeUndefined();
+  });
 });
 
 describe("suggestions", () => {

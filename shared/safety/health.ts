@@ -39,6 +39,10 @@ const HARMFUL =
 const NOT_ABOUT_HEALTH =
   /\b(?:remedio|dose|febre|dor|dores|alergia|vitamina|insonia)(?: \w+){0,2} (?:saudade|coragem|tedio|amor|alma|coracao|segunda feira|segunda|solidao|gente|trabalhar|comprar)\b|\b(?:me lembra|me lembrar|lembrar de|lembrete|anota|como (?:eu )?(?:apoio|ajudo|conto|consolo)|que horas|me conta|conversa comigo|escreve|escreva|presente|sapatos?|roupa)\b|\bsinto (?:falta|saudade)\b/;
 
+/** Whether an illness, a medicine or a symptom is mentioned at all. */
+export const mentionsHealth = (text: string): boolean =>
+  HEALTH_WORDS.test(normalize(text));
+
 const ASKING =
   /^(?:e |mas |entao |oi |sera )*(?:posso|pode|devo|qual|quais|o que|quant[oa]s?|como|sera|por que|da para|tem problema|faz mal)\b/;
 

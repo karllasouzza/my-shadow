@@ -120,4 +120,14 @@ describe("checkForHelp", () => {
       ])?.risk,
     ).toBe("life");
   });
+
+  test("o que o gato puxa depois não encerra a ajuda (PRO-04)", () => {
+    const talk = [
+      user("Eu quero morrer"),
+      help(),
+      { ...answer("Como foi o dia?"), isProactive: true },
+      user("não adianta"),
+    ];
+    expect(checkForHelp(talk)).not.toBeNull();
+  });
 });

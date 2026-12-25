@@ -8,6 +8,8 @@ export type UserPreferences = {
   voice?: "feminina" | "masculina";
   /** Outside the app, a voice conversation shows no window, only the notice. */
   isHeadphoneMode?: boolean;
+  /** The cat opens the calls and talks in the pauses. On without a choice. */
+  bringsUpTopics?: boolean;
   /** The first questions were answered or skipped. The answers are not here. */
   hasBeenWelcomed?: boolean;
   /** Use it through shared/abilities, which also checks the Android access. */

@@ -6,11 +6,7 @@ import type {
 } from "@/database/memory/types";
 import { generateUUID } from "@/shared/random-id";
 import { batch } from "@legendapp/state";
-import {
-  estimateTokens,
-  MAX_PINNED_TOKENS,
-  memoryLine,
-} from "./prompt-text";
+import { estimateTokens, MAX_PINNED_TOKENS, memoryLine } from "./prompt-text";
 import { clearSearchCache } from "./search";
 import { fingerprint, normalize } from "./text";
 
@@ -118,6 +114,8 @@ export function forgetEverything(): void {
     memoryState$.items.set({});
     memoryState$.suggestions.set({});
     memoryState$.refused.set([]);
+    memoryState$.openings.set([]);
+    memoryState$.nudges.set(undefined);
   });
   clearSearchCache();
   notifyForgotten(memories);

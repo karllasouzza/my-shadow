@@ -18,6 +18,8 @@ export interface ChatMessage {
   documentIds?: string[];
   /** The app answered with help, and not the model. */
   helpRisk?: Risk;
+  /** The cat brought it up in a call. It answers nothing. */
+  isProactive?: boolean;
   createdAt: string;
   updatedAt?: string;
   _isStreaming?: boolean;

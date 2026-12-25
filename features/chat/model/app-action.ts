@@ -52,6 +52,7 @@ interface ActionOptions {
 interface Message {
   role: string;
   content: string;
+  isProactive?: boolean;
 }
 
 /** The model does better with little text. */
@@ -457,7 +458,9 @@ function runDocumentRequest(
         "Anotado, com as suas palavras.",
       );
     case "save_last_answer": {
-      const last = messages.findLast(({ role }) => role === "assistant");
+      const last = messages.findLast(
+        ({ role, isProactive }) => role === "assistant" && !isProactive,
+      );
       if (!last?.content.trim()) {
         return answer("Ainda não há uma resposta minha para guardar.");
       }
