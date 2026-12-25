@@ -191,3 +191,15 @@ describe("soundsFinished", () => {
     expect(soundsFinished(text)).toBe(false);
   });
 });
+
+it("ouve inteira uma voz baixa, como a da gravação sem eco", () => {
+  const detector = new TurnDetector();
+  const room = Array<number>(10).fill(0.0008);
+  const voice = [
+    0.011, 0.009, 0.0045, 0.013, 0.01, 0.0095, 0.0055, 0.008, 0.0035, 0.007,
+    0.009, 0.0036, 0.008, 0.0045, 0.0085, 0.006,
+  ];
+  const events = [...room, ...voice].map((level) => detector.push(level));
+  expect(events.indexOf("speech-start")).toBe(11);
+  expect(events).not.toContain("speech-end");
+});

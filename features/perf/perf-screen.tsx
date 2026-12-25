@@ -8,7 +8,12 @@ import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { runChecks, runReopened, runSession, type Emit } from "./scenarios";
-import { runStories, runTalkOver, runVoice } from "./voice-scenarios";
+import {
+  runRecordings,
+  runStories,
+  runTalkOver,
+  runVoice,
+} from "./voice-scenarios";
 
 const PAUSE_MS = 3000;
 
@@ -49,6 +54,7 @@ export function PerfScreen() {
         | "voice"
         | "stories"
         | "over"
+        | "recordings"
         | "import";
       model: string;
       folder?: string;
@@ -89,7 +95,12 @@ export function PerfScreen() {
 
       const pause = () =>
         new Promise<void>((resolve) => setTimeout(resolve, PAUSE_MS));
-      if (step === "voice" || step === "stories" || step === "over") {
+      if (
+        step === "voice" ||
+        step === "stories" ||
+        step === "over" ||
+        step === "recordings"
+      ) {
         const voiceRun = {
           engine,
           emit,
@@ -98,6 +109,8 @@ export function PerfScreen() {
           pause,
         };
         if (step === "over") await runTalkOver(voiceRun, Number(minutes));
+        else if (step === "recordings")
+          await runRecordings(voiceRun, setStatus);
         else await (step === "voice" ? runVoice : runStories)(voiceRun);
       } else {
         const tools = [webSearchDefinition];
@@ -121,7 +134,7 @@ export function PerfScreen() {
           />
         </View>
       )}
-      <Text>{status}</Text>
+      <Text className="text-2xl">{status}</Text>
     </View>
   );
 }
