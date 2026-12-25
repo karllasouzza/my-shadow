@@ -18,6 +18,11 @@ import {
 } from "@/features/chat/utils/export-conversation";
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { useVoiceCallBarHeight } from "@/features/voice/view/voice-call-host";
+import { useVoiceCall } from "@/features/voice/view-model/voice-call";
+import {
+  CALL_ACTIVITIES,
+  spokenMessages,
+} from "@/features/chat/model/spoken-messages";
 import { useChat } from "@/features/chat/view-model/use-chat";
 import { observer } from "@legendapp/state/react";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -111,7 +116,21 @@ const ChatScreenInner = observer(function ChatScreenInner() {
     startVoiceConversation(chat.conversationId);
   }, [chat]);
 
-  const { conversationId: openId, isGenerating } = chat;
+  const { conversationId: openId, isGenerating, initChat } = chat;
+
+  const { isActive: isInCall, voice } = useVoiceCall();
+  const callId = (isInCall && voice?.getConversationId()) || null;
+  const lastCallId = useRef(callId);
+  useEffect(() => {
+    // The first words of a call that began here create the conversation
+    if (callId && !lastCallId.current && !openId) void initChat(callId);
+    lastCallId.current = callId;
+  }, [callId, initChat, openId]);
+
+  const call = callId === openId ? (voice?.state ?? null) : null;
+  const spoken =
+    call && !isGenerating ? spokenMessages(chat.displayMessages, call) : [];
+  const hasContent = chat.hasContent || spoken.length > 0;
   // While an answer is being written, the file would come out without it.
   const canExport =
     canExportConversations && chat.hasContent && openId && !isGenerating;
@@ -146,7 +165,15 @@ const ChatScreenInner = observer(function ChatScreenInner() {
         <ContextNotice cutMessages={chat.cutMessages} />
 
         {/* Messages List (extracted) */}
-        <MessagesList chat={chat} onChooseModel={openOptions} />
+        <MessagesList
+          chat={{
+            ...chat,
+            displayMessages: [...chat.displayMessages, ...spoken],
+            hasContent,
+            isGenerating: isGenerating || call !== null,
+          }}
+          onChooseModel={openOptions}
+        />
 
         {/* Chat Bottom Bar */}
         <ChatBottomBar
@@ -160,7 +187,8 @@ const ChatScreenInner = observer(function ChatScreenInner() {
           isGenerating={chat.isGenerating}
           isModelReady={chat.isModelReady}
           isModelLoading={chat.isModelLoading}
-          hasContent={chat.hasContent}
+          hasContent={hasContent}
+          callActivity={call ? CALL_ACTIVITIES[call.phase] : undefined}
           answerActivity={answerActivity(chat.streamingMessage)}
           onVoiceConversation={handleVoiceConversation}
         />
