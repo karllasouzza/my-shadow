@@ -13,7 +13,7 @@ import {
   WITH_YARN,
   type CatCamera,
 } from "./cat-framing";
-import { CAT_IMAGES, type CatImage } from "./cat-images";
+import { CAT_IMAGE_CACHE, CAT_IMAGES, type CatImage } from "./cat-images";
 import type { CatState } from "./cat-stage";
 
 const MOODS = {
@@ -87,6 +87,7 @@ export function CatPortrait({
   return (
     <View style={{ width: "100%", height }}>
       <Image
+        {...CAT_IMAGE_CACHE}
         source={CAT_IMAGES[look][image]}
         style={{ width: "100%", height: "100%", opacity: isMoving ? 0 : 1 }}
         contentFit="cover"

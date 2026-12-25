@@ -5,7 +5,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { CatCanvas } from "./cat-canvas";
 import { FULL_BODY, FULL_BODY_FRAME } from "./cat-framing";
-import { CAT_IMAGES, type CatImage } from "./cat-images";
+import { CAT_IMAGE_CACHE, CAT_IMAGES, type CatImage } from "./cat-images";
 import type { CatState } from "./cat-stage";
 
 interface Still {
@@ -134,6 +134,7 @@ export function CatFigure({
     >
       {shown && (
         <Image
+          {...CAT_IMAGE_CACHE}
           source={CAT_IMAGES[look][shown.image]}
           style={{
             position: "absolute",
