@@ -2,6 +2,7 @@ import { isAbilityOn } from "@/shared/abilities";
 import { answerFromProfile, calledAsSombra } from "@/shared/profile";
 import { keywords, normalize } from "@/shared/memory/text";
 import type { ToolResultForEngine } from "@/shared/ai/text-generation";
+import type { WebPage } from "@/shared/ai/tools";
 import {
   appendToDocument,
   areDocumentsAvailable,
@@ -222,6 +223,8 @@ interface WebResult {
 }
 
 const MAX_WEB_RESULTS = 3;
+/** The next ones are only opened when the first do not answer. */
+const MAX_OPENED = 6;
 const MAX_SNIPPET_CHARS = 200;
 
 /** Without the characters that would break the link in Markdown. */
@@ -232,6 +235,54 @@ const asSource = (result: WebResult): string => {
   const text = result.snippet.replace(/\s+/g, " ");
   return `- ${asLink(result)}: ${text.length > MAX_SNIPPET_CHARS ? `${text.slice(0, MAX_SNIPPET_CHARS)}…` : text}`;
 };
+
+/** What could turn into a link or formatting written by the page. */
+const withoutMarkdown = (text: string): string =>
+  text
+    .replace(/[*_`~<>[\]\\]/g, "")
+    .replace(/^\s*(?:#+|[-+•–]|\d+[.)])\s+/, "")
+    .trim();
+
+function asCopy(blocks: WebPage["blocks"]): string {
+  let text = "";
+  let last = "";
+  for (const { kind, text: written } of blocks) {
+    const line = withoutMarkdown(written);
+    if (!line) continue;
+    text += kind === "item" && last === "item" ? "\n" : "\n\n";
+    text +=
+      kind === "heading" ? `**${line}**` : kind === "item" ? `- ${line}` : line;
+    last = kind;
+  }
+  return text.trim();
+}
+
+/** Opens three at a time, and keeps the first that answers the request. */
+async function openBest(
+  results: readonly WebResult[],
+  query: string,
+  signal?: AbortSignal,
+): Promise<{ result: WebResult; page: WebPage } | null> {
+  let first = null;
+  for (let from = 0; from < results.length; from += MAX_WEB_RESULTS) {
+    if (signal?.aborted) break;
+    const group = results.slice(from, from + MAX_WEB_RESULTS);
+    const pages = group.map(async (result) => {
+      const read = await runChatTool(
+        "read_page",
+        { url: result.url, about: query },
+        signal,
+      );
+      return read.success ? { result, page: read.data as WebPage } : null;
+    });
+    for (const opening of pages) {
+      const opened = await opening;
+      if (opened?.page.isGoodMatch) return opened;
+      first ??= opened;
+    }
+  }
+  return first;
+}
 
 /**
  * The model stays out of this one: asked for a summary, it told what is not in
@@ -261,13 +312,29 @@ async function searchWeb(
   }
   const results = (result.data as { results: WebResult[] }).results.slice(
     0,
-    MAX_WEB_RESULTS,
+    MAX_OPENED,
   );
   if (results.length === 0) {
     return answer(`Pesquisei “${query}” e não achei nada.`);
   }
+  const best = await openBest(results, query, signal);
+  if (!best) {
+    return answer(
+      `Não consegui abrir os sites, mas o DuckDuckGo mostrou isto sobre “${query}”:\n\n${results.slice(0, MAX_WEB_RESULTS).map(asSource).join("\n")}`,
+    );
+  }
+  const others = results
+    .filter((result) => result !== best.result)
+    .slice(0, MAX_WEB_RESULTS - 1);
+  const { blocks, date } = best.page;
+  const when = date
+    ? ` Página de ${new Date(date).toLocaleDateString("pt-BR")}.`
+    : "";
+  const more = others.length
+    ? `\n\nOutros sites:\n\n${others.map(asSource).join("\n")}`
+    : "";
   return answer(
-    `O que achei no DuckDuckGo sobre “${query}”:\n\n${results.map(asSource).join("\n")}`,
+    `Achei isto em ${asLink(best.result)}, copiado do site.${when}\n\n${asCopy(blocks)}${more}`,
   );
 }
 

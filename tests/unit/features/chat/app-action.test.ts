@@ -16,7 +16,13 @@ mock.module("@/shared/random-id", () => ({
 }));
 
 let toolResult: unknown;
-const runChatTool = mock(async (_name: string, _params: unknown) => toolResult);
+/** What each address answers. The others do not open. */
+let pages: Record<string, unknown> = {};
+const runChatTool = mock(async (name: string, params: unknown) =>
+  name === "read_page"
+    ? (pages[(params as { url: string }).url] ?? { success: false })
+    : toolResult,
+);
 mock.module("@/features/chat/model/chat-tools", () => ({
   canReadFiles: true,
   runChatTool,
@@ -43,6 +49,7 @@ function create(title: string, text: string) {
 beforeEach(() => {
   for (const { id } of docs.listDocuments()) docs.deleteDocument(id);
   runChatTool.mockClear();
+  pages = {};
 });
 
 test("uma conversa comum segue para o modelo", async () => {
@@ -246,13 +253,40 @@ describe("internet", () => {
     toolResult = { success: true, data: { results: [RESULT] } };
     expect(await ask("Briguei com a Ana. Pesquisa o preço do dólar.")).toEqual({
       kind: "answer",
-      text: "O que achei no DuckDuckGo sobre “o preço do dólar”:\n\n- [Dólar hoje](https://exemplo.com/a%281%29): Fechou a R$ 5,42.",
+      text: "Não consegui abrir os sites, mas o DuckDuckGo mostrou isto sobre “o preço do dólar”:\n\n- [Dólar hoje](https://exemplo.com/a%281%29): Fechou a R$ 5,42.",
     });
-    expect(runChatTool).toHaveBeenCalledTimes(1);
-    expect(runChatTool.mock.calls[0].slice(0, 2)).toEqual([
-      "web_search",
-      { query: "o preço do dólar" },
+    expect(runChatTool.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ["web_search", { query: "o preço do dólar" }],
+      ["read_page", { url: RESULT.url, about: "o preço do dólar" }],
     ]);
+  });
+
+  test("mostra o texto do primeiro site que fala do assunto", async () => {
+    const result = (name: string) => ({
+      title: name,
+      url: `https://${name}.com`,
+      snippet: `Trecho ${name}`,
+    });
+    toolResult = {
+      success: true,
+      data: { results: ["um", "dois", "tres", "quatro"].map(result) },
+    };
+    const page = (isGoodMatch: boolean, blocks: unknown[]) => ({
+      success: true,
+      data: { isGoodMatch, blocks, date: null },
+    });
+    pages["https://um.com"] = page(false, [
+      { kind: "paragraph", text: "Assine o jornal." },
+    ]);
+    pages["https://dois.com"] = page(true, [
+      { kind: "heading", text: "Ingredientes" },
+      { kind: "item", text: "500 g de polvilho" },
+      { kind: "item", text: "- 2 ovos [veja](https://mau.com)" },
+      { kind: "paragraph", text: "Asse por 30 minutos." },
+    ]);
+    expect(await answerTo("pesquisa receita de pão de queijo")).toBe(
+      "Achei isto em [dois](https://dois.com), copiado do site.\n\n**Ingredientes**\n\n- 500 g de polvilho\n- 2 ovos veja(https://mau.com)\n\nAsse por 30 minutos.\n\nOutros sites:\n\n- [um](https://um.com): Trecho um\n- [tres](https://tres.com): Trecho tres",
+    );
   });
 
   test("desligada, nada sai do celular", async () => {
