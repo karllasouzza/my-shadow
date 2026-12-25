@@ -8,6 +8,7 @@ import { ConversationErrorState } from "@/features/chat/components/conversation-
 import { EmptyState } from "@/features/chat/components/empty-state";
 import { ScrollToBottomButton } from "@/features/chat/components/scroll-to-bottom-button";
 import { StreamingBubble } from "@/features/chat/components/streaming-bubble";
+import { HEARD_ID } from "@/features/chat/model/spoken-messages";
 import { openConversations } from "@/features/chat/navigation";
 import { UserBubble } from "@/features/chat/components/user-bubble";
 import { LegendList } from "@legendapp/list";
@@ -147,7 +148,8 @@ export const MessagesList = observer(function MessagesList({
           ) : msg.role === "user" ? (
             <UserBubble
               message={msg}
-              conversationId={chat.conversationId}
+              // Without it there is nothing to remember yet
+              conversationId={msg.id === HEARD_ID ? null : chat.conversationId}
               onRetry={() => chat.retryLastUserMessage?.()}
             />
           ) : (

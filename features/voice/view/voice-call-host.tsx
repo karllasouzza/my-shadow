@@ -1,5 +1,10 @@
-import type { CatImage } from "@/components/cat/cat-images";
-import { setCallWindow } from "@/features/voice/service/live-call";
+import { CatsCovered } from "@/components/cat/cat-canvas";
+import { CatPortrait } from "@/components/cat/cat-portrait";
+import { PHASE_MOODS } from "@/features/voice/view/phase-moods";
+import {
+  setCallWindow,
+  useIsCallWindowOpen,
+} from "@/features/voice/service/live-call";
 import { isHeadphoneMode } from "@/features/voice/service/voice-choice";
 import { useValue } from "@legendapp/state/react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +23,7 @@ import {
 } from "@/features/voice/view-model/voice-call";
 import { router, usePathname } from "expo-router";
 import { AudioLines, PhoneOff } from "lucide-react-native";
-import { memo, useEffect, type ReactNode } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import {
   SafeAreaInsetsContext,
@@ -36,16 +41,6 @@ const STATUS: Record<VoicePhase, string> = {
   thinking: "Pensando",
   speaking: "Falando",
   paused: "Em pausa",
-};
-
-/** The still cat of the small window. */
-const PICTURES: Record<VoicePhase, CatImage> = {
-  listening: "portrait-listening",
-  hearing: "portrait-listening",
-  transcribing: "portrait-thinking",
-  thinking: "portrait-thinking",
-  speaking: "portrait-speaking",
-  paused: "portrait-asleep",
 };
 
 function statusOf(voice: LiveVoice | null): string {
@@ -78,16 +73,11 @@ const RunningCall = memo(function RunningCall({
   }, [isPaused]);
 
   const phase = voice.blocker ? undefined : voice.state?.phase;
-  const label = statusOf(voice);
   const hasWindow = !useValue(isHeadphoneMode);
   useEffect(() => {
     if (!phase || !hasWindow) return;
-    setCallWindow({
-      image: PICTURES[phase],
-      label,
-      isPaused: phase === "paused",
-    });
-  }, [hasWindow, label, phase]);
+    setCallWindow({ isPaused: phase === "paused" });
+  }, [hasWindow, phase]);
   const isShown = !!phase && hasWindow;
   useEffect(() => {
     if (isShown) return () => setCallWindow(null);
@@ -139,6 +129,31 @@ function VoiceCallBar() {
   );
 }
 
+/** All that shows while the app is a small window over the others. */
+function CallWindow() {
+  const { voice } = useVoiceCall();
+  const [height, setHeight] = useState(0);
+  const phase = voice?.state?.phase;
+  return (
+    <View
+      className="absolute inset-0 justify-end bg-wall"
+      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+    >
+      <CatPortrait
+        mood={phase ? PHASE_MOODS[phase] : "calm"}
+        height={height}
+        isFloating
+      />
+      <Text
+        className="absolute bottom-0 w-full bg-black/70 py-1 text-center text-xs font-semibold text-white"
+        numberOfLines={1}
+      >
+        {statusOf(voice)}
+      </Text>
+    </View>
+  );
+}
+
 /**
  * Keeps the voice conversation going over all the screens, with a bar on top of
  * those that are not its own.
@@ -147,6 +162,7 @@ export function VoiceCallHost({ children }: { children: ReactNode }) {
   const { isActive, key, options } = useVoiceCall();
   const isBarVisible = useIsBarVisible();
   const insets = useSafeAreaInsets();
+  const isWindow = useIsCallWindowOpen();
   return (
     <View className="flex-1">
       {isActive && <RunningCall key={key} callKey={key} options={options} />}
@@ -158,8 +174,11 @@ export function VoiceCallHost({ children }: { children: ReactNode }) {
       <SafeAreaInsetsContext.Provider
         value={isBarVisible ? { ...insets, top: 0 } : insets}
       >
-        <View className="flex-1">{children}</View>
+        <CatsCovered.Provider value={isWindow}>
+          <View className="flex-1">{children}</View>
+        </CatsCovered.Provider>
       </SafeAreaInsetsContext.Provider>
+      {isWindow && <CallWindow />}
     </View>
   );
 }

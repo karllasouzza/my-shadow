@@ -2,7 +2,7 @@ import { useUserPreferences } from "@/context/user-preferences/context";
 import type { CatLook } from "@/shared/profile";
 import { useIsFocused } from "expo-router";
 import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { PixelRatio, View, type LayoutChangeEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import type { CatCamera } from "./cat-framing";
@@ -73,9 +73,11 @@ function Canvas({
   }, [onVisibleChange]);
 
   const fail = (error: unknown) => {
+    // Closing in the middle of the opening is not a problem of the phone
+    if (!isMounted.current) return;
     console.warn("[cat] Staying with the still image:", error);
     isBroken = true;
-    if (isMounted.current) onFail();
+    onFail();
   };
 
   const play = (created: CatStage) => {
@@ -140,12 +142,28 @@ function Canvas({
   );
 }
 
+/** True where something covers the cats, which then stop. */
+export const CatsCovered = createContext(false);
+
 /**
  * The animated cat, filling its parent. It draws only while its screen is in
  * front, and draws nothing if the person asked the phone for less motion.
  */
 export function CatCanvas(props: CatCanvasProps) {
   const isFocused = useIsFocused();
+  const isCovered = useContext(CatsCovered);
+  return <MeasuredCanvas {...props} isShown={isFocused && !isCovered} />;
+}
+
+/** The same, for what is over all the screens and in none of them. */
+export const FloatingCatCanvas = (props: CatCanvasProps) => (
+  <MeasuredCanvas {...props} isShown />
+);
+
+function MeasuredCanvas({
+  isShown,
+  ...props
+}: CatCanvasProps & { isShown: boolean }) {
   const isMotionReduced = useReducedMotion();
   const [size, setSize] = useState<Size | null>(null);
   const [hasFailed, setHasFailed] = useState(isBroken);
@@ -170,7 +188,7 @@ export function CatCanvas(props: CatCanvasProps) {
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
-      {size && isFocused && (
+      {size && isShown && (
         <Canvas
           // A drawing area cannot change size after it opens.
           key={`${size.width}x${size.height}`}

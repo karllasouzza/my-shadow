@@ -11,11 +11,11 @@ class VoiceCallModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
-  private val window = CallWindow()
+  private val window = CallWindow { sendEvent("onWindowChange", mapOf("isOpen" to it)) }
 
   override fun definition() = ModuleDefinition {
     Name("VoiceCall")
-    Events("onAction")
+    Events("onAction", "onWindowChange")
 
     OnCreate { VoiceCallService.onAction = { sendEvent("onAction", mapOf("action" to it)) } }
     OnUserLeavesActivity { window.onLeaving() }
@@ -33,9 +33,7 @@ class VoiceCallModule : Module() {
     Function("setPaused") { isPaused: Boolean -> VoiceCallService.setPaused(isPaused) }
     Function("stop") { stop(context) }
 
-    Function("showWindow") { picture: String, label: String, isPaused: Boolean ->
-      onScreen { window.show(it, CallWindow.Content(picture, label, isPaused)) }
-    }
+    Function("showWindow") { isPaused: Boolean -> onScreen { window.show(it, isPaused) } }
     Function("hideWindow") { onScreen { window.hide(it) } }
   }
 

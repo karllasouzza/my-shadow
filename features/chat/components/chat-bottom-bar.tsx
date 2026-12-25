@@ -32,6 +32,8 @@ interface ChatBottomBarProps {
 
   /** What the answer being written is doing now. */
   answerActivity?: ChatActivity;
+  /** What the cat does in a voice conversation about this same chat. */
+  callActivity?: ChatActivity;
   /** Opens the live voice conversation. */
   onVoiceConversation: () => void;
 
@@ -56,6 +58,7 @@ function ChatBottomBar({
 
   isModelLoading,
   answerActivity,
+  callActivity,
   onVoiceConversation,
 
   voiceInput: voiceInputProp,
@@ -102,9 +105,7 @@ function ChatBottomBar({
     ? (answerActivity ?? "thinking")
     : isRecording
       ? "listening"
-      : value
-        ? "reading"
-        : "resting";
+      : (callActivity ?? (value ? "reading" : "resting"));
 
   return (
     <View

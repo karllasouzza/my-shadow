@@ -3,7 +3,7 @@ import { useValue } from "@legendapp/state/react";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { View } from "react-native";
-import { CatCanvas } from "./cat-canvas";
+import { CatCanvas, FloatingCatCanvas } from "./cat-canvas";
 import {
   CURLED_UP,
   HAS_TALL_GRASS,
@@ -65,6 +65,8 @@ interface CatPortraitProps {
   height: number;
   /** False keeps the still image, for when the phone is too busy. */
   animated?: boolean;
+  /** Over all the screens, and in none of them. */
+  isFloating?: boolean;
 }
 
 /**
@@ -75,10 +77,12 @@ export function CatPortrait({
   mood,
   height,
   animated = true,
+  isFloating = false,
 }: CatPortraitProps) {
   const { look } = useValue(getCat);
   const [isMoving, setIsMoving] = useState(false);
   const { image, state, camera } = MOODS[mood];
+  const Canvas = isFloating ? FloatingCatCanvas : CatCanvas;
 
   return (
     <View style={{ width: "100%", height }}>
@@ -88,7 +92,7 @@ export function CatPortrait({
         contentFit="cover"
       />
       {animated && (
-        <CatCanvas
+        <Canvas
           state={state}
           look={look}
           camera={camera}

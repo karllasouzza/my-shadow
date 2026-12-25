@@ -1,6 +1,6 @@
 import { HelpContacts } from "@/features/chat/components/help-contacts";
 import { VOICE_PACK_BYTES } from "@/shared/ai/models";
-import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
+import { CatPortrait } from "@/components/cat/cat-portrait";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
@@ -11,7 +11,11 @@ import {
   NOTICES,
   type VoicePhase,
 } from "@/features/voice/model/live-voice-session";
-import { canLeaveApp } from "@/features/voice/service/live-call";
+import {
+  canLeaveApp,
+  useIsCallWindowOpen,
+} from "@/features/voice/service/live-call";
+import { PHASE_MOODS } from "@/features/voice/view/phase-moods";
 import {
   isHeadphoneMode,
   setHeadphoneMode,
@@ -59,20 +63,16 @@ const HALO_SIZE = 340;
 /** Loudness of a normal voice close to the phone. */
 const LOUD_LEVEL = 0.15;
 
-const PHASES: Record<
-  VoicePhase,
-  { title: string; mood: CatMood; action: string }
-> = {
-  listening: { title: "Estou ouvindo", mood: "listening", action: "Pausar" },
+const PHASES: Record<VoicePhase, { title: string; action: string }> = {
+  listening: { title: "Estou ouvindo", action: "Pausar" },
   hearing: {
     title: "Pode falar",
-    mood: "listening",
     action: "Já falei",
   },
-  transcribing: { title: "Entendendo", mood: "thinking", action: "Pausar" },
-  thinking: { title: "Pensando", mood: "thinking", action: "Pausar" },
-  speaking: { title: "Minha vez", mood: "speaking", action: "Pausar" },
-  paused: { title: "Em pausa", mood: "resting", action: "Continuar" },
+  transcribing: { title: "Entendendo", action: "Pausar" },
+  thinking: { title: "Pensando", action: "Pausar" },
+  speaking: { title: "Minha vez", action: "Pausar" },
+  paused: { title: "Em pausa", action: "Continuar" },
 };
 
 const BLOCKERS: Record<
@@ -257,8 +257,10 @@ export function LiveVoiceScreen() {
     hasBegun.current = isActive;
   }, [isActive, leave]);
 
+  const isInWindow = useIsCallWindowOpen();
   // The subtitles are for reading, so the screen does not turn off by itself
   const isAwake =
+    !isInWindow &&
     state !== null &&
     state.phase !== "paused" &&
     !(voice?.isMuted && state.phase === "listening");
@@ -294,6 +296,7 @@ export function LiveVoiceScreen() {
     : state
       ? {
           ...PHASES[state.phase],
+          mood: PHASE_MOODS[state.phase],
           message:
             state.notice ??
             (voice?.isMuted && state.phase !== "paused"

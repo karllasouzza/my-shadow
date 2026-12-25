@@ -17,6 +17,7 @@ const ACTIVITIES = {
   listening: { mood: "listening", label: "Ouvindo você" },
   thinking: { mood: "playing", label: "Pensando" },
   searching: { mood: "searching", label: "Procurando" },
+  speaking: { mood: "speaking", label: "Falando" },
   writing: { mood: "speaking", label: "Respondendo" },
 } satisfies Record<string, { mood: CatMood; label: string | null }>;
 
