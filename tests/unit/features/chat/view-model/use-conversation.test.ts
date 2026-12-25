@@ -35,7 +35,7 @@ describe("useConversation", () => {
     await hook.unmount();
   });
 
-  it("tira também o que o gato puxou depois da resposta (PRO-06)", async () => {
+  it("tira também o que o gato puxou depois da resposta (PRO-07)", async () => {
     const hook = await renderHook(useConversation);
     let id = "";
     await hook.run(() => {

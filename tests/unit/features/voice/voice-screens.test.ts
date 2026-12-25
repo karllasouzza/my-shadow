@@ -125,7 +125,7 @@ describe("voice-screens", () => {
     expect(screen).toContain("leaveThen(() => router.back())");
   });
 
-  it("liga e desliga o puxar assunto, com a conta das pausas (PRO-19, PRO-22)", async () => {
+  it("liga e desliga o puxar assunto, com a conta das pausas (PRO-21, PRO-22)", async () => {
     const settings = await source("features/voice/view/voice-settings.tsx");
     expect(settings).toMatch(
       /<ToggleRow title="Puxar assunto"[^>]*checked=\{bringsUpTopics\}/,

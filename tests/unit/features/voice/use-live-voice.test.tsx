@@ -431,6 +431,19 @@ describe("use-live-voice", () => {
     act(() => screen.unmount());
   });
 
+  it("encerra fora da tela aos 40 s (DES-04)", async () => {
+    canStayAlive = true;
+    const screen = await start();
+    act(() => onAppState("background"));
+    inSilence(() => {
+      pass(39);
+      expect(log).not.toContain("silence");
+      pass(1);
+      expect(log).toContain("silence");
+    });
+    act(() => screen.unmount());
+  });
+
   it("não encerra em 40 s com a ajuda na tela (DES-06)", async () => {
     const screen = await start();
     await talk("Não quero mais viver.");
@@ -716,7 +729,7 @@ describe("use-live-voice", () => {
     text: "Boa noite. Que parte do dia ainda está na sua cabeça?",
   };
 
-  it("abre com um assunto, e só guarda quando a pessoa responde (PRO-01, PRO-05)", async () => {
+  it("abre com um assunto, e só guarda quando a pessoa responde (PRO-01, PRO-05, PRO-07)", async () => {
     topicsOn = true;
     opening = OPENING;
     const screen = await start();
@@ -777,7 +790,7 @@ describe("use-live-voice", () => {
     act(() => screen.unmount());
   });
 
-  it("não fala nas pausas com a opção desligada, no mudo ou com a ajuda (PRO-16, PRO-19)", async () => {
+  it("não fala nas pausas com a opção desligada, no mudo ou com a ajuda (PRO-16, PRO-21)", async () => {
     const screen = await start();
     await talk("Hoje foi um dia longo.");
     spoken = [];
