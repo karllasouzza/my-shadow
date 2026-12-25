@@ -370,7 +370,8 @@ export function useLiveVoice({
         return { success: true };
       }
 
-      if (asksForQuiet(text) || asksForTopics(text)) {
+      // Outside of a silence that was asked for, "pode falar" is an answer
+      if (asksForQuiet(text) || (isQuietRef.current && asksForTopics(text))) {
         isQuietRef.current = asksForQuiet(text);
         const said = isQuietRef.current ? QUIET_REPLY : TOPICS_REPLY;
         addMessage(id, createChatMessage("assistant", said));
@@ -493,7 +494,7 @@ export function useLiveVoice({
       const isPlain =
         !checkForHelp(history) &&
         !asksForQuiet(text) &&
-        !asksForTopics(text) &&
+        !(isQuietRef.current && asksForTopics(text)) &&
         isOnlyConversation(history, id ?? "") &&
         !asksForStory(text, wasStory(before, id ? lastStory(id)?.id : ""));
       if (!isPlain) return draftsRef.current?.discard();

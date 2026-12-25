@@ -1,5 +1,4 @@
 import {
-  asksForPause,
   asksForQuiet,
   asksForTopics,
 } from "@/features/voice/model/interruption";
@@ -68,6 +67,11 @@ describe("proactive", () => {
     expect(cut.answered(1_000)).toBeNull();
     cut.cut();
     expect(cut.next(true)).toEqual(reluctant);
+
+    // Without a topic, talking after the presence is an answer too
+    cut.said("presence");
+    cut.answered(40_000);
+    expect(cut.next(false)?.afterMs).toBe(10_000);
 
     const present = new NudgePlan(10_000);
     present.said("question");
@@ -139,11 +143,13 @@ describe("proactive", () => {
       "Só escuta.",
       "Agora só me escuta.",
       "Deixa eu pensar.",
+      "Deixa eu pensar um minutinho.",
       "Espera, deixa eu pensar um pouco.",
+      "Fica quietinha.",
+      "Fica quieta por enquanto.",
       "Fique em silêncio",
     ]) {
-      const isQuiet = asksForQuiet(text) || asksForPause(text);
-      expect([text, isQuiet]).toEqual([text, true]);
+      expect([text, asksForQuiet(text)]).toEqual([text, true]);
     }
     for (const text of [
       "Meu filho fica quieto na escola.",

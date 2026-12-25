@@ -843,10 +843,15 @@ describe("use-live-voice", () => {
       expect(log).toContain("silence");
     });
 
+    expect(log).not.toContain("answer");
     await talk("Pode falar.");
+    expect(spoken.join(" ")).toContain("Volto a puxar assunto.");
     spoken = [];
     await inPause(10);
     expect(spoken).not.toEqual([]);
+    // Now it only answers her
+    await talk("Pode falar.");
+    expect(log).toContain("answer");
     act(() => screen.unmount());
   });
 

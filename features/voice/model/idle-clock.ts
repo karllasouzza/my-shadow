@@ -10,7 +10,7 @@ export const COUNTDOWN_SECONDS = 10;
 
 /** A sound that may be only noise holds the time, without starting it again. */
 const CHECKING: readonly VoicePhase[] = ["hearing", "transcribing"];
-/** Pausing is an action too, and the time starts again after it. */
+/** Pausing is an action too, and so is going on after it. */
 const ACTIONS: readonly VoicePhase[] = ["thinking", "speaking", "paused"];
 const WAITING: readonly VoicePhase[] = ["listening", "paused"];
 
@@ -42,8 +42,8 @@ export class IdleClock {
   follow(phase: VoicePhase): void {
     if (phase === this.phase) return;
     this.hold();
+    if (ACTIONS.includes(phase) || this.phase === "paused") this.elapsed = 0;
     this.phase = phase;
-    if (ACTIONS.includes(phase)) this.elapsed = 0;
     if (!CHECKING.includes(phase)) this.run();
   }
 

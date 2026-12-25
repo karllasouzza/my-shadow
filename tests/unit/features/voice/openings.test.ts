@@ -84,6 +84,9 @@ describe("openings", () => {
       .forEach((kind, i) => i && expect(kind).not.toBe(kinds[i - 1]));
     expect(new Set(items).size).toBe(items.length);
 
+    const almost = new Date(NIGHT.getTime() + 14 * DAY - 1);
+    const only = { ...FULL, used: used.slice(0, 2) };
+    expect(choose(only, almost).kind).not.toBe("resumed");
     const later = new Date(NIGHT.getTime() + 15 * DAY);
     expect(choose({ ...FULL, used }, later).kind).toBe("resumed");
   });

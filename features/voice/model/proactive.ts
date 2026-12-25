@@ -55,6 +55,7 @@ export class NudgePlan {
   /** When her last question ended, until the person answers something. */
   private askedAt: number | null = null;
   private isReluctant = false;
+  private wasCut = false;
 
   constructor(private readonly firstWaitMs: number) {}
 
@@ -73,6 +74,7 @@ export class NudgePlan {
 
   said(kind: "opening" | NudgeKind): void {
     this.last = kind;
+    this.wasCut = false;
     // After the one that only says that she is there, there is no other
     this.unanswered = kind === "presence" ? MAX_UNANSWERED : 1;
   }
@@ -83,6 +85,7 @@ export class NudgePlan {
   }
 
   cut(): void {
+    this.wasCut = true;
     this.isReluctant = true;
   }
 
@@ -95,7 +98,11 @@ export class NudgePlan {
     this.unanswered = 0;
     this.last = null;
     this.askedAt = null;
-    if (askedAt === null) return null;
+    if (askedAt === null) {
+      // Talking after she said that she is there is answering her
+      if (last === "presence" && !this.wasCut) this.isReluctant = false;
+      return null;
+    }
     this.isReluctant = last === "presence" || now - askedAt > PRESENCE_WAIT_MS;
     return this.isReluctant ? "ignored" : "answered";
   }
