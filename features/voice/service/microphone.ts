@@ -138,6 +138,8 @@ export function createEars(
     onSpeechStart,
     onNoise,
     onText,
+    onPause,
+    onResume,
     keepOpen,
     isBusy,
   }: ListenOptions): Promise<Int16Array | null> {
@@ -189,6 +191,7 @@ export function createEars(
         .then((text) => {
           if (talking) known = { text, frames: count };
           show(text);
+          if (current.isWhole && talking) onPause?.(text);
           if (current.isWhole && isFinished(text)) detector.finishSooner();
         })
         // The turn is transcribed again when it ends
@@ -228,6 +231,7 @@ export function createEars(
       } else if (event === "resume") {
         paused = false;
         if (guess) guess.isWhole = false;
+        onResume?.();
       } else if (event === "noise") {
         talking = false;
         guess = null;

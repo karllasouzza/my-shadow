@@ -7,6 +7,8 @@ import {
 import { describe, expect, it } from "bun:test";
 
 const AUDIO = new Int16Array([1]);
+/** Loud for long enough to interrupt the cat. */
+const VOICE = new Int16Array(16_000).fill(3_000);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 function untilAborted(signal: AbortSignal): Promise<null> {
@@ -78,6 +80,59 @@ describe("LiveVoiceSession", () => {
     await settle();
     expect(phases).toEqual(["speaking", "listening"]);
     expect(spoken).toEqual(["O que você vem adiando?"]);
+    session.pause();
+  });
+
+  it("passa adiante o que foi dito até a pausa, e avisa quando continua", async () => {
+    const drafts: string[] = [];
+    let ears: Parameters<VoiceSessionDeps["listen"]>[0];
+    const { session } = setup([], {
+      listen: (options) => {
+        ears = options;
+        return untilAborted(options.signal);
+      },
+      draftReply: (text) => drafts.push(text),
+      dropDraft: () => drafts.push("-"),
+    });
+    session.start();
+    await settle();
+    ears!.onPause!("Hoje eu");
+    ears!.onResume!();
+    ears!.onPause!("");
+    ears!.onPause!("Espera um pouco.");
+    ears!.onNoise();
+    session.pause();
+    expect(drafts).toEqual(["Hoje eu", "-", "-", "-"]);
+  });
+
+  it("junta o pedido quando a pessoa continua por cima da abertura", async () => {
+    const asked: string[] = [];
+    const turns = ["Queria falar.", "Da minha viagem."];
+    let end = () => {};
+    const { session } = setup([], {
+      overlap: true,
+      listen: async ({ signal, onSpeechStart, onText }) => {
+        if (turns.length === 0) return untilAborted(signal);
+        if (turns.length === 1) await settle();
+        onSpeechStart();
+        if (turns.length === 1) onText?.(turns[0], VOICE);
+        return VOICE;
+      },
+      transcribe: async () => turns.shift()!,
+      reply: async (text, signal, _onText, onWait) => {
+        asked.push(text);
+        onWait("Hum…");
+        await untilAborted(signal);
+        return { success: true };
+      },
+      speak: () => new Promise((resolve) => (end = resolve)),
+      stopSpeaking: () => end(),
+    });
+    session.start();
+    await settle();
+    await settle();
+    await settle();
+    expect(asked).toEqual(["Queria falar.", "Queria falar Da minha viagem."]);
     session.pause();
   });
 

@@ -8,6 +8,7 @@ import {
 import chatState$ from "@/database/chat";
 import { createChatMessage } from "@/features/chat/model/chat-message";
 import {
+  isOnlyConversation,
   runAppAction,
   withLastMessage,
 } from "@/features/chat/model/app-action";
@@ -18,6 +19,12 @@ import {
   type ReplyResult,
   type VoiceState,
 } from "@/features/voice/model/live-voice-session";
+import {
+  createOpeners,
+  openerKind,
+  OPENERS_IN_ORDER,
+  type OpenerKind,
+} from "@/features/voice/model/openers";
 import {
   toVoiceMessages,
   toWritingMessages,
@@ -32,7 +39,8 @@ import {
   setRecordingMode,
   type MicrophoneBlocker,
 } from "@/features/voice/service/microphone-access";
-import { createSpeaker } from "@/features/voice/service/speaker";
+import { createDraftReplies } from "@/features/voice/service/draft-replies";
+import { createSpeaker, type Speaker } from "@/features/voice/service/speaker";
 import {
   completesSearch,
   isTurnFinished,
@@ -48,7 +56,12 @@ import {
   releaseSpeech,
   resumeSpeaking,
 } from "@/shared/ai/speech";
-import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
+import {
+  getTextEngine,
+  voiceCacheId,
+  type GenerateOptions,
+  type Message,
+} from "@/shared/ai/text-generation";
 import { recall } from "@/shared/memory";
 import {
   agreeWith,
@@ -82,6 +95,94 @@ function wasStory(history: readonly ChatMessage[], storyId?: string): boolean {
   return !!storyId && !!last?.documentIds?.includes(storyId);
 }
 
+interface Outcome {
+  success: boolean;
+  /** As the model wrote it. */
+  written: string;
+  /** As it is said and saved. */
+  polished: string;
+  memoryIds?: string[];
+  /** Oldest messages that the model did not read. */
+  cutMessages?: number;
+}
+
+/** Writes an answer, and stops when the model begins to repeat itself. */
+async function write(
+  messages: Message[],
+  options: Pick<GenerateOptions, "conversationId" | "history" | "isLongReply">,
+  polish: (answer: string) => string,
+  signal: AbortSignal,
+  onText: (text: string) => void,
+): Promise<Outcome> {
+  const enough = new AbortController();
+  const stop = () => enough.abort();
+  signal.addEventListener("abort", stop);
+  if (signal.aborted) stop();
+  let written = "";
+  let cutMessages: number | undefined;
+  const result = await getTextEngine().generate(messages, {
+    ...options,
+    enableThinking: false,
+    maxTokens: -1,
+    abortSignal: enough.signal,
+    onEvent: (event) => {
+      if (event.type === "context" && !options.isLongReply) {
+        cutMessages = event.cutMessages;
+      }
+      if (event.type !== "text" || enough.signal.aborted) return;
+      written += event.token;
+      const repeatedAt = findRepetition(written);
+      if (repeatedAt !== null) {
+        written = written.slice(0, repeatedAt);
+        stop();
+      }
+      onText(polish(written));
+    },
+  });
+  signal.removeEventListener("abort", stop);
+
+  if (!written && result.success && result.data.text && !signal.aborted) {
+    written = result.data.text;
+    onText(polish(written));
+  }
+  return {
+    success: result.success,
+    written,
+    polished: polish(written.trim()),
+    cutMessages,
+  };
+}
+
+/** What the model reads, with what the cat remembers about the person. */
+function planReply(
+  history: readonly ChatMessage[],
+  id: string | null,
+  cut: { id: string; messages: number },
+) {
+  const { messages, memoryIds } = recall(
+    history,
+    id ?? "",
+    cut.id === id ? cut.messages : 0,
+  );
+  return { prompt: withProfile(messages), memoryIds };
+}
+
+/** Records the openers one by one, only while nothing else needs the phone. */
+async function recordOpeners(
+  speaker: Speaker,
+  isWanted: () => boolean,
+  isQuiet: () => boolean,
+): Promise<void> {
+  for (const opener of OPENERS_IN_ORDER) {
+    while (isWanted() && !isQuiet()) {
+      await new Promise((resolve) => setTimeout(resolve, ENGINE_POLL_MS));
+    }
+    if (!isWanted()) return;
+    // Without one, the answer only begins in silence
+    await speaker.record(opener).catch(() => {});
+  }
+}
+
 interface LiveVoiceOptions {
   conversationId: string | null;
   /** What the cat asked in the widget that opened this conversation. */
@@ -111,11 +212,57 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   /** Shows who to call while the last answer was help. */
   const [helpRisk, setHelpRisk] = useState<Risk | null>(null);
 
+  const speakerRef = useRef<Speaker | null>(null);
+  const draftsRef = useRef<ReturnType<
+    typeof createDraftReplies<Outcome>
+  > | null>(null);
+  const openersRef = useRef<ReturnType<typeof createOpeners> | null>(null);
+
+  const offerOpener = useCallback(
+    (kind: OpenerKind | null, onWait: (opener: string) => void) => {
+      const opener = kind && openersRef.current?.(kind);
+      if (opener) onWait(opener);
+    },
+    [],
+  );
+
+  /** The answer of a conversation, which the drafts also begin. */
+  const converse = useCallback(
+    async (
+      history: ChatMessage[],
+      id: string | null,
+      /** Replaces the last message in what the model reads. */
+      asked: string | undefined,
+      signal: AbortSignal,
+      onText: (text: string) => void,
+    ): Promise<Outcome> => {
+      const { prompt, memoryIds } = planReply(history, id, cutRef.current);
+      const { treatment, cat } = getProfile();
+      const text = history.at(-1)!.content;
+      const outcome = await write(
+        toVoiceMessages(
+          asked === undefined ? prompt : withLastMessage(prompt, asked),
+          question,
+        ),
+        {
+          conversationId: id ? voiceCacheId(id) : undefined,
+          history: toVoiceMessages(startWithProfile(history), question),
+        },
+        (answer) => agreeWith(answer, treatment, text, cat?.sex),
+        signal,
+        onText,
+      );
+      return { ...outcome, memoryIds };
+    },
+    [question],
+  );
+
   const reply = useCallback(
     async (
       text: string,
       signal: AbortSignal,
       onText: (text: string) => void,
+      onWait: (opener: string) => void,
     ): Promise<ReplyResult> => {
       const engine = getTextEngine();
       const modelId = engine.getState().modelId ?? "unknown";
@@ -136,9 +283,10 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       }
 
       const history = getMessages(id);
-      const action = await runAppAction(history, id, { signal }).catch(
-        () => null,
-      );
+      const action = await runAppAction(history, id, {
+        signal,
+        onSearch: () => offerOpener("search", onWait),
+      }).catch(() => null);
       if (action?.kind === "answer") {
         const { documentIds, text: said } = action;
         addMessage(id, {
@@ -163,24 +311,12 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         history.findLast(({ role }) => role === "assistant")?.content;
       const isWriting = !isStory && !!action?.onAnswer;
 
-      await waitForEngine(signal);
-      const { messages: recalled, memoryIds } = recall(
-        history,
-        id,
-        cutRef.current.id === id ? cutRef.current.messages : 0,
-      );
-      const prompt = withProfile(recalled);
-      const { treatment, cat } = getProfile();
-      const enough = new AbortController();
-      const stop = () => enough.abort();
-      signal.addEventListener("abort", stop);
-      if (signal.aborted) stop();
-
-      const asked = action ? withLastMessage(prompt, action.prompt) : prompt;
+      // A draft exists only for conversation
+      const draft = draftsRef.current?.take(text);
       const isLong = isStory || isWriting;
-      /** A text to keep goes to the document as the model wrote it. */
-      const polish = (answer: string) =>
-        isLong ? answer : agreeWith(answer, treatment, text, cat?.sex);
+      if (!draft || !speakerRef.current?.isRehearsed()) {
+        offerOpener(isLong ? "question" : openerKind(text), onWait);
+      }
 
       /** The app saves what it asked the model to write. */
       const keep = (
@@ -194,43 +330,34 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
           : { problem: "Não consegui guardar esse texto nos documentos." };
       };
 
-      let written = "";
-      const result = await engine.generate(
-        isStory
-          ? toStoryMessages(text, isMore ? told?.slice(-STORY_TAIL) : undefined)
-          : isWriting
-            ? toWritingMessages(asked)
-            : toVoiceMessages(asked, question),
-        {
-          ...(isLong
-            ? { isLongReply: true }
-            : {
-                conversationId: voiceCacheId(id),
-                history: toVoiceMessages(startWithProfile(history), question),
-              }),
-          enableThinking: false,
-          maxTokens: -1,
-          abortSignal: enough.signal,
-          onEvent: (event) => {
-            if (event.type === "context" && !isLong) {
-              cutRef.current = { id, messages: event.cutMessages };
-            }
-            if (event.type !== "text" || enough.signal.aborted) return;
-            written += event.token;
-            const repeatedAt = findRepetition(written);
-            if (repeatedAt !== null) {
-              written = written.slice(0, repeatedAt);
-              stop();
-            }
-            onText(polish(written));
-          },
-        },
-      );
-      signal.removeEventListener("abort", stop);
-
-      if (!written && result.success && result.data.text && !signal.aborted) {
-        written = result.data.text;
-        onText(polish(written));
+      let outcome = draft ? await draft(signal, onText) : null;
+      if (!outcome || (!outcome.success && !outcome.written)) {
+        await waitForEngine(signal);
+        if (isLong) {
+          const { prompt } = planReply(history, id, cutRef.current);
+          const asked = action
+            ? withLastMessage(prompt, action.prompt)
+            : prompt;
+          outcome = await write(
+            isStory
+              ? toStoryMessages(
+                  text,
+                  isMore ? told?.slice(-STORY_TAIL) : undefined,
+                )
+              : toWritingMessages(asked),
+            { isLongReply: true },
+            // A text to keep goes to the document as the model wrote it
+            (answer) => answer,
+            signal,
+            onText,
+          );
+        } else {
+          outcome = await converse(history, id, action?.prompt, signal, onText);
+        }
+      }
+      const { written, memoryIds = [], cutMessages } = outcome;
+      if (cutMessages !== undefined) {
+        cutRef.current = { id, messages: cutMessages };
       }
       if (written.trim()) {
         const { documentIds, problem } = keep(written.trim());
@@ -239,20 +366,40 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         addMessage(id, {
           ...createChatMessage(
             "assistant",
-            polish(written.trim()) + ending,
+            outcome.polished + ending,
             undefined,
             modelId,
           ),
-          ...(memoryIds.length > 0 && !isLong && { memoryIds }),
+          ...(memoryIds.length > 0 && { memoryIds }),
           ...(documentIds?.length && { documentIds }),
         });
         if (problem) onText(`${written}\n\n${problem}`);
       }
-      return result.success || written.trim()
+      return outcome.success || written.trim()
         ? { success: true }
         : { success: false, message: NOTICES.reply };
     },
-    [addMessage, create, getMessages, question],
+    [addMessage, converse, create, getMessages, offerOpener],
+  );
+
+  /** Begins to answer in silence, when it can be thrown away with no trace. */
+  const draftReply = useCallback(
+    (text: string) => {
+      const id = conversationRef.current;
+      const before = id ? getMessages(id) : [];
+      const history = [...before, createChatMessage("user", text)];
+      const isPlain =
+        !checkForHelp(history) &&
+        isOnlyConversation(history, id ?? "") &&
+        !asksForStory(text, wasStory(before, id ? lastStory(id)?.id : ""));
+      if (!isPlain) return draftsRef.current?.discard();
+      draftsRef.current?.start(text, async (signal, onText) => {
+        // Also the draft of the last pause may still be stopping
+        await waitForEngine(signal);
+        return converse(history, id, undefined, signal, onText);
+      });
+    },
+    [converse, getMessages],
   );
 
   useEffect(() => {
@@ -269,7 +416,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
 
       // The first answer does not wait for the whole conversation to be read
       const id = conversationRef.current;
-      void getTextEngine().prepareConversation(
+      const reading = getTextEngine().prepareConversation(
         toVoiceMessages(startWithProfile(id ? getMessages(id) : []), question),
         {
           conversationId: id ? voiceCacheId(id) : undefined,
@@ -280,6 +427,9 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       const hearsOnlyPerson = cancelsEcho();
       setCanTalkOver(hearsOnlyPerson);
       const speaker = createSpeaker(() => sessionRef.current?.pause());
+      speakerRef.current = speaker;
+      draftsRef.current = createDraftReplies(speaker);
+      openersRef.current = createOpeners(speaker.isRecorded);
       const ears = createEars(
         transcribeTurn,
         (value) => level.set(value),
@@ -302,6 +452,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
           speaker.rest();
           return reply(...request);
         },
+        draftReply,
+        dropDraft: () => draftsRef.current?.discard(),
         prepareSpeech: speaker.prepare,
         speak: async (sentence) => {
           await setRecordingMode(false);
@@ -327,6 +479,14 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
           models.listening === "light" ? NOTICES.lightListening : null,
         );
       }
+      await reading.catch(() => {});
+      await recordOpeners(
+        speaker,
+        () => active,
+        () =>
+          session.getState().phase === "listening" &&
+          !getTextEngine().getState().isGenerating,
+      );
     };
 
     prepare().catch(() => {
@@ -339,7 +499,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       sessionRef.current = null;
       void releaseSpeech();
     };
-  }, [attempt, getMessages, level, question, reply]);
+  }, [attempt, draftReply, getMessages, level, question, reply]);
 
   // The microphone never stays open while the app is out of sight.
   useEffect(() => {

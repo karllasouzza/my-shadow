@@ -214,6 +214,10 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-65: WHILE a Sombra fala THEN a tela SHALL mostrar só duas linhas da resposta, com a que está sendo dita em cima e em destaque. (Karlla, 24/12/2026: "mostrar em 2 linhas sendo a primeira a que está sendo dita")
 - VOZ-66: IF a resposta for de ajuda a quem está em perigo, ou se não houver som, THEN a tela SHALL mostrar o texto inteiro.
 - VOZ-67: The app SHALL cortar o silêncio que o Supertonic põe em volta de cada trecho, e manter só a pausa que a pontuação pede.
+- VOZ-68: WHEN a pessoa faz uma pausa e a transcrição dela fica pronta THEN o app SHALL começar a escrever a resposta e a gerar o primeiro som, sem mostrar, tocar nem guardar nada. IF a pessoa continuar a falar THEN o app SHALL descartar tudo. (Karlla, 25/12/2026: "diminuir a espera para a voz sair")
+- VOZ-69: IF o pedido for de ajuda em perigo, de história ou de algo que o app executa THEN o app SHALL esperar o fim do turno para começar.
+- VOZ-70: WHEN o turno termina e o primeiro som da resposta ainda não está pronto THEN o app SHALL dizer uma abertura curta, já gerada na voz escolhida, sem repetir a última e sem guardá-la na conversa. (Karlla, 25/12/2026, escolheu "Preparar antes e abrir com som curto")
+- VOZ-71: IF a pessoa só cumprimentar, agradecer ou estiver em perigo THEN o app SHALL responder sem abertura.
 
 ### Dimensões implícitas
 
@@ -302,5 +306,9 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-65 | Edge Cases | Tasks | In Tasks |
 | VOZ-66 | Edge Cases | Tasks | In Tasks |
 | VOZ-67 | Edge Cases | Tasks | In Tasks |
+| VOZ-68 | Edge Cases | Implementado, falta medir no celular | Implemented |
+| VOZ-69 | Edge Cases | Implementado, falta medir no celular | Implemented |
+| VOZ-70 | Edge Cases | Implementado, falta medir no celular | Implemented |
+| VOZ-71 | Edge Cases | Implementado, falta medir no celular | Implemented |
 
 **Coverage:** 67 no total, 67 em tarefas, 0 sem tarefa.
