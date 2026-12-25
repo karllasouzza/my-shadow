@@ -1,6 +1,7 @@
 import { aiDebug, aiWarn } from "../../log";
 import { fail, ok, type Result } from "@/shared/utils/app-error";
 import type { FetchedPage, FetchUrlOptions } from "../types";
+import { decodePage, isLegacyPage } from "../utils/charset";
 import { isValidFetchUrl } from "../utils/url-validator";
 
 const BROWSER_HEADERS: Record<string, string> = {
@@ -39,6 +40,7 @@ export async function fetchUrl(
     retryAttempts = 2,
     headers: customHeaders,
     signal,
+    isArticle = false,
   } = options ?? {};
 
   let lastError: Error | undefined;
@@ -50,7 +52,7 @@ export async function fetchUrl(
         signal,
         timeoutMs,
       );
-      return await processResponse(response, url, maxSizeBytes);
+      return await processResponse(response, url, maxSizeBytes, isArticle);
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
       if (!isTransientError(lastError) || attempt >= retryAttempts) break;
@@ -116,7 +118,15 @@ async function processResponse(
   response: Response,
   url: string,
   maxSizeBytes: number,
+  isArticle: boolean,
 ): Promise<Result<FetchedPage>> {
+  // A public address can lead to one inside the network of the person.
+  if (response.url && !isValidFetchUrl(response.url)) {
+    return fail("BLOCKED", "Redirected to a blocked URL");
+  }
+  if (Number(response.headers.get("content-length")) > maxSizeBytes) {
+    return fail("SIZE_LIMIT", `Response is over ${maxSizeBytes} bytes`);
+  }
   const html = await readStreamedBody(response, maxSizeBytes);
   if (html === null) {
     return fail(
@@ -130,7 +140,7 @@ async function processResponse(
   }
 
   // DuckDuckGo answers 202 when it asks for proof that this is not a robot.
-  if (response.status === 202 || detectBlocking(html)) {
+  if (!isArticle && (response.status === 202 || detectBlocking(html))) {
     return fail(
       "CAPTCHA",
       "Request was blocked by the server (CAPTCHA detected).",
@@ -170,12 +180,18 @@ async function readStreamedBody(
   response: Response,
   maxSize: number,
 ): Promise<string | null> {
+  const contentType = response.headers.get("content-type") ?? "";
+  // React Native has no stream, and reads UTF-8 much faster than JavaScript.
   if (!response.body?.getReader) {
-    return response.text();
+    const copy = response.clone();
+    const text = await response.text();
+    if (text.length > maxSize) return null;
+    return isLegacyPage(contentType, text)
+      ? decodePage(new Uint8Array(await copy.arrayBuffer()), contentType)
+      : text;
   }
   const reader = response.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: false });
-  let html = "";
+  const chunks: Uint8Array[] = [];
   let totalBytes = 0;
   while (true) {
     const { done, value } = await reader.read();
@@ -185,10 +201,15 @@ async function readStreamedBody(
       reader.cancel();
       return null;
     }
-    html += decoder.decode(value, { stream: true });
+    chunks.push(value);
   }
-  html += decoder.decode();
-  return html;
+  const bytes = new Uint8Array(totalBytes);
+  let position = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, position);
+    position += chunk.byteLength;
+  }
+  return decodePage(bytes, contentType);
 }
 
 function detectBlocking(body: string): boolean {

@@ -2,6 +2,7 @@ import type { ToolResultForEngine } from "@/shared/ai/text-generation";
 import {
   createFileTools,
   getToolEngine,
+  readPageDefinition,
   webSearchDefinition,
 } from "@/shared/ai/tools";
 import { deviceFiles } from "@/shared/device-files";
@@ -17,6 +18,7 @@ async function isOnline(): Promise<boolean> {
 
 const toolEngine = getToolEngine();
 toolEngine.register({ ...webSearchDefinition, isAvailable: isOnline });
+toolEngine.register(readPageDefinition);
 if (deviceFiles) {
   for (const tool of createFileTools(deviceFiles)) toolEngine.register(tool);
 }
