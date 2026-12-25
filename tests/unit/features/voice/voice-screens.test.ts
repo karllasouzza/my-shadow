@@ -77,11 +77,45 @@ describe("voice-screens", () => {
       /onPress=\{leave\} accessibilityLabel="Ver por escrito, sem encerrar"/,
     );
     const bar = await source("features/voice/view/voice-call-host.tsx");
-    expect(bar).toContain('onPress={() => router.push("/falar")}');
+    expect(bar).toMatch(/onPress=\{\(\) => \{[^}]*router\.push\("\/falar"\)/);
     expect(bar).toMatch(
       /onPress=\{endVoiceCall\} accessibilityLabel="Encerrar conversa por voz"/,
     );
     expect(await source("app/_layout.tsx")).toContain("<VoiceCallHost> <Stack");
+  });
+
+  it("mostra a contagem em cima de Encerrar e na barra (DES-03)", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toMatch(
+      /label="Encerrar"[^>]*countdown=\{isActive \? voice\?\.endsIn : null\} onPress=\{close\}/,
+    );
+    expect(screen).toContain("progress={(1 - countdown / COUNTDOWN_SECONDS)");
+    const bar = await source("features/voice/view/voice-call-host.tsx");
+    expect(bar).toContain("`Encerra em ${endsIn} s`");
+  });
+
+  it("um toque na tela ou na barra adia o fim (DES-02)", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toContain("onTouchStart={voice?.touch}");
+    const bar = await source("features/voice/view/voice-call-host.tsx");
+    expect(bar).toContain("onTouchStart={voice?.touch}");
+  });
+
+  it("anuncia a contagem uma vez, sem ler cada segundo (DES-08)", async () => {
+    const notice = await source("features/voice/view/use-countdown-notice.ts");
+    expect(notice).toMatch(/announceForAccessibility\(.*\}, \[isCounting\]\)/);
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toMatch(
+      /importantForAccessibility="no" accessibilityElementsHidden > \{countdown\}/,
+    );
+  });
+
+  it("diz por que encerrou, quando a pessoa volta ao app (DES-07)", async () => {
+    const host = await source("features/voice/view/voice-call-host.tsx");
+    expect(host).toContain("onSilence: endSilentCall");
+    expect(host).toMatch(
+      /currentState !== "active"\) return; toast\.info\("Encerrei porque ficou um tempo em silêncio\."\); forgetSilence\(\)/,
+    );
   });
 
   it("fecha com o que estava na tela, depois da animação (VOZ-80)", async () => {

@@ -1,5 +1,5 @@
 import { observable } from "@legendapp/state";
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { beforeEach, describe, expect, it, jest, mock } from "bun:test";
 import React from "react";
 // @ts-expect-error react-test-renderer ships no types
 import { act, create } from "react-test-renderer";
@@ -207,9 +207,10 @@ const { useLiveVoice } =
   await import("@/features/voice/view-model/use-live-voice");
 
 const onEnd = () => void log.push("end");
+const onSilence = () => void log.push("silence");
 let voice: ReturnType<typeof useLiveVoice>;
 function Screen() {
-  voice = useLiveVoice({ conversationId: null, onEnd });
+  voice = useLiveVoice({ conversationId: null, onEnd, onSilence });
   return null;
 }
 const wait = (ms = 5) => act(() => Bun.sleep(ms));
@@ -358,6 +359,74 @@ describe("use-live-voice", () => {
     await wait(20);
     expect(log).toContain("answer");
     expect(voice.helpRisk).toBeNull();
+    act(() => screen.unmount());
+  });
+
+  /** From here on, the clock of the silence only runs when it is told to. */
+  function inSilence(run: () => void) {
+    jest.useFakeTimers();
+    try {
+      act(() => voice.touch());
+      run();
+    } finally {
+      jest.useRealTimers();
+    }
+  }
+  const pass = (seconds: number) =>
+    act(() => void jest.advanceTimersByTime(seconds * 1_000));
+
+  it("encerra em 40 s de silêncio, também no mudo e em pausa (DES-01, DES-05)", async () => {
+    for (const leave of [
+      () => {},
+      () => voice.setMuted(true),
+      () => voice.pause(),
+    ]) {
+      const screen = await start();
+      act(leave);
+      inSilence(() => {
+        pass(29);
+        expect(voice.endsIn).toBeNull();
+        pass(6);
+        expect(voice.endsIn).toBe(5);
+        expect(log).not.toContain("silence");
+        pass(5);
+        expect(log).toContain("silence");
+      });
+      act(() => voice.setMuted(false));
+      act(() => screen.unmount());
+      log = [];
+    }
+  });
+
+  it("os botões fora do app adiam o fim (DES-02)", async () => {
+    canStayAlive = true;
+    const screen = await start();
+    inSilence(() => {
+      pass(35);
+      act(() => press!("pause"));
+      expect(voice.endsIn).toBeNull();
+      pass(35);
+      act(() => press!("pause"));
+      expect(voice.endsIn).toBeNull();
+      expect(log).not.toContain("silence");
+    });
+    act(() => screen.unmount());
+  });
+
+  it("não encerra em 40 s com a ajuda na tela (DES-06)", async () => {
+    const screen = await start();
+    await talk("Não quero mais viver.");
+    inSilence(() => {
+      pass(179);
+      expect(voice.endsIn).toBeNull();
+      expect(voice.state?.phase).toBe("listening");
+      pass(1);
+      expect(voice.state?.phase).toBe("paused");
+      pass(599);
+      expect(log).not.toContain("silence");
+      pass(1);
+      expect(log).toContain("silence");
+    });
     act(() => screen.unmount());
   });
 

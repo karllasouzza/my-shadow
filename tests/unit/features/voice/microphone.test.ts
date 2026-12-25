@@ -299,9 +299,8 @@ describe("microphone", () => {
     expect(stops).toBe(1);
   });
 
-  it("não conta o silêncio enquanto a Sombra fala (INT-06)", async () => {
+  it("continua ouvindo, por mais longo que seja o silêncio (INT-06)", async () => {
     await new Promise((resolve) => setTimeout(resolve, 310));
-    let isBusy = true;
     let turn: Int16Array | null | undefined;
     void createEars(transcribe, () => {})
       .listen({
@@ -309,17 +308,11 @@ describe("microphone", () => {
         finish: new AbortController().signal,
         onSpeechStart() {},
         onNoise() {},
-        isBusy: () => isBusy,
       })
       .then((audio) => (turn = audio));
     await settled();
-    await silence(2_000);
+    await silence(4_000);
     expect(turn).toBeUndefined();
-    isBusy = false;
-    await silence(1_799);
-    expect(turn).toBeUndefined();
-    await silence(1);
-    expect(turn).toBeNull();
   });
 
   it("fecha quando a conversa para enquanto ele abre (INT-09)", async () => {

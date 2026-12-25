@@ -12,8 +12,6 @@ import AudioStream from "@fugood/react-native-audio-pcm-stream";
 const FRAME_BYTES = (SAMPLE_RATE * 2 * FRAME_MS) / 1_000;
 /** Kept from before the voice was noticed, so the first syllable is not lost. */
 const LEAD_IN_FRAMES = 1_000 / FRAME_MS;
-/** As in a call, the person may think for a while before going on. */
-const IDLE_FRAMES = 180_000 / FRAME_MS;
 /** Android's MediaRecorder.AudioSource.VOICE_RECOGNITION. */
 const VOICE_RECOGNITION = 6;
 /** The one where Android takes the sound of the phone itself out. */
@@ -142,13 +140,11 @@ export function createEars(
     onPause,
     onResume,
     keepOpen,
-    isBusy,
   }: ListenOptions): Promise<Int16Array | null> {
     const detector = new TurnDetector(roomNoise);
     let frames: Int16Array[] = [];
     let talking = false;
     let paused = false;
-    let idleFrames = 0;
     /** What was understood until the last pause, and how much audio it covers. */
     let known = { text: "", frames: 0 };
     let shownFrames = 0;
@@ -241,8 +237,6 @@ export function createEars(
         end(joinFrames(frames));
       } else if (!talking) {
         frames = frames.slice(-LEAD_IN_FRAMES);
-        idleFrames = isBusy?.() ? 0 : idleFrames + 1;
-        if (idleFrames >= IDLE_FRAMES) end(null);
       } else if (
         onText &&
         // Not at the edge of a pause, which would have to wait for it

@@ -13,6 +13,7 @@ import {
   withLastMessage,
 } from "@/features/chat/model/app-action";
 import { useConversation } from "@/features/chat/view-model/hooks/useConversation";
+import { IdleClock } from "@/features/voice/model/idle-clock";
 import {
   LiveVoiceSession,
   NOTICES,
@@ -195,6 +196,8 @@ export interface LiveVoiceOptions {
   question?: string;
   /** The person ended the conversation outside the app. */
   onEnd: () => void;
+  /** Nothing happened for a while. */
+  onSilence: () => void;
 }
 
 export type LiveVoice = ReturnType<typeof useLiveVoice>;
@@ -203,6 +206,7 @@ export function useLiveVoice({
   conversationId,
   question,
   onEnd,
+  onSilence,
 }: LiveVoiceOptions) {
   const { create, addMessage, getMessages } = useConversation();
   const conversationRef = useRef(
@@ -227,6 +231,11 @@ export function useLiveVoice({
   const callRef = useRef<LiveCall | null>(null);
   /** Shows who to call while the last answer was help. */
   const [helpRisk, setHelpRisk] = useState<Risk | null>(null);
+  const hasHelpRef = useRef(false);
+  /** Seconds until the call ends by itself, only when it is about to. */
+  const [endsIn, setEndsIn] = useState<number | null>(null);
+  const clockRef = useRef<IdleClock | null>(null);
+  const touch = useCallback(() => clockRef.current?.restart(), []);
 
   const draftsRef = useRef<ReturnType<
     typeof createDraftReplies<Outcome>
@@ -284,6 +293,7 @@ export function useLiveVoice({
       // Small models gave dangerous answers to people in danger
       const help = checkForHelp(getMessages(id));
       setHelpRisk(help?.risk ?? null);
+      hasHelpRef.current = !!help;
       if (help) {
         addMessage(id, {
           ...createChatMessage("assistant", help.text),
@@ -416,6 +426,14 @@ export function useLiveVoice({
 
   useEffect(() => {
     let active = true;
+    const clock = new IdleClock({
+      hasHelp: () => hasHelpRef.current,
+      isQuiet: () => false,
+      onCountdown: setEndsIn,
+      onPause: () => sessionRef.current?.pause(NOTICES.idle),
+      onEnd: onSilence,
+    });
+    clockRef.current = clock;
     const endCall = () => {
       callRef.current?.end();
       callRef.current = null;
@@ -428,6 +446,7 @@ export function useLiveVoice({
 
       // Before the models, because the person may leave while they open
       const call = await keepCallAlive((action) => {
+        clock.restart();
         if (action === "end") onEnd();
         else if (action === "pause") sessionRef.current?.suspend();
         else sessionRef.current?.resume();
@@ -498,7 +517,9 @@ export function useLiveVoice({
         overlap: hearsOnlyPerson,
         completes: completesSearch,
         onChange: (next) => {
-          if (active) setState(next);
+          if (!active) return;
+          clock.follow(next.phase);
+          setState(next);
         },
       });
       sessionRef.current = session;
@@ -528,12 +549,22 @@ export function useLiveVoice({
 
     return () => {
       active = false;
+      clock.stop();
       sessionRef.current?.pause();
       sessionRef.current = null;
       endCall();
       void releaseSpeech();
     };
-  }, [attempt, draftReply, getMessages, level, onEnd, question, reply]);
+  }, [
+    attempt,
+    draftReply,
+    getMessages,
+    level,
+    onEnd,
+    onSilence,
+    question,
+    reply,
+  ]);
 
   const isPaused = state?.phase === "paused";
   useEffect(() => callRef.current?.setPaused(isPaused), [isPaused]);
@@ -568,8 +599,11 @@ export function useLiveVoice({
     blocker,
     canTalkOver,
     helpRisk,
+    endsIn,
     isMuted,
     level,
+    /** The person is there, so the call does not end now. */
+    touch,
     getConversationId: useCallback(() => conversationRef.current, []),
     resume: useCallback(() => sessionRef.current?.resume(), []),
     pause: useCallback(() => sessionRef.current?.suspend(), []),
@@ -577,6 +611,8 @@ export function useLiveVoice({
     stop: useCallback(() => sessionRef.current?.pause(), []),
     interrupt: useCallback(() => sessionRef.current?.interrupt(), []),
     setMuted: useCallback((value: boolean) => {
+      // Screen readers press it without a touch
+      clockRef.current?.restart();
       const isPaused = sessionRef.current?.getState().phase === "paused";
       isMutedRef.current = value;
       earsRef.current?.setMuted(value || isPaused);
