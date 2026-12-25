@@ -125,7 +125,10 @@ export function useChat() {
 
   const generateAnswer = useCallback(
     async (conversationId: string, modelId: string) => {
-      const messages = conversation.getMessages(conversationId);
+      // Some models refuse two messages in a row from the same side
+      const messages = conversation
+        .getMessages(conversationId)
+        .filter(({ isProactive }) => !isProactive);
       const { messages: recalled, memoryIds } = recall(
         messages,
         conversationId,

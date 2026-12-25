@@ -43,4 +43,19 @@ describe("voice-messages", () => {
     expect(system.content).toContain("uma a três frases curtas");
     expect(system.content).toMatch(/história[^.]*conte por inteiro/);
   });
+
+  it("a abertura guardada vai nas instruções, e não se repete (PRO-05)", () => {
+    const opening = "O que foi bom hoje?";
+    const messages = toVoiceMessages(
+      [
+        { role: "system", content: "Nome: Karlla." },
+        { role: "assistant", content: opening },
+        { role: "user", content: "O almoço." },
+      ],
+      opening,
+    );
+    expect(messages.map(({ role }) => role)).toEqual(["system", "user"]);
+    expect(messages[0].content.split(opening)).toHaveLength(2);
+    expect(messages[0].content).toEndWith("Nome: Karlla.");
+  });
 });

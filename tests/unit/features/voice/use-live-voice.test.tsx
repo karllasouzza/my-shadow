@@ -57,6 +57,7 @@ interface Saved {
   role: string;
   content: string;
   helpRisk?: string;
+  isProactive?: boolean;
 }
 let saved: Saved[] = [];
 let ears: Pick<ListenOptions, "onPause" | "onResume"> = {};
@@ -87,8 +88,23 @@ let holdSpeech = false;
 mock.module("@/features/chat/view-model/hooks/useConversation", () => ({
   useConversation: () => conversation,
 }));
+let topicsOn = false;
+let opening: { kind: string; item: string; text: string } | null = null;
+mock.module("@/features/voice/service/voice-choice", () => ({
+  bringsUpTopics: () => topicsOn,
+}));
+mock.module("@/features/voice/service/topics", () => ({
+  findOpening: () => opening,
+  rememberOpening: ({ item }: { item: string }) =>
+    void log.push(`remember ${item}`),
+  nudgeCounts: () => undefined,
+  countNudge: (result: string) => void log.push(`nudge ${result}`),
+}));
 mock.module("@/shared/memory", () => ({
-  recall: () => ({ messages: [], memoryIds: [] }),
+  recall: (messages: unknown[]) => ({
+    messages: topicsOn ? messages : [],
+    memoryIds: [],
+  }),
   startWithPinned: (messages: unknown[]) => messages,
 }));
 mock.module("@/features/voice/service/transcriber", () => ({
@@ -226,6 +242,8 @@ async function open() {
 
 beforeEach(() => {
   log = [];
+  topicsOn = false;
+  opening = null;
   canStayAlive = false;
   isChatAnswering = false;
   models = { listening: "full" };
@@ -689,6 +707,134 @@ describe("use-live-voice", () => {
     );
     // Whisper is too slow for the live text
     expect(isLive).toBe(false);
+    act(() => screen.unmount());
+  });
+
+  const OPENING = {
+    kind: "moment",
+    item: "Boa noite 0",
+    text: "Boa noite. Que parte do dia ainda está na sua cabeça?",
+  };
+
+  it("abre com um assunto, e só guarda quando a pessoa responde (PRO-01, PRO-05)", async () => {
+    topicsOn = true;
+    opening = OPENING;
+    const screen = await start();
+    expect(spoken.join(" ")).toBe(OPENING.text);
+    expect(log).toContain("remember Boa noite 0");
+    expect(saved).toEqual([]);
+
+    await talk("A reunião com a escola.");
+    expect(saved.map(({ role, content }) => [role, content])).toEqual([
+      ["assistant", OPENING.text],
+      ["user", "A reunião com a escola."],
+      ["assistant", "Olá"],
+    ]);
+    expect(saved.map(({ isProactive }) => !!isProactive)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    // In the instructions, and not said twice
+    expect(prompt[0].content).toContain(OPENING.text);
+    expect(prompt.map(({ role }) => role)).toEqual(["system", "user"]);
+    act(() => screen.unmount());
+  });
+
+  /** Counts the pause of the person again, in a time that can be moved. */
+  async function inPause(seconds: number) {
+    inSilence(() => {
+      act(() => voice.setMuted(true));
+      act(() => voice.setMuted(false));
+      pass(seconds);
+    });
+    await wait(20);
+  }
+
+  it("pergunta na pausa, guarda a pergunta e não a presença (PRO-11, PRO-12)", async () => {
+    topicsOn = true;
+    const screen = await start();
+    await talk("Hoje foi um dia longo.");
+    spoken = [];
+    await inPause(9);
+    expect(spoken).toEqual([]);
+    await inPause(10);
+    const question = spoken.join(" ");
+    expect(question).toEndWith("?");
+    expect(saved.at(-1)).toMatchObject({
+      role: "assistant",
+      content: question,
+      isProactive: true,
+    });
+    const { length } = saved;
+    await inPause(12);
+    expect(spoken.join(" ")).not.toBe(question);
+    expect(saved).toHaveLength(length);
+    // Two without an answer are enough
+    spoken = [];
+    await inPause(30);
+    expect(spoken).toEqual([]);
+    act(() => screen.unmount());
+  });
+
+  it("não fala nas pausas com a opção desligada, no mudo ou com a ajuda (PRO-16, PRO-19)", async () => {
+    const screen = await start();
+    await talk("Hoje foi um dia longo.");
+    spoken = [];
+    await inPause(25);
+    expect(spoken).toEqual([]);
+
+    topicsOn = true;
+    act(() => voice.setMuted(true));
+    inSilence(() => pass(25));
+    await wait();
+    expect(spoken).toEqual([]);
+    act(() => voice.setMuted(false));
+
+    await talk("Não quero mais viver.");
+    spoken = [];
+    await inPause(25);
+    expect(spoken).toEqual([]);
+    act(() => screen.unmount());
+  });
+
+  it("só ouve quando a pessoa pede, e espera 3 min (PRO-15)", async () => {
+    topicsOn = true;
+    const screen = await start();
+    await talk("Deixa eu pensar.");
+    expect(spoken.join(" ")).toBe("Tudo bem. Fico só ouvindo.");
+    expect(log).not.toContain("answer");
+    spoken = [];
+    await inPause(30);
+    expect(spoken).toEqual([]);
+    inSilence(() => {
+      pass(169);
+      expect(voice.endsIn).toBeNull();
+      expect(log).not.toContain("silence");
+      pass(11);
+      expect(log).toContain("silence");
+    });
+
+    await talk("Pode falar.");
+    spoken = [];
+    await inPause(10);
+    expect(spoken).not.toEqual([]);
+    act(() => screen.unmount());
+  });
+
+  it("pede uma pergunta curta ao modelo, sem guardar o pedido (PRO-20)", async () => {
+    topicsOn = true;
+    const hint = "termine com uma pergunta curta";
+    const screen = await start();
+    const hinted: boolean[] = [];
+    for (let i = 0; i < 3; i++) {
+      await talk("Hoje foi um dia longo.");
+      hinted.push(prompt.at(-1)!.content.includes(hint));
+    }
+    expect(hinted).toEqual([true, true, false]);
+    await talk("Qual é a capital da França?");
+    expect(prompt.at(-1)!.content).not.toContain(hint);
+    expect(saved.some(({ content }) => content.includes(hint))).toBe(false);
     act(() => screen.unmount());
   });
 });

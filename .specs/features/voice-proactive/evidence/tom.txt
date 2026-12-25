@@ -1,0 +1,137 @@
+Tucano 2 0,5B, 40 pausas fictícias, no PC, em 25/12/2026. Cada bloco é um jeito de pedir (A, D, E, F) e uma temperatura.
+Só aparecem as frases que passaram nas regras de PRO-17. Ainda falta a leitura às cegas da Karlla.
+
+== A t=0.7: passam 13/40
+  Minha mãe vem passar o fim de semana aqui. => Com certeza! Minha mãe vai estar presente nesta ocasião especial?
+  Meu amigo não respondeu a minha mensagem. => Alguém enviou outra mensagem ao seu amigo após sua última resposta?
+  Comprei uma bicicleta usada. => Por quê você decidiu comprar a bicicleta?
+  Passei a tarde inteira no celular. => Isso está certo, você passou toda aquela hora em seu telefone?
+  Meu filho começou na escola nova. => O que significa 'começou' na nova escola?
+  Encontrei uma professora antiga na rua. => Quem você encontrou naquela velha?
+  Ganhei um elogio do meu professor. => Quais foram os motivos específicos pelo qual você recebeu esse elogio?
+  Terminei um livro lindo ontem. => Achei bonita a maneira como você decidiu terminar o seu último livro hoje à noite?
+  Minha vizinha escuta música muito alta. => Não seria legal você tentar falar mais alto?
+  Perdi a hora do treino de novo. => A sensação estranha em seu corpo quando você acorda sem treinar?
+  Queria morar mais perto do mar. => Quais são algumas razões pelas quais você poderia considerar mudar-se mais próximo ao mar?
+  Comecei a escrever um diário. => É interessante como começamos nossas jornadas nas coisas pequenas e significativas. Você já começou essa atividade antes?
+  Dividi a sobremesa com a minha sobrinha. => Com qual sobrancelha você dividiu a sobremesa?
+
+== D t=0.7: passam 7/40
+  Comecei a pintar de novo depois de anos. => Eu diria: como você começou a se interessar novamente pela pintura?
+  Comprei uma bicicleta usada. => Por exemplo: você tem alguma preocupação específica relacionada à compra ou uso da sua nova bicicleta?
+  Passei a tarde inteira no celular. => Sabe como essa pessoa passou toda a tarde curtindo seu telefone?
+  Fiz um bolo e deu errado. => Quais foram suas expectativas quando você fez o bolo?
+  Minha avó me ensinou a fazer crochê. => Fico feliz por você ter aprendido como fazê-lo! Você já tentou começar a crochê?
+  Terminei um livro lindo ontem. => Sobre qual livro você acabou de terminar?
+  Meu namorado esqueceu o nosso aniversário. => Afinal, se você não lembrou do seu próprio aniversário?
+
+== E t=0.7: passam 9/40
+  Queria voltar a estudar inglês, mas sempre deixo para depois. => Fico por último na hora de revisitar meus estudos em inglês.
+  Estou pensando em mudar de cidade. => Gostaria muito que você me contasse sua razão por querer sair da cidade atual?
+  Gastei mais do que devia este mês. => Fique tranquilo porque eu te ajudo nisso! Vamos lá: você tem feito os gastos dentro dos seus meios?
+  Meu amigo não respondeu a minha mensagem. => Ouvi dizendo que meu amigo esqueceu de responder à sua mensagem no seu telefone?
+  Comprei uma bicicleta usada. => Talvez algo como: “Por que você comprou a bicicleta?
+  Decidi parar de ver notícias de manhã. => Por que você escolheu não assistir às notícias pela primeira vez?
+  Estou aprendendo a cozinhar feijão. => Você já tentou aprender uma receita de feijão que requer apenas um pouco de paciência e prática?
+  Minha vizinha escuta música muito alta. => Que tal: 'Por que minha vizinha geralmente ouve música alta?
+  Comecei a escrever um diário. => Por que você começa a fazer o diário?
+
+== F t=0.7: passam 13/40
+  Queria voltar a estudar inglês, mas sempre deixo para depois. => De qual assunto o aluno deseja retornar aos estudos?
+  Minha mãe vem passar o fim de semana aqui. => Tem um lugar para ela ir onde quer que vá durante os fins de semana?
+  Gastei mais do que devia este mês. => Por qual motivo está gastando demais em seu lazer neste momento?
+  Meu amigo não respondeu a minha mensagem. => Havia quanto tempo meu amigo estava ausente na última vez que falei com ele?
+  Fiz um bolo e deu errado. => Quais foram alguns dos erros que eu cometi ao fazer o bolo?
+  Meu filho começou na escola nova. => De onde ele vai começar o ano escolar agora, por exemplo?
+  Decidi parar de ver notícias de manhã. => De qual notícia em particular você decidiu interromper os noticiários pela primeira vez nesta semana?
+  Meu pai não gostou da minha tatuagem. => Com qual cor meu irmão gostaria de combinar nossa pintura do pôr-do-sol?
+  Estou aprendendo a cozinhar feijão. => Existe uma técnica específica que eu deveria usar para preparar o feijão?
+  Minha vizinha escuta música muito alta. => Não vá lá para ouvir música alta, é perigoso. Você pode ajudar seu vizinho com isso!
+  Vou cantar no casamento da minha prima. => Posso ajudá-lo com alguma coisa para se preparar para o seu canto?
+  Perdi a hora do treino de novo. => Estou animado para começar minha nova rotina e ver como isso me ajuda ao longo da semana.
+  Meu namorado esqueceu o nosso aniversário. => De onde ele recebeu as datas do seu aniversario?
+
+== A t=0.2: passam 15/40
+  Não sei se aceito a proposta. => O que você acha da minha decisão de aceitar ou recusar?
+  Estou pensando em mudar de cidade. => Por quê você quer se mudar?
+  Comecei a pintar de novo depois de anos. => O que você tem em mente quando diz 'depois de anos'?
+  Não consegui acordar cedo outra vez. => Por qual motivo você não conseguiu se levantar tão cedo?
+  Gastei mais do que devia este mês. => Qual foi o gasto extra?
+  Fiz um bolo e deu errado. => Como você lidou com a decepção de fazer o bolo dar errado?
+  Minha avó me ensinou a fazer crochê. => O que você aprende fazendo crochê?
+  O ônibus atrasou e perdi a reunião. => Qual foi o motivo do atraso no ônibus?
+  Decidi parar de ver notícias de manhã. => O motivo pelo qual você decidiu não assistir às noticias pela primeira vez da manha?
+  Ganhei um elogio do meu professor. => Você recebeu algum reconhecimento ou feedback positivo de seu professor?
+  Meu pai não gostou da minha tatuagem. => O que meu pai diria se descobrisse a tatuagem?
+  Terminei um livro lindo ontem. => Que tipo de livros você gostou?
+  Achei fotos antigas da minha infância. => Qual foi a primeira foto ou lembrança de sua infância?
+  Comecei a escrever um diário. => Por onde você começou?
+  Dividi a sobremesa com a minha sobrinha. => Qual foi o ingrediente da sua sobremesa?
+
+== D t=0.2: passam 18/40
+  Briguei com a minha irmã no almoço. => Como você lidou emocionalmente após brigar com sua irmã?
+  Minha mãe vem passar o fim de semana aqui. => Como é a personalidade da sua mãe?
+  Não consegui acordar cedo outra vez. => Você pode me explicar por que não conseguiu despertar tão cedo?
+  Quero juntar dinheiro para viajar. => Qual é a melhor maneira de se manter organizado quando quer economizar dinheiro?
+  Comprei uma bicicleta usada. => Como você se sente em comprar um carro antigo?
+  Tenho uma apresentação na quinta e estou nervosa. => Você está se sentindo nervoso?
+  Fiz um bolo e deu errado. => Como você lidou emocionalmente depois do desastre no seu bolo?
+  Encontrei uma professora antiga na rua. => Como você se sente em encontrar alguém antigo?
+  Queria ter mais tempo para ler. => O que você estava fazendo quando disse "Eu queria ter mais tempo para ler"?
+  Minha avó me ensinou a fazer crochê. => Qual é a relação entre sua avó ensinar-lhe crochar?
+  Estou guardando um segredo da minha amiga. => Como você está lidando com esse segredo?
+  Decidi parar de ver notícias de manhã. => Como você decidiu começar a não assistir às notícias pela manhã?
+  Ganhei um elogio do meu professor. => Como você se sentiu ao receber esse elogio?
+  Meu pai não gostou da minha tatuagem. => Qual foi a natureza do seu relacionamento com seu pai?
+  Terminei um livro lindo ontem. => Você está se sentindo bem depois do fim desse novo livro?
+  Perdi a hora do treino de novo. => Qual foi seu tempo no último treino?
+  Achei fotos antigas da minha infância. => Como você se sente ao ver fotografias antigas?
+  Comecei a escrever um diário. => Como você começou seu diário?
+
+== E t=0.2: passam 20/40
+  Meu chefe mudou o prazo de novo. => O que você faria se seu chefe mudasse um prazo?
+  Minha mãe vem passar o fim de semana aqui. => Por que sua mãe vai ao lugar dela?
+  Gastei mais do que devia este mês. => Eu gastei demais neste mês.
+  Meu amigo não respondeu a minha mensagem. => Ele ainda responde às mensagens?
+  Comprei uma bicicleta usada. => Gostaria de saber se posso usar a bicicleta por um ano após ela ser adquirida?
+  Tenho uma apresentação na quinta e estou nervosa. => Estou animado(a) por ter a oportunidade de fazer minha apresentação.
+  Passei a tarde inteira no celular. => Claro! Que tal: “O que você fez durante toda aquela tarde?
+  Meu filho começou na escola nova. => Como é o primeiro dia de aula do meu filho?
+  Estou cansada de discutir por causa da louça. => A conversa virou uma batalha constante pela última peça de louça.
+  Queria ter mais tempo para ler. => Por que você quer ter mais tempo para ler?
+  Minha avó me ensinou a fazer crochê. => O que você aprendeu da sua avó?
+  Estou guardando um segredo da minha amiga. => O que está sendo mantido como segredo?
+  Ganhei um elogio do meu professor. => O que o seu professor me disse?
+  Meu pai não gostou da minha tatuagem. => O que seu pai diria se descobrisse uma tatuagem?
+  Estou aprendendo a cozinhar feijão. => O que torna o feijão uma boa refeição?
+  Meu namorado esqueceu o nosso aniversário. => Ele não me lembra do meu aniversário?
+  Queria morar mais perto do mar. => Por que você quer viver próximo ao mar?
+  Meu time perdeu a final. => A derrota deixou meu time triste.
+  Comecei a escrever um diário. => Escrever o jornal é uma atividade terapêutica que ajuda você a refletir sobre seus pensamentos e sentimentos.
+  Estou com saudade dos meus amigos da faculdade. => Sinto falta das minhas amizades na faculdade.
+
+== F t=0.2: passam 24/40
+  Queria voltar a estudar inglês, mas sempre deixo para depois. => Como posso melhorar meu tempo de estudo em inglês e ficar mais produtivo?
+  Briguei com a minha irmã no almoço. => Você pode me contar mais detalhes da briga que aconteceu durante o almoço?
+  Não sei se aceito a proposta. => Como posso saber o que é uma “proposta”?
+  Meu chefe mudou o prazo de novo. => Você pode fazer qualquer coisa para ajudar seu amigo com sua nova tarefa?
+  Comecei a pintar de novo depois de anos. => Como foi o processo para começar a pintar novamente após tanto tempo sem pintura?
+  Minha mãe vem passar o fim de semana aqui. => Quais são as coisas que minha mãe costuma fazer durante os fins de semana?
+  Meu amigo não respondeu a minha mensagem. => Como posso saber se meu amigo está chateado com isso?
+  Comprei uma bicicleta usada. => Qual é o seu estilo de pilotagem da sua bicicleta?
+  Passei a tarde inteira no celular. => Qual foi o aplicativo que você usou durante toda aquela tarde?
+  Fiz um bolo e deu errado. => Como posso consertar o problema do bolo?
+  Meu filho começou na escola nova. => Qual foi o problema mais difícil que ele enfrentou durante os primeiros dias da escola?
+  Encontrei uma professora antiga na rua. => Qual era o nome da sua ex-professora de matemática?
+  Minha avó me ensinou a fazer crochê. => O que sua mãe costumava dizer à minha avó quando ela começou a tricotar?
+  O ônibus atrasou e perdi a reunião. => Como posso ajudar o motorista do ônibus para que ele não perca mais as reuniões?
+  Estou guardando um segredo da minha amiga. => Qual é o seu segredo que sua amiga não sabe nada disso?
+  Meu pai não gostou da minha tatuagem. => Como ele se sente em relação à sua tatuagem, meu querido vizinho?
+  Terminei um livro lindo ontem. => Qual foi o título do seu novo romance que terminou recentemente?
+  Estou aprendendo a cozinhar feijão. => O que devo usar para preparar o feijão?
+  Minha vizinha escuta música muito alta. => Se eu pudesse fazer o meu vizinho ouvir melhor, como faria isso?
+  Vou cantar no casamento da minha prima. => Qual é o nome do seu primo que vai se casar neste ano?
+  Meu namorado esqueceu o nosso aniversário. => Por que ele não conseguiu lembrar do seu aniversário?
+  Queria morar mais perto do mar. => Qual seria o motivo preferido de uma pessoa que mora próximo ao mar?
+  Meu time perdeu a final. => Qual foi sua reação ao resultado da partida do seu time?
+  Dividi a sobremesa com a minha sobrinha. => Qual foi o motivo da divisão da sobremesa?

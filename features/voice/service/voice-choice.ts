@@ -20,6 +20,13 @@ export function speakerOf(voice: VoiceId): number {
   return SPEAKERS[voice];
 }
 
+export const bringsUpTopics = (): boolean =>
+  userPreferencesState$.bringsUpTopics.get() ?? true;
+
+export function setBringsUpTopics(value: boolean): void {
+  userPreferencesState$.bringsUpTopics.set(value);
+}
+
 export const isHeadphoneMode = (): boolean =>
   userPreferencesState$.isHeadphoneMode.get() ?? false;
 
