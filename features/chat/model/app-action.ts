@@ -272,7 +272,7 @@ async function openBest(
   let first = null;
   for (const opening of pages) {
     const opened = await opening;
-    if (opened?.page.isAboutIt) return opened;
+    if (opened?.page.isGoodMatch) return opened;
     first ??= opened;
   }
   return first;

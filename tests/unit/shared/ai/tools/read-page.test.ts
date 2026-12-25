@@ -11,7 +11,7 @@ afterEach(() => {
 function serve(body: string | Uint8Array, type = "text/html; charset=utf-8") {
   const fetchPage = mock(
     async (_url: string) =>
-      new Response(body as BodyInit_, { headers: { "content-type": type } }),
+      new Response(body as string, { headers: { "content-type": type } }),
   );
   globalThis.fetch = fetchPage as unknown as typeof fetch;
   return fetchPage;
@@ -58,7 +58,7 @@ test("tira o texto principal, sem menu, comentários nem links soltos", () => {
 test("começa pela parte que fala do pedido", async () => {
   serve(ARTICLE);
   const page = (await open("fazendas do Vale do Paraíba")) as WebPage;
-  expect(page.isAboutIt).toBe(true);
+  expect(page.isGoodMatch).toBe(true);
   expect(page.blocks[0].text).toBe("A chegada a São Paulo");
 });
 
@@ -108,6 +108,13 @@ test("na página inicial de um jornal, traz as manchetes", async () => {
   );
   const page = (await open("Quais são as notícias de hoje")) as WebPage;
   expect(page.blocks.map(({ text }) => text)).toEqual(titles);
+});
+
+test("dá preferência a páginas em português", async () => {
+  serve(ARTICLE.replace("<html>", '<html lang="pt-BR">'));
+  expect(await open("café")).toMatchObject({ isGoodMatch: true });
+  serve(ARTICLE.replace("<html>", '<html lang="en">'));
+  expect(await open("café")).toMatchObject({ isGoodMatch: false });
 });
 
 test("lê páginas antigas, em ISO-8859-1", async () => {

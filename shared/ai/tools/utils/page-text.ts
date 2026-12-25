@@ -6,8 +6,11 @@ export interface PageBlock {
   text: string;
 }
 
-export interface PageContent {
+interface PageContent {
   title: string;
+  /** As the page says, like "pt-BR". Many do not say. */
+  language: string;
+  isRecipe: boolean;
   /** The main text, without menus, ads and comments. */
   blocks: PageBlock[];
   /** The titles that a page of news links to. */
@@ -75,6 +78,7 @@ function readBlocks(html: string) {
   const headlines = new Set<string>();
   const data: string[] = [];
   let title = "";
+  let language = "";
   // <html> and <body> are optional in a page.
   let node: Node = {
     tag: "page",
@@ -119,6 +123,7 @@ function readBlocks(html: string) {
   const parser = new Parser(
     {
       onopentag(tag, attributes) {
+        if (tag === "html") language = attributes.lang ?? "";
         if (tag === "title" && !title) isTitle = true;
         if (tag === "script") {
           isData = /ld\+json/i.test(attributes.type ?? "");
@@ -174,7 +179,13 @@ function readBlocks(html: string) {
   parser.write(html);
   parser.end();
   flush();
-  return { title: clean(title), blocks, headlines: [...headlines], data };
+  return {
+    title: clean(title),
+    language,
+    blocks,
+    headlines: [...headlines],
+    data,
+  };
 }
 
 /**
@@ -289,10 +300,10 @@ function parseData(texts: readonly string[]): Data[] {
 }
 
 /** Takes the main text out of a page, as it was written. */
-export function readPage(html: string): PageContent & { isRecipe: boolean } {
-  const { title, blocks, headlines, data } = readBlocks(html);
+export function readPage(html: string): PageContent {
+  const { blocks, data, ...page } = readBlocks(html);
   const recipe = recipeIn(parseData(data));
-  if (recipe) return { title, blocks: recipe, headlines, isRecipe: true };
+  if (recipe) return { ...page, blocks: recipe, isRecipe: true };
 
   const main = findMain(blocks);
   const seen = new Set<string>();
@@ -304,9 +315,8 @@ export function readPage(html: string): PageContent & { isRecipe: boolean } {
     return true;
   });
   return {
-    title,
+    ...page,
     blocks: kept.map(({ kind, text }) => ({ kind, text })),
-    headlines,
     isRecipe: false,
   };
 }

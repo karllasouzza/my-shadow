@@ -24,8 +24,8 @@ for (const query of process.argv.slice(2)) {
       console.log(`Não leu: ${read.error.code} ${read.error.message}`);
       continue;
     }
-    const { blocks, isAboutIt } = read.data as WebPage;
-    console.log(`Fala do assunto: ${isAboutIt ? "sim" : "não"}`);
+    const { blocks, isGoodMatch } = read.data as WebPage;
+    console.log(`Serve para o pedido: ${isGoodMatch ? "sim" : "não"}`);
     for (const { kind, text } of blocks) console.log(`[${kind}] ${text}`);
   }
   // Sem pausa, o DuckDuckGo acha que é um robô.

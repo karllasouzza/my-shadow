@@ -166,8 +166,8 @@ export interface LinkInfo {
 export interface WebPage {
   /** Copied from the page, in order. */
   readonly blocks: readonly PageBlock[];
-  /** It mentions at least half of what was searched. */
-  readonly isAboutIt: boolean;
+  /** It is in Portuguese and mentions at least half of what was searched. */
+  readonly isGoodMatch: boolean;
 }
 
 export interface SearchResult {

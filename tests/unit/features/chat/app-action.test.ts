@@ -260,9 +260,9 @@ describe("internet", () => {
       success: true,
       data: { results: ["um", "dois", "tres", "quatro"].map(result) },
     };
-    const page = (isAboutIt: boolean, blocks: unknown[]) => ({
+    const page = (isGoodMatch: boolean, blocks: unknown[]) => ({
       success: true,
-      data: { isAboutIt, blocks },
+      data: { isGoodMatch, blocks },
     });
     pages["https://um.com"] = page(false, [
       { kind: "paragraph", text: "Assine o jornal." },
