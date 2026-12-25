@@ -3,6 +3,8 @@ export interface CatCamera {
   fov: number;
   position: readonly [number, number, number];
   target: readonly [number, number, number];
+  /** Pulls the tall grass on the left of the cat in, away from any text. */
+  tuckGrass?: boolean;
 }
 
 /** The whole cat with its toys, in a picture of `FULL_BODY_FRAME`. */
@@ -35,8 +37,9 @@ export const HAS_TALL_GRASS = true;
 /** The cat in the tall grass, with the left side free for text. */
 export const TALL_GRASS: CatCamera = {
   fov: 24,
-  position: [-2.3, 2.45, 14.2],
-  target: [-3.6, 2.3, 0],
+  position: [-2.3, 2.75, 16],
+  target: [-3.05, 2.6, 0],
+  tuckGrass: true,
 };
 
 /** The cat in the middle of the tall grass, in a picture of any width. */
