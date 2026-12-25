@@ -20,7 +20,7 @@ export const VOICE_CREDITS: readonly VoiceCredit[] = [
   {
     name: "Supertonic 3",
     author: "Supertone Inc.",
-    role: "Dá voz à Sombra",
+    role: "Dá voz ao gato",
     changes: INT8_CHANGE,
     license: "BigScience Open RAIL-M",
     licenseText: OPEN_RAIL_M_LICENSE,
@@ -51,7 +51,7 @@ export const VOICE_TERMS_NOTICE =
 
 /** The license forbids passing generated content off as made by a person. */
 export const MACHINE_VOICE_NOTICE =
-  "A voz da Sombra é gerada por computador, e o que ela diz é escrito por uma IA, que pode errar.";
+  "A voz do gato é gerada por computador, e o que ela diz é escrito por uma IA, que pode errar.";
 
 /** A summary of Attachment A, in the same order; the license text prevails. */
 export const VOICE_RULES: readonly string[] = [

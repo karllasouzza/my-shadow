@@ -1,3 +1,5 @@
+import { getCat } from "@/shared/profile";
+import { useValue } from "@legendapp/state/react";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { View } from "react-native";
@@ -11,48 +13,49 @@ import {
   WITH_YARN,
   type CatCamera,
 } from "./cat-framing";
+import { CAT_IMAGES, type CatImage } from "./cat-images";
 import type { CatState } from "./cat-stage";
 
 const MOODS = {
   calm: {
-    source: require("@/assets/images/cat/portrait-calm.webp"),
+    image: "portrait-calm",
     state: "presente",
     camera: PORTRAIT,
   },
   listening: {
-    source: require("@/assets/images/cat/portrait-listening.webp"),
+    image: "portrait-listening",
     state: "escutando",
     camera: PORTRAIT,
   },
   thinking: {
-    source: require("@/assets/images/cat/portrait-thinking.webp"),
+    image: "portrait-thinking",
     state: "refletindo",
     camera: PORTRAIT,
   },
   speaking: {
-    source: require("@/assets/images/cat/portrait-speaking.webp"),
+    image: "portrait-speaking",
     state: "falando",
     camera: PORTRAIT,
   },
   playing: {
-    source: require("@/assets/images/cat/portrait-playing.webp"),
+    image: "portrait-playing",
     state: "pensando",
     camera: WITH_YARN,
   },
   searching: {
-    source: require("@/assets/images/cat/portrait-searching.webp"),
+    image: "portrait-searching",
     state: "pesquisando",
     camera: WITH_BOX,
   },
   /** Resting: a walk in the tall grass, or a nap where that is turned off. */
   resting: {
-    source: require("@/assets/images/cat/portrait-asleep.webp"),
+    image: "portrait-asleep",
     state: HAS_TALL_GRASS ? "natureza" : "enrolado",
     camera: HAS_TALL_GRASS ? TALL_GRASS_CENTERED : CURLED_UP,
   },
 } satisfies Record<
   string,
-  { source: number; state: CatState; camera: CatCamera }
+  { image: CatImage; state: CatState; camera: CatCamera }
 >;
 
 export type CatMood = keyof typeof MOODS;
@@ -73,19 +76,21 @@ export function CatPortrait({
   height,
   animated = true,
 }: CatPortraitProps) {
+  const { look } = useValue(getCat);
   const [isMoving, setIsMoving] = useState(false);
-  const { source, state, camera } = MOODS[mood];
+  const { image, state, camera } = MOODS[mood];
 
   return (
     <View style={{ width: "100%", height }}>
       <Image
-        source={source}
+        source={CAT_IMAGES[look][image]}
         style={{ width: "100%", height: "100%", opacity: isMoving ? 0 : 1 }}
         contentFit="cover"
       />
       {animated && (
         <CatCanvas
           state={state}
+          look={look}
           camera={camera}
           onVisibleChange={setIsMoving}
         />

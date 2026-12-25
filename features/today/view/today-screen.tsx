@@ -7,14 +7,22 @@ import {
   startVoiceConversation,
 } from "@/features/chat/navigation";
 import { greetingForHour } from "@/features/today/greeting";
-import { getAvailableModels } from "@/shared/ai/models";
+import { DownloadStatus } from "@/features/welcome/components/download-status";
+import { firstDownload$ } from "@/features/welcome/service/first-download";
+import {
+  dismissInvitation,
+  getInvitation,
+} from "@/features/welcome/service/invitation";
+import { getCat } from "@/shared/profile";
+import { getAvailableModels, chatModelArrivals$ } from "@/shared/ai/models";
+import { useValue } from "@legendapp/state/react";
 import { Link, router, useFocusEffect } from "expo-router";
 import {
   AudioLines,
   MessageCircle,
   SlidersHorizontal,
 } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 /** How often the app opens with the cat in the tall grass. */
@@ -26,6 +34,9 @@ export function TodayScreen() {
   );
   const [startsInGrass] = useState(() => Math.random() < GRASS_CHANCE);
   const [needsModel, setNeedsModel] = useState(false);
+  const cat = useValue(getCat);
+  const invitation = useValue(getInvitation);
+  const downloadStatus = useValue(firstDownload$.status);
 
   useFocusEffect(
     useCallback(() => {
@@ -40,6 +51,12 @@ export function TodayScreen() {
     }, []),
   );
 
+  // A download may end with this screen already in front
+  const arrivals = useValue(chatModelArrivals$);
+  useEffect(() => {
+    if (arrivals > 0) setNeedsModel(false);
+  }, [arrivals]);
+
   return (
     <ScrollView className="flex-1 bg-background">
       <CatScene
@@ -52,7 +69,7 @@ export function TodayScreen() {
             <Button
               variant="ghost"
               size="icon"
-              accessibilityLabel="O que a Sombra sabe"
+              accessibilityLabel={`O que ${cat.the} sabe`}
             >
               <Icon
                 as={SlidersHorizontal}
@@ -64,7 +81,27 @@ export function TodayScreen() {
       />
 
       <View className="-mt-6 gap-6 rounded-t-3xl bg-background px-5 pb-6 pt-6">
-        {needsModel ? (
+        {invitation !== "none" && (
+          <View className="gap-3 rounded-3xl bg-accent p-5">
+            <Text variant="h4">Ainda não sei o seu nome</Text>
+            <Text className="leading-6">
+              Me conta como te chamar e como falar com você. Leva um minuto e
+              nada do que já está aqui muda.
+            </Text>
+            <Button onPress={() => router.push("/inicio")}>
+              <Text>Contar</Text>
+            </Button>
+            <Button variant="ghost" onPress={dismissInvitation}>
+              <Text>Agora não</Text>
+            </Button>
+          </View>
+        )}
+        {needsModel && downloadStatus === "downloading" ? (
+          <View className="gap-3 rounded-3xl bg-accent p-5">
+            <Text variant="h4">Já vou acordar</Text>
+            <DownloadStatus />
+          </View>
+        ) : needsModel ? (
           <View className="gap-3 rounded-3xl bg-accent p-5">
             <Text variant="h4">Preciso de um modelo de IA</Text>
             <Text className="leading-6">

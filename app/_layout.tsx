@@ -1,9 +1,11 @@
 import UserPreferencesProvider from "@/context/user-preferences/provider";
-import { areChatsPersisted } from "@/database/chat";
+import chatState$, { areChatsPersisted } from "@/database/chat";
 import "@/lib/reanimated-config";
 import { clearTemporary } from "@/shared/ai/context-cache";
 import { getTextEngine } from "@/shared/ai/text-generation";
 import { onMemoryForgotten } from "@/shared/memory";
+import { onProfileChanged } from "@/shared/profile";
+import { updateAppIconOnLeaving } from "@/features/welcome/service/app-icon";
 import { refreshWidgets } from "@/features/widgets/widget-task";
 import { PortalHost } from "@rn-primitives/portal";
 import { Stack } from "expo-router";
@@ -22,7 +24,15 @@ onMemoryForgotten((conversationIds) => {
   for (const id of conversationIds) void getTextEngine().forgetConversation(id);
 });
 
+// The old name and answers start every conversation the model already read
+onProfileChanged(() => {
+  for (const id of Object.keys(chatState$.conversations.peek() ?? {})) {
+    void getTextEngine().forgetConversation(id);
+  }
+});
+
 export default function RootLayout() {
+  useEffect(updateAppIconOnLeaving, []);
   useEffect(() => {
     refreshWidgets().catch(() => {});
     if (areChatsPersisted) return;
@@ -48,6 +58,30 @@ export default function RootLayout() {
                 name="(tabs)"
                 options={{
                   animation: "fade",
+                }}
+              />
+              <Stack.Screen
+                name="inicio"
+                options={{
+                  animation: "fade",
+                }}
+              />
+              <Stack.Screen
+                name="sobre-gato"
+                options={{
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
+                name="sobre-voce/index"
+                options={{
+                  animation: "slide_from_right",
+                }}
+              />
+              <Stack.Screen
+                name="sobre-voce/[id]"
+                options={{
+                  animation: "slide_from_right",
                 }}
               />
               <Stack.Screen

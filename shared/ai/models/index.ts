@@ -5,6 +5,7 @@ export {
   isModelDownloaded,
   removeDownloadedModel,
 } from "./downloads";
+export { chatModelArrivals$, noteDownloadedModel } from "./arrival";
 export {
   autoLoadLastModel,
   getAvailableModels,

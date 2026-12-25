@@ -2,6 +2,8 @@
 // Android draws widgets from plain functions, so the React Compiler and hooks
 // cannot be used in this file.
 
+import { CAT_IMAGES } from "@/components/cat/cat-images";
+import { getCat } from "@/shared/profile";
 import {
   QUESTION_WIDGET,
   VOICE_LINK,
@@ -52,9 +54,7 @@ const BUTTONS_WIDTH = 192;
 /** A smaller cat would not be recognizable. */
 const MIN_CAT_HEIGHT = 48;
 
-const LISTENING_CAT = require("@/assets/images/cat/listening.webp");
 const LISTENING_RATIO = 782 / 895;
-const SITTING_CAT = require("@/assets/images/cat/sitting.webp");
 const SITTING_RATIO = 828 / 867;
 
 interface LinkButtonProps {
@@ -98,7 +98,7 @@ function VoiceWidget({ palette, info }: { palette: Palette; info: WidgetInfo }) 
     <FlexWidget
       clickAction="OPEN_URI"
       clickActionData={{ uri: VOICE_LINK }}
-      accessibilityLabel="Falar com a Sombra"
+      accessibilityLabel={`Falar com ${getCat().the}`}
       style={{
         width: "match_parent",
         height: "match_parent",
@@ -110,7 +110,7 @@ function VoiceWidget({ palette, info }: { palette: Palette; info: WidgetInfo }) 
       }}
     >
       <ImageWidget
-        image={LISTENING_CAT}
+        image={CAT_IMAGES[getCat().look].listening}
         imageHeight={Math.round(catHeight)}
         imageWidth={Math.round(catHeight * LISTENING_RATIO)}
       />
@@ -181,7 +181,7 @@ function QuestionWidget({ palette, info, question }: QuestionWidgetProps) {
       </FlexWidget>
       {catHeight >= MIN_CAT_HEIGHT && (
         <ImageWidget
-          image={SITTING_CAT}
+          image={CAT_IMAGES[getCat().look].sitting}
           imageHeight={Math.round(catHeight)}
           imageWidth={Math.round(catHeight * SITTING_RATIO)}
         />

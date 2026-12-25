@@ -16,6 +16,8 @@ import {
   type VoiceBlocker,
 } from "@/features/voice/view-model/use-live-voice";
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
+import { getCat } from "@/shared/profile";
+import { useValue } from "@legendapp/state/react";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   Check,
@@ -173,6 +175,7 @@ function CallButton({
 
 export function LiveVoiceScreen() {
   const insets = useSafeAreaInsets();
+  const cat = useValue(getCat);
   const [picture, setPicture] = useState({ width: 0, height: 0 });
   const { conversationId, pergunta } = useLocalSearchParams<{
     conversationId?: string;
@@ -271,7 +274,7 @@ export function LiveVoiceScreen() {
               accessibilityLiveRegion="polite"
             >
               <Text className="text-xl font-bold text-wall-foreground">
-                {blocker ? view.title : "Sombra"}
+                {blocker ? view.title : cat.name}
               </Text>
               {!blocker && (
                 <Text className="text-wall-foreground">{view.title}</Text>
@@ -375,8 +378,8 @@ export function LiveVoiceScreen() {
           />
         </View>
         <Text className="text-center text-xs text-muted-foreground">
-          Sua voz é entendida aqui no celular e o áudio não é guardado. A voz da
-          Sombra é gerada por computador.
+          Sua voz é entendida aqui no celular e o áudio não é guardado. A voz
+          {` ${cat.of} é gerada por computador.`}
         </Text>
       </View>
     </View>

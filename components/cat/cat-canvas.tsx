@@ -1,4 +1,5 @@
 import { useUserPreferences } from "@/context/user-preferences/context";
+import type { CatLook } from "@/shared/profile";
 import { useIsFocused } from "expo-router";
 import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
 import { useEffect, useRef, useState } from "react";
@@ -22,6 +23,7 @@ let isBroken = false;
 
 interface CatCanvasProps {
   state: CatState;
+  look?: CatLook;
   camera: CatCamera;
   /** Tells when the animated cat can take the place of the still image. */
   onVisibleChange: (visible: boolean) => void;
@@ -33,6 +35,7 @@ type Size = { width: number; height: number };
 
 function Canvas({
   state,
+  look,
   camera,
   onVisibleChange,
   onFail,
@@ -44,12 +47,19 @@ function Canvas({
   const isMounted = useRef(true);
   const frame = useRef(0);
   const current = useRef({ state, camera });
+  const currentLook = useRef(look);
 
   useEffect(() => {
     if (current.current.state === state) return;
     current.current = { state, camera };
     stage.current?.setState(state, camera);
   }, [state, camera]);
+
+  useEffect(() => {
+    if (currentLook.current === look) return;
+    currentLook.current = look;
+    stage.current?.setLook(look);
+  }, [look]);
 
   useEffect(() => {
     isMounted.current = true;
@@ -98,6 +108,7 @@ function Canvas({
       const opening = current.current;
       const created = await createCatStage(gl as unknown as DrawingArea, {
         ...opening,
+        look: currentLook.current,
         shadowColor: SHADOW_COLORS[colorScheme === "dark" ? "dark" : "light"],
         pixelRatio: PixelRatio.get() * OVERSIZE,
       });
@@ -105,6 +116,7 @@ function Canvas({
       // The state may have changed while the model was opening.
       const { state: wanted, camera: view } = current.current;
       if (wanted !== opening.state) created.setState(wanted, view);
+      created.setLook(currentLook.current);
       stage.current = created;
       play(created);
     } catch (error) {

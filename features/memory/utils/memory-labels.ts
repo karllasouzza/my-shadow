@@ -54,7 +54,7 @@ export function filterMemories(
 const FAILURES: Record<MemoryFailure, string> = {
   unavailable:
     "Não consegui abrir as lembranças. Feche e abra o app para tentar de novo.",
-  disabled: "As lembranças estão desligadas em O que a Sombra sabe.",
+  disabled: "As lembranças estão desligadas. Ligue na tela Lembranças.",
   empty: "Escreva o que você quer que eu lembre.",
   too_long: `Encurte para até ${MAX_MEMORY_LENGTH} letras.`,
   full: "A memória está cheia. Apague algo para guardar mais.",

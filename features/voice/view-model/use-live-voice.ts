@@ -49,6 +49,12 @@ import {
 } from "@/shared/ai/speech";
 import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
 import { recall } from "@/shared/memory";
+import {
+  agreeWith,
+  getProfile,
+  startWithProfile,
+  withProfile,
+} from "@/shared/profile";
 import { checkForHelp, type Risk } from "@/shared/safety";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -157,11 +163,13 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       const isWriting = !isStory && !!action?.onAnswer;
 
       await waitForEngine(signal);
-      const { messages: prompt, memoryIds } = recall(
+      const { messages: recalled, memoryIds } = recall(
         history,
         id,
         cutRef.current.id === id ? cutRef.current.messages : 0,
       );
+      const prompt = withProfile(recalled);
+      const { treatment, cat } = getProfile();
       const enough = new AbortController();
       const stop = () => enough.abort();
       signal.addEventListener("abort", stop);
@@ -169,6 +177,9 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
 
       const asked = action ? withLastMessage(prompt, action.prompt) : prompt;
       const isLong = isStory || isWriting;
+      /** A text to keep goes to the document as the model wrote it. */
+      const polish = (answer: string) =>
+        isLong ? answer : agreeWith(answer, treatment, text, cat?.sex);
 
       /** The app saves what it asked the model to write. */
       const keep = (
@@ -194,7 +205,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
             ? { isLongReply: true }
             : {
                 conversationId: voiceCacheId(id),
-                history: toVoiceMessages(history, question),
+                history: toVoiceMessages(startWithProfile(history), question),
               }),
           enableThinking: false,
           maxTokens: -1,
@@ -210,7 +221,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
               written = written.slice(0, repeatedAt);
               stop();
             }
-            onText(written);
+            onText(polish(written));
           },
         },
       );
@@ -218,7 +229,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
 
       if (!written && result.success && result.data.text && !signal.aborted) {
         written = result.data.text;
-        onText(written);
+        onText(polish(written));
       }
       if (written.trim()) {
         const { documentIds, problem } = keep(written.trim());
@@ -227,7 +238,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         addMessage(id, {
           ...createChatMessage(
             "assistant",
-            written.trim() + ending,
+            polish(written.trim()) + ending,
             undefined,
             modelId,
           ),
@@ -258,7 +269,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       // The first answer does not wait for the whole conversation to be read
       const id = conversationRef.current;
       void getTextEngine().prepareConversation(
-        toVoiceMessages(id ? getMessages(id) : [], question),
+        toVoiceMessages(startWithProfile(id ? getMessages(id) : []), question),
         {
           conversationId: id ? voiceCacheId(id) : undefined,
           enableThinking: false,

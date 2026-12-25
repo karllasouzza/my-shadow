@@ -1,3 +1,4 @@
+import { getCat } from "@/shared/profile";
 import type { ChatConversation, ChatMessage } from "@/database/chat/types";
 
 const MAX_NAME_LENGTH = 60;
@@ -40,8 +41,9 @@ export function conversationText(
   conversation: ChatConversation,
   now: Date = new Date(),
 ): string {
+  const cat = getCat();
   const blocks = [
-    `${conversation.title}\nConversa com a Sombra, exportada em ${dayOf(now)} às ${timeOf(now)}`,
+    `${conversation.title}\nConversa com ${cat.the}, exportada em ${dayOf(now)} às ${timeOf(now)}`,
   ];
   let lastDay = "";
   for (const message of conversation.messages.filter(isShown)) {
@@ -52,7 +54,7 @@ export function conversationText(
     const isUser = message.role === "user";
     const text = isUser ? message.content : withoutMarks(message.content);
     blocks.push(
-      `${isUser ? "Você" : "Sombra"} (${timeOf(date)}):\n${text.trim()}`,
+      `${isUser ? "Você" : cat.name} (${timeOf(date)}):\n${text.trim()}`,
     );
   }
   return `${blocks.join("\n\n")}\n`;
