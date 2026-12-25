@@ -21,12 +21,8 @@ export const PORTRAIT: CatCamera = {
   target: [0, 1.98, 0],
 };
 
-/** The head, in a small square. */
-export const FACE: CatCamera = {
-  fov: 21,
-  position: [0.5, 2.4, 6.2],
-  target: [0, 2.1, 0],
-};
+/** The head, in a small square: the same cut as its still image has there. */
+export const FACE: CatCamera = { ...PORTRAIT, fov: 20.5 };
 
 /** The cat curled up on the floor, seen from the same distance. */
 export const CURLED_UP: CatCamera = {

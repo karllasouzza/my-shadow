@@ -69,8 +69,8 @@ interface CatPortraitProps {
 
 /**
  * The 3D cat up close, as wide as its parent, for conversations: the face shows
- * who is speaking. The still image is only for phones that cannot draw it, or
- * where the person asked for less motion. It is cut at the bottom, so something must stand in front.
+ * who is speaking. A still image stands in until it opens. It is cut at the
+ * bottom, so something must stand in front.
  */
 export function CatPortrait({
   mood,
@@ -78,27 +78,24 @@ export function CatPortrait({
   isFloating = false,
 }: CatPortraitProps) {
   const { look } = useValue(getCat);
-  const [isStill, setIsStill] = useState(false);
+  const [isMoving, setIsMoving] = useState(false);
   const { image, state, camera } = MOODS[mood];
   const Canvas = isFloating ? FloatingCatCanvas : CatCanvas;
 
   return (
     <View style={{ width: "100%", height }}>
-      {isStill ? (
-        <Image
-          {...CAT_IMAGE_CACHE}
-          source={CAT_IMAGES[look][image]}
-          style={{ width: "100%", height: "100%" }}
-          contentFit="cover"
-        />
-      ) : (
-        <Canvas
-          state={state}
-          look={look}
-          camera={camera}
-          onUnavailable={() => setIsStill(true)}
-        />
-      )}
+      <Image
+        {...CAT_IMAGE_CACHE}
+        source={CAT_IMAGES[look][image]}
+        style={{ width: "100%", height: "100%", opacity: isMoving ? 0 : 1 }}
+        contentFit="cover"
+      />
+      <Canvas
+        state={state}
+        look={look}
+        camera={camera}
+        onVisibleChange={setIsMoving}
+      />
     </View>
   );
 }

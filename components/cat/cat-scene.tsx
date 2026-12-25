@@ -82,6 +82,7 @@ export function CatScene({
       {/* The cat stays inside until the grass is ready to be drawn. */}
       <Pressable
         className="absolute bottom-7 right-2"
+        style={{ opacity: isGrassVisible ? 0 : 1 }}
         disabled={!hasGrass}
         onPress={() => setWantsGrass(!wantsGrass)}
         accessible={hasGrass}
@@ -95,7 +96,7 @@ export function CatScene({
         <CatFigure
           pose={pose}
           height={CAT_HEIGHT}
-          isAway={wantsGrass && (isGrassVisible || startsInGrass)}
+          animated={!isGrassVisible && !(wantsGrass && startsInGrass)}
         />
       </Pressable>
 
