@@ -166,7 +166,9 @@ export interface LinkInfo {
 export interface WebPage {
   /** Copied from the page, in order. */
   readonly blocks: readonly PageBlock[];
-  /** It is in Portuguese and mentions at least half of what was searched. */
+  /** When it was written or updated, if the page says. */
+  readonly date: number | null;
+  /** In Portuguese, recent if it has to be, and with what was asked. */
   readonly isGoodMatch: boolean;
 }
 

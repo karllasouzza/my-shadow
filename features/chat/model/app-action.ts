@@ -223,6 +223,8 @@ interface WebResult {
 }
 
 const MAX_WEB_RESULTS = 3;
+/** The next ones are only opened when the first do not answer. */
+const MAX_OPENED = 6;
 const MAX_SNIPPET_CHARS = 200;
 
 /** Without the characters that would break the link in Markdown. */
@@ -255,25 +257,29 @@ function asCopy(blocks: WebPage["blocks"]): string {
   return text.trim();
 }
 
-/** Opens the results at the same time, and keeps the first about the subject. */
+/** Opens three at a time, and keeps the first that answers the request. */
 async function openBest(
   results: readonly WebResult[],
   query: string,
   signal?: AbortSignal,
 ): Promise<{ result: WebResult; page: WebPage } | null> {
-  const pages = results.map(async (result) => {
-    const read = await runChatTool(
-      "read_page",
-      { url: result.url, about: query },
-      signal,
-    );
-    return read.success ? { result, page: read.data as WebPage } : null;
-  });
   let first = null;
-  for (const opening of pages) {
-    const opened = await opening;
-    if (opened?.page.isGoodMatch) return opened;
-    first ??= opened;
+  for (let from = 0; from < results.length; from += MAX_WEB_RESULTS) {
+    if (signal?.aborted) break;
+    const group = results.slice(from, from + MAX_WEB_RESULTS);
+    const pages = group.map(async (result) => {
+      const read = await runChatTool(
+        "read_page",
+        { url: result.url, about: query },
+        signal,
+      );
+      return read.success ? { result, page: read.data as WebPage } : null;
+    });
+    for (const opening of pages) {
+      const opened = await opening;
+      if (opened?.page.isGoodMatch) return opened;
+      first ??= opened;
+    }
   }
   return first;
 }
@@ -306,7 +312,7 @@ async function searchWeb(
   }
   const results = (result.data as { results: WebResult[] }).results.slice(
     0,
-    MAX_WEB_RESULTS,
+    MAX_OPENED,
   );
   if (results.length === 0) {
     return answer(`Pesquisei “${query}” e não achei nada.`);
@@ -314,15 +320,21 @@ async function searchWeb(
   const best = await openBest(results, query, signal);
   if (!best) {
     return answer(
-      `Não consegui abrir os sites, mas o DuckDuckGo mostrou isto sobre “${query}”:\n\n${results.map(asSource).join("\n")}`,
+      `Não consegui abrir os sites, mas o DuckDuckGo mostrou isto sobre “${query}”:\n\n${results.slice(0, MAX_WEB_RESULTS).map(asSource).join("\n")}`,
     );
   }
-  const others = results.filter((result) => result !== best.result);
+  const others = results
+    .filter((result) => result !== best.result)
+    .slice(0, MAX_WEB_RESULTS - 1);
+  const { blocks, date } = best.page;
+  const when = date
+    ? ` Página de ${new Date(date).toLocaleDateString("pt-BR")}.`
+    : "";
   const more = others.length
     ? `\n\nOutros sites:\n\n${others.map(asSource).join("\n")}`
     : "";
   return answer(
-    `Achei isto em ${asLink(best.result)}, copiado do site:\n\n${asCopy(best.page.blocks)}${more}`,
+    `Achei isto em ${asLink(best.result)}, copiado do site.${when}\n\n${asCopy(blocks)}${more}`,
   );
 }
 
