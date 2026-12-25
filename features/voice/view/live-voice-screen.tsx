@@ -15,6 +15,7 @@ import {
   canLeaveApp,
   useIsCallWindowOpen,
 } from "@/features/voice/service/live-call";
+import { useCallPresence } from "@/features/voice/view/use-call-presence";
 import { PHASE_MOODS } from "@/features/voice/view/phase-moods";
 import {
   isHeadphoneMode,
@@ -30,7 +31,7 @@ import {
 import { DAILY_QUESTIONS } from "@/features/widgets/daily-question";
 import { getCat } from "@/shared/profile";
 import { useValue } from "@legendapp/state/react";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   Check,
   Hand,
@@ -45,7 +46,7 @@ import {
 } from "lucide-react-native";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, ScrollView, View } from "react-native";
+import { BackHandler, Linking, ScrollView, View } from "react-native";
 import { toast } from "sonner-native";
 import Animated, {
   useAnimatedStyle,
@@ -225,7 +226,12 @@ export function LiveVoiceScreen() {
   }>();
   // Links can come from outside the app, so only known questions are accepted.
   const question = DAILY_QUESTIONS.find((known) => known === pergunta);
-  const { isActive, voice } = useVoiceCall();
+  const { isActive, voice: current } = useVoiceCall();
+  const [last, setLast] = useState(current);
+  if (current && current !== last) setLast(current);
+  /** What was on the screen stays while the call closes. */
+  const hasEnded = !isActive && last !== null;
+  const voice = current ?? (hasEnded ? last : null);
   const state = voice?.state ?? null;
   const blocker = voice?.blocker ?? null;
   const textRef = useRef<ScrollView>(null);
@@ -241,13 +247,36 @@ export function LiveVoiceScreen() {
     };
   }, [conversationId, question]);
 
-  const leave = useCallback(() => {
+  const catHeight = Math.min(
+    picture.width * CAT_HEIGHT_PER_WIDTH,
+    picture.height * CAT_PICTURE_SHARE,
+  );
+  const { isLeaving, leaveThen, screenStyle, catStyle, controlsStyle } =
+    useCallPresence(catHeight);
+
+  const goOn = useCallback(() => {
     const { voice, options } = getVoiceCall();
     const id = voice?.getConversationId() ?? options.conversationId;
     if (id) openConversation(id);
     else if (router.canGoBack()) router.back();
     else router.replace("/");
   }, []);
+  const leave = useCallback(() => leaveThen(goOn), [leaveThen, goOn]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (!router.canGoBack()) return false;
+          leaveThen(() => router.back());
+          return true;
+        },
+      );
+      return () => subscription.remove();
+    }, [leaveThen]),
+  );
+
   const close = endVoiceCall;
 
   // It can also end in the notice, with this screen open
@@ -291,7 +320,7 @@ export function LiveVoiceScreen() {
     else voice.pause();
   };
 
-  const view = blocker
+  const open = blocker
     ? { ...BLOCKERS[blocker], mood: "calm" as const }
     : state
       ? {
@@ -315,6 +344,15 @@ export function LiveVoiceScreen() {
           action: null,
         };
 
+  const view = hasEnded
+    ? {
+        ...open,
+        title: "Conversa encerrada",
+        message: null,
+        mood: "calm" as const,
+      }
+    : open;
+
   /** The opener is said before there is any answer. */
   const hasCaption = !!state?.reply || !!state?.caption.some(Boolean);
   const hasText = !blocker && !!(state?.heard || hasCaption);
@@ -322,142 +360,150 @@ export function LiveVoiceScreen() {
   return (
     <View
       className="flex-1 bg-background px-3"
-      style={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }}
+      style={{
+        paddingTop: insets.top + 8,
+        paddingBottom: insets.bottom + 12,
+        pointerEvents: isLeaving ? "none" : "auto",
+      }}
     >
-      <View
-        className="flex-1 items-center justify-end overflow-hidden rounded-3xl bg-wall"
-        onLayout={({ nativeEvent }) => setPicture(nativeEvent.layout)}
-      >
+      <Animated.View style={[{ flex: 1 }, screenStyle]}>
         <View
-          className="w-full items-center justify-center"
-          style={{ pointerEvents: "none" }}
+          className="flex-1 items-center justify-end overflow-hidden rounded-3xl bg-wall"
+          onLayout={({ nativeEvent }) => setPicture(nativeEvent.layout)}
         >
-          {voice && <VoiceHalo level={voice.level} />}
-          <CatPortrait
-            mood={view.mood}
-            height={Math.min(
-              picture.width * CAT_HEIGHT_PER_WIDTH,
-              picture.height * CAT_PICTURE_SHARE,
-            )}
-          />
-        </View>
+          <Animated.View
+            style={[
+              {
+                width: "100%",
+                alignItems: "center",
+                justifyContent: "center",
+                pointerEvents: "none",
+              },
+              catStyle,
+            ]}
+          >
+            {voice && <VoiceHalo level={voice.level} />}
+            <CatPortrait mood={view.mood} height={catHeight} />
+          </Animated.View>
 
-        <View className="absolute inset-0 justify-between p-3">
-          <View className="flex-row items-start gap-2">
-            {canLeaveApp ? <HeadphoneButton /> : <View className="size-11" />}
-            <View
-              className="flex-1 items-center pt-1"
-              accessibilityLiveRegion="polite"
-            >
-              <Text className="text-xl font-bold text-wall-foreground">
-                {blocker ? view.title : cat.name}
-              </Text>
-              {!blocker && (
-                <Text className="text-wall-foreground">{view.title}</Text>
-              )}
-              {view.message && (
-                <Text className="mt-1 text-center text-sm leading-5 text-wall-foreground">
-                  {view.message}
+          <View className="absolute inset-0 justify-between p-3">
+            <View className="flex-row items-start gap-2">
+              {canLeaveApp ? <HeadphoneButton /> : <View className="size-11" />}
+              <View
+                className="flex-1 items-center pt-1"
+                accessibilityLiveRegion="polite"
+              >
+                <Text className="text-xl font-bold text-wall-foreground">
+                  {blocker ? view.title : cat.name}
                 </Text>
+                {!blocker && (
+                  <Text className="text-wall-foreground">{view.title}</Text>
+                )}
+                {view.message && (
+                  <Text className="mt-1 text-center text-sm leading-5 text-wall-foreground">
+                    {view.message}
+                  </Text>
+                )}
+              </View>
+              {voice?.getConversationId() ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onPress={leave}
+                  accessibilityLabel="Ver por escrito, sem encerrar"
+                >
+                  <Icon
+                    as={MessageCircle}
+                    className="size-6 text-wall-foreground"
+                  />
+                </Button>
+              ) : (
+                <View className="size-11" />
               )}
             </View>
-            {voice?.getConversationId() ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                onPress={leave}
-                accessibilityLabel="Ver por escrito, sem encerrar"
+
+            {hasText && (
+              <ScrollView
+                ref={textRef}
+                className="max-h-[60%] flex-grow-0 rounded-2xl bg-black/70"
+                onContentSizeChange={() => {
+                  // The newest words stay in sight while the person talks
+                  if (state?.phase === "hearing")
+                    textRef.current?.scrollToEnd();
+                }}
+                contentContainerStyle={{ padding: 12, gap: 8 }}
               >
-                <Icon
-                  as={MessageCircle}
-                  className="size-6 text-wall-foreground"
-                />
-              </Button>
-            ) : (
-              <View className="size-11" />
+                {state?.heard ? (
+                  <Text
+                    className="text-center text-white/80"
+                    numberOfLines={state.phase === "hearing" ? undefined : 2}
+                  >
+                    {`Você: ${state.heard}`}
+                  </Text>
+                ) : null}
+                {state && hasCaption ? (
+                  isReplyWhole ? (
+                    <Text className="text-center text-xl leading-8 text-white">
+                      {state.reply}
+                    </Text>
+                  ) : (
+                    <VoiceCaption lines={state.caption} />
+                  )
+                ) : null}
+                {voice?.helpRisk && <HelpContacts risk={voice.helpRisk} />}
+              </ScrollView>
             )}
           </View>
-
-          {hasText && (
-            <ScrollView
-              ref={textRef}
-              className="max-h-[60%] flex-grow-0 rounded-2xl bg-black/70"
-              onContentSizeChange={() => {
-                // The newest words stay in sight while the person talks
-                if (state?.phase === "hearing") textRef.current?.scrollToEnd();
-              }}
-              contentContainerStyle={{ padding: 12, gap: 8 }}
-            >
-              {state?.heard ? (
-                <Text
-                  className="text-center text-white/80"
-                  numberOfLines={state.phase === "hearing" ? undefined : 2}
-                >
-                  {`Você: ${state.heard}`}
-                </Text>
-              ) : null}
-              {state && hasCaption ? (
-                isReplyWhole ? (
-                  <Text className="text-center text-xl leading-8 text-white">
-                    {state.reply}
-                  </Text>
-                ) : (
-                  <VoiceCaption lines={state.caption} />
-                )
-              ) : null}
-              {voice?.helpRisk && <HelpContacts risk={voice.helpRisk} />}
-            </ScrollView>
-          )}
         </View>
-      </View>
 
-      <View className="gap-3 pt-4">
-        {blocker && (
-          <Button size="lg" onPress={solveBlocker}>
-            <Text>{view.action}</Text>
-          </Button>
-        )}
-        <View className="flex-row justify-center">
-          {voice && state && !blocker && (
-            <>
-              <CallButton
-                icon={
-                  state.phase === "paused"
-                    ? Play
-                    : state.phase === "hearing"
-                      ? Check
-                      : needsTouch
-                        ? Hand
-                        : Pause
-                }
-                label={view.action!}
-                variant={state.phase === "paused" ? "default" : "secondary"}
-                onPress={act}
-              />
-              <CallButton
-                icon={voice.isMuted ? MicOff : Mic}
-                label={voice.isMuted ? "Mudo" : "Microfone"}
-                description={
-                  voice.isMuted ? "Ligar microfone" : "Desligar microfone"
-                }
-                variant={voice.isMuted ? "default" : "secondary"}
-                onPress={() => voice.setMuted(!voice.isMuted)}
-              />
-            </>
+        <Animated.View style={[{ gap: 12, paddingTop: 16 }, controlsStyle]}>
+          {blocker && (
+            <Button size="lg" onPress={solveBlocker}>
+              <Text>{view.action}</Text>
+            </Button>
           )}
-          <CallButton
-            icon={PhoneOff}
-            label="Encerrar"
-            description="Encerrar conversa por voz"
-            variant="destructive"
-            onPress={close}
-          />
-        </View>
-        <Text className="text-center text-xs text-muted-foreground">
-          Sua voz é entendida aqui no celular e o áudio não é guardado. A voz
-          {` ${cat.of} é gerada por computador.`}
-        </Text>
-      </View>
+          <View className="flex-row justify-center">
+            {voice && state && !blocker && (
+              <>
+                <CallButton
+                  icon={
+                    state.phase === "paused"
+                      ? Play
+                      : state.phase === "hearing"
+                        ? Check
+                        : needsTouch
+                          ? Hand
+                          : Pause
+                  }
+                  label={view.action!}
+                  variant={state.phase === "paused" ? "default" : "secondary"}
+                  onPress={act}
+                />
+                <CallButton
+                  icon={voice.isMuted ? MicOff : Mic}
+                  label={voice.isMuted ? "Mudo" : "Microfone"}
+                  description={
+                    voice.isMuted ? "Ligar microfone" : "Desligar microfone"
+                  }
+                  variant={voice.isMuted ? "default" : "secondary"}
+                  onPress={() => voice.setMuted(!voice.isMuted)}
+                />
+              </>
+            )}
+            <CallButton
+              icon={PhoneOff}
+              label="Encerrar"
+              description="Encerrar conversa por voz"
+              variant="destructive"
+              onPress={close}
+            />
+          </View>
+          <Text className="text-center text-xs text-muted-foreground">
+            Sua voz é entendida aqui no celular e o áudio não é guardado. A voz
+            {` ${cat.of} é gerada por computador.`}
+          </Text>
+        </Animated.View>
+      </Animated.View>
     </View>
   );
 }

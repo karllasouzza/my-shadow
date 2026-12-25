@@ -22,6 +22,7 @@ import {
   type VoiceCallOptions,
 } from "@/features/voice/view-model/voice-call";
 import { router, usePathname } from "expo-router";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { AudioLines, PhoneOff } from "lucide-react-native";
 import { memo, useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -166,18 +167,23 @@ export function VoiceCallHost({ children }: { children: ReactNode }) {
   return (
     <View className="flex-1">
       {isActive && <RunningCall key={key} callKey={key} options={options} />}
-      {isBarVisible && (
-        <View className="bg-primary" style={{ paddingTop: insets.top }}>
-          <VoiceCallBar />
-        </View>
-      )}
-      <SafeAreaInsetsContext.Provider
-        value={isBarVisible ? { ...insets, top: 0 } : insets}
-      >
-        <CatsCovered.Provider value={isWindow}>
-          <View className="flex-1">{children}</View>
-        </CatsCovered.Provider>
-      </SafeAreaInsetsContext.Provider>
+      {/* Reversed so that the bar, which goes away slowly, is over the screens. */}
+      <View className="flex-1 flex-col-reverse">
+        <SafeAreaInsetsContext.Provider
+          value={isBarVisible ? { ...insets, top: 0 } : insets}
+        >
+          <CatsCovered.Provider value={isWindow}>
+            <View className="flex-1">{children}</View>
+          </CatsCovered.Provider>
+        </SafeAreaInsetsContext.Provider>
+        {isBarVisible && (
+          <Animated.View entering={FadeIn} exiting={FadeOut}>
+            <View className="bg-primary" style={{ paddingTop: insets.top }}>
+              <VoiceCallBar />
+            </View>
+          </Animated.View>
+        )}
+      </View>
       {isWindow && <CallWindow />}
     </View>
   );
