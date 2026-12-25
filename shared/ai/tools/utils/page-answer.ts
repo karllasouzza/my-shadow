@@ -2,9 +2,11 @@ import { keywords, normalize } from "@/shared/memory/text";
 import type { WebPage } from "../types";
 import { readPage, type PageBlock } from "./page-text";
 
-/** A recipe is only useful whole. */
-const MAX_RECIPE_CHARS = 4_000;
+/** Recipes and instructions are only useful whole. */
+const MAX_WHOLE_CHARS = 4_000;
 const MAX_TEXT_CHARS = 2_000;
+/** The number is the answer, and the rest only explains it. */
+const MAX_AFTER_LINES = 600;
 /** Less than this is a notice of the site, and not its text. */
 const MIN_TEXT_CHARS = 120;
 const MAX_HEADLINES = 8;
@@ -15,6 +17,8 @@ const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
 
 const ASKS_NEWS = /\b(?:noticias?|manchetes?|novidades)\b/;
 const ASKS_RECIPE = /\breceitas?\b|\bcomo (?:faz|fazer|preparar)\b/;
+const ASKS_HOW = /^como [a-z]+(?:ar|er|ir)\b/;
+const FIRST_STEP = /\bpasso a passo\b|^passo (?:1|um)\b/;
 const ASKS_RAIN = /\b(?:chover|chuva|previsao do tempo)\b/;
 const ASKS_MONEY = /\b(?:quanto custa|precos?|cotacao|dolar|euro|bitcoin)\b/;
 const ASKS_SCORE = /\b(?:placar|jogos?|ganhou|venceu|resultado)\b/;
@@ -34,8 +38,12 @@ const AFTER_RECIPE =
 const sizeOf = (blocks: readonly PageBlock[]): number =>
   blocks.reduce((size, { text }) => size + text.length, 0);
 
+/** Shops write the same console in two ways. */
+const wordsOf = (text: string): string[] =>
+  keywords(text.replace(/\bplaystation\s?(\d)/gi, "ps$1"));
+
 function countWords(text: string, words: readonly string[]): number {
-  const inText = new Set(keywords(text));
+  const inText = new Set(wordsOf(text));
   return words.filter((word) => inText.has(word)).length;
 }
 
@@ -87,9 +95,24 @@ function writtenRecipe(blocks: readonly PageBlock[]): PageBlock[] | null {
   );
   if (start < 0 || preparation < 0) return null;
   const end = lines.findIndex(
-    (line, index) => index > preparation && AFTER_RECIPE.test(line),
+    (line, index) =>
+      index > preparation &&
+      (blocks[index].kind === "heading"
+        ? AFTER_RECIPE.test(line)
+        : /^(?:leia|veja) (?:tambem|mais)\b/.test(line)),
   );
   return blocks.slice(start, end < 0 ? undefined : end);
+}
+
+/** The steps, and not the introduction and the list of materials. */
+function instructions(
+  blocks: readonly PageBlock[],
+  words: readonly string[],
+): readonly PageBlock[] {
+  const start = blocks.findIndex(
+    ({ kind, text }) => kind === "heading" && FIRST_STEP.test(normalize(text)),
+  );
+  return start < 0 ? closestTo(words, blocks) : blocks.slice(start);
 }
 
 /** The short lines with the number that was asked, even inside a link. */
@@ -97,10 +120,15 @@ function answerLines(
   lines: readonly string[],
   words: readonly string[],
   number: RegExp,
+  isTomorrow: boolean,
 ): PageBlock[] {
   const found = lines
     .filter((text) => text.length <= MAX_LINE_CHARS && number.test(text))
-    .map((text) => ({ text, score: countWords(text, words) }));
+    .map((text) => {
+      const score = countWords(text, words);
+      const isDay = isTomorrow && /\bamanha\b/.test(normalize(text));
+      return { text, score: score && isDay ? score + 1 : score };
+    });
   const best = Math.max(0, ...found.map(({ score }) => score));
   if (best === 0) return [];
   return found
@@ -117,7 +145,7 @@ export function answerFromPage(
 ): WebPage | null {
   const page = readPage(html);
   const asked = normalize(about);
-  const words = keywords(about);
+  const words = wordsOf(about);
   const number = ASKS_RAIN.test(asked)
     ? RAIN
     : ASKS_MONEY.test(asked)
@@ -138,25 +166,35 @@ export function answerFromPage(
         // "Vai chover" is answered with "chuva".
         number === RAIN ? [...words, ...keywords("chuva")] : words,
         number,
+        /\bamanha\b/.test(asked),
       )
     : [];
   if (recipe) {
-    blocks = takeWhile(recipe, MAX_RECIPE_CHARS);
+    blocks = takeWhile(recipe, MAX_WHOLE_CHARS);
   } else if (ASKS_NEWS.test(asked) && page.headlines.length >= MIN_HEADLINES) {
     blocks = page.headlines
       .slice(0, MAX_HEADLINES)
       .map((text) => ({ kind: "item", text }));
   } else {
     const used = new Set(lines.map(({ text }) => text));
-    const rest = closestTo(words, page.blocks).filter(
-      ({ text }) => !used.has(text),
-    );
-    blocks = [...lines, ...takeWhile(rest, MAX_TEXT_CHARS - sizeOf(lines))];
+    const isHow = ASKS_HOW.test(asked);
+    const rest = isHow
+      ? instructions(page.blocks, words)
+      : closestTo(words, page.blocks).filter(({ text }) => !used.has(text));
+    const max = isHow
+      ? MAX_WHOLE_CHARS
+      : lines.length > 0
+        ? MAX_AFTER_LINES
+        : MAX_TEXT_CHARS;
+    blocks = [...lines, ...takeWhile(rest, max)];
   }
   if (!recipe && lines.length === 0 && sizeOf(blocks) < MIN_TEXT_CHARS)
     return null;
 
   const text = blocks.map((block) => block.text).join(" ");
+  const hasNumber = blocks.some(
+    (block) => number?.test(block.text) && countWords(block.text, words) > 0,
+  );
   const isPortuguese = !page.language || /^pt/i.test(page.language);
   const isOld =
     ASKS_FRESH.test(asked) &&
@@ -168,7 +206,7 @@ export function answerFromPage(
     isGoodMatch:
       isPortuguese &&
       !isOld &&
-      (!number || number.test(text)) &&
+      (!number || lines.length > 0 || hasNumber) &&
       countWords(`${page.title} ${text}`, words) >= words.length / 2,
   };
 }

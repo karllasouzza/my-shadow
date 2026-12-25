@@ -35,17 +35,22 @@ const BLOCKS = new Set(
 );
 /** These hold the whole page, whatever the names of their classes. */
 const WHOLE_PAGE = new Set(["html", "body", "main", "article"]);
+/** These wait for something to happen, so what they say may not be true. */
+const NOT_SHOWN =
+  /(?:^|[\s_-])(?:cookies?|lgpd|modal|popup|tooltip)(?=$|[\s_-])/i;
 const EXTRA =
-  /(?:^|[\s_-])(?:ads?|adsense|ambox|advert\w*|anuncios?|publicidade|author-box|author-bio|byline|caption|banner|breadcrumbs?|comments?|comentarios?|cookies?|disqus|footer|gallery|infobox|legenda|lgpd|login|menu|modal|navbar|newsletter|outbrain|paywall|popup|promo|recommend\w*|relacionad[ao]s?|related|rodape|share|sharing|sidebar|social|sponsored|taboola|tags|toolbar|veja-mais|leia-mais|widget)(?=$|[\s_-])/i;
+  /(?:^|[\s_-])(?:ads?|adsense|ambox|advert\w*|anuncios?|publicidade|author-box|author-bio|byline|caption|banner|breadcrumbs?|comments?|comentarios?|disqus|footer|gallery|infobox|legenda|login|menu|navbar|newsletter|outbrain|paywall|promo|recommend\w*|references|reflist|relacionad[ao]s?|related|rodape|share|sharing|sidebar|social|sponsored|taboola|tags|toolbar|veja-mais|leia-mais|widget)(?=$|[\s_-])/i;
 
 /** Lines that the sites put around the text, and that say nothing alone. */
 const NOISE =
-  /^(?:autor(?:es)?|author|role|published|publicidade|foto:|imagem:|fonte:|t[oó]picos deste artigo|[ií]ndice|sum[aá]rio|galeria de fotos|adicione? .*(?:google|favorit)|siga .*(?:google|whatsapp|instagram)|compartilh\w+|copiar link|tempo de leitura|\d+ min(?:utos)? de leitura)/i;
+  /^(?:[↑^]|autor(?:es)?|author|role|published|publicidade|foto:|imagem:|fonte:|t[oó]picos deste artigo|[ií]ndice|sum[aá]rio|galeria de fotos|adicione? .*(?:google|favorit)|siga .*(?:google|whatsapp|instagram)|compartilh\w+|copiar link|tempo de leitura|\d+ min(?:utos)? de leitura)/i;
 /** Many recipes write these in bold, and not as headings. */
 const RECIPE_HEADING =
   /^(?:ingredientes|modo de (?:preparo|fazer)|preparo|massa|cobertura|calda|recheio|montagem)(?: d[aeo] [\wÀ-ÿ ]+)?:?$/i;
 
 const MIN_PARAGRAPH = 25;
+/** With less, the main part was probably another one. */
+const MIN_TEXT = 200;
 const MIN_HEADLINE = 30;
 const MAX_HEADLINE = 180;
 
@@ -78,13 +83,16 @@ const isInside = (node: Node | null, container: Node): boolean => {
   return false;
 };
 
+const namesOf = ({ class: names = "", id = "" }: Record<string, string>) =>
+  `${names} ${id}`;
+
 function isHidden(tag: string, attributes: Record<string, string>): boolean {
   if (NOT_TEXT.has(tag)) return true;
   if ("hidden" in attributes || attributes["aria-hidden"] === "true")
     return true;
-  return /^(?:navigation|banner|contentinfo|dialog)$/.test(
-    attributes.role ?? "",
-  );
+  if (/^(?:navigation|banner|contentinfo|dialog)$/.test(attributes.role ?? ""))
+    return true;
+  return !WHOLE_PAGE.has(tag) && NOT_SHOWN.test(namesOf(attributes));
 }
 
 function hasExtraName(
@@ -92,7 +100,7 @@ function hasExtraName(
   attributes: Record<string, string>,
 ): boolean {
   if (WHOLE_PAGE.has(tag)) return false;
-  return EXTRA.test(`${attributes.class ?? ""} ${attributes.id ?? ""}`);
+  return EXTRA.test(namesOf(attributes));
 }
 
 interface Headline {
@@ -124,6 +132,7 @@ function readBlocks(html: string) {
   let isTitle = false;
   let isData = false;
   let isNewTag = false;
+  let isArticle = false;
 
   const addHeadline = (written: string) => {
     if (written.length < MIN_HEADLINE || written.length > MAX_HEADLINE) return;
@@ -163,6 +172,9 @@ function readBlocks(html: string) {
           isData = /ld\+json/i.test(attributes.type ?? "");
           if (isData) data.push("");
         }
+        if (attributes.property === "og:type") {
+          isArticle = attributes.content === "article";
+        }
         const about = attributes.property ?? attributes.itemprop ?? "";
         if (
           /^(?:article:(?:published|modified)_time|date(?:Published|Modified))$/.test(
@@ -193,8 +205,8 @@ function readBlocks(html: string) {
         if (isTitle) title += piece;
         else if (isData) data[data.length - 1] += piece;
         else if (!node.skipped) {
-          // Two numbers side by side are two numbers: "0,1" and "17%".
-          const gap = isNewTag && /\d$/.test(text) && /^\d/.test(piece);
+          // Side by side, but not one word: "0,1" and "17%", "5%" and "Agora".
+          const gap = isNewTag && /[\d%]$/.test(text) && /^[\dA-Z]/.test(piece);
           text += gap ? ` ${piece}` : piece;
           isNewTag = false;
           if (link !== null) {
@@ -231,7 +243,8 @@ function readBlocks(html: string) {
     blocks,
     headlines,
     lines: [...lines],
-    dates,
+    // Pages that are always updated give the date they were created.
+    dates: isArticle ? dates : [],
     data,
   };
 }
@@ -373,6 +386,11 @@ function pricesIn(all: readonly Data[]): string[] {
   });
 }
 
+const isWritten = (data: Data): boolean =>
+  ["Article", "NewsArticle", "BlogPosting", "Recipe"].some((type) =>
+    isA(data, type),
+  );
+
 function latest(dates: readonly unknown[]): number | null {
   const times = dates
     .map((date) => (typeof date === "string" ? Date.parse(date) : NaN))
@@ -381,15 +399,18 @@ function latest(dates: readonly unknown[]): number | null {
   return times.length > 0 ? Math.max(...times) : null;
 }
 
+const sizeOf = (blocks: readonly PageBlock[]): number =>
+  blocks.reduce((size, { text }) => size + text.length, 0);
+
 const unique = (texts: readonly string[]): string[] => [...new Set(texts)];
 
-function mainText(blocks: readonly RawBlock[]): PageBlock[] {
-  const main = findMain(blocks);
-  if (!main) return [];
+function textIn(blocks: readonly RawBlock[], main: Node | null): PageBlock[] {
   const seen = new Set<string>();
   return blocks
     .filter(({ kind, text, linked, node }) => {
-      if (!isInside(node, main) || seen.has(text)) return false;
+      if (main && !isInside(node, main)) return false;
+      // Sugar can be in the cake and in the icing.
+      if (kind === "paragraph" && seen.has(text)) return false;
       if (linked > text.length / 2 || NOISE.test(text)) return false;
       if (kind === "paragraph" && text.length < MIN_PARAGRAPH) return false;
       seen.add(text);
@@ -419,17 +440,25 @@ export function readPage(html: string): PageContent {
     lines: [...pricesIn(all), ...lines],
     date: latest([
       ...dates,
-      ...all.flatMap((item) => [item.dateModified, item.datePublished]),
+      ...all
+        .filter(isWritten)
+        .flatMap((item) => [item.dateModified, item.datePublished]),
     ]),
   };
   const recipe = recipeIn(all);
   if (recipe) return { ...page, blocks: recipe, isRecipe: true };
 
-  const text = mainText(blocks.filter(({ node }) => !node.isExtra));
-  const isEnough = text.some(({ kind }) => kind !== "heading");
-  return {
-    ...page,
-    blocks: isEnough ? text : mainText(blocks),
-    isRecipe: false,
-  };
+  const ownBlocks = blocks.filter(({ node }) => !node.isExtra);
+  const options = [
+    () => textIn(ownBlocks, findMain(ownBlocks)),
+    () => textIn(ownBlocks, null),
+    () => textIn(blocks, findMain(blocks)),
+  ];
+  let text: PageBlock[] = [];
+  for (const read of options) {
+    const found = read();
+    if (sizeOf(found) > sizeOf(text)) text = found;
+    if (sizeOf(text) >= MIN_TEXT) break;
+  }
+  return { ...page, blocks: text, isRecipe: false };
 }
