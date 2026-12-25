@@ -1,65 +1,62 @@
 package com.myshadow.voicecall
 
-import android.animation.ObjectAnimator
-import android.animation.PropertyValuesHolder
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
 import android.content.pm.PackageManager
-import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Rational
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.app.PictureInPictureModeChangedInfo
 import androidx.core.util.Consumer
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.facebook.react.ReactApplication
+import com.facebook.react.ReactHost
 import java.lang.ref.WeakReference
 
 /**
- * The small window with the cat, over the other apps. It is drawn here because
- * React Native stops drawing when the app leaves the screen. Use it on the main
- * thread.
+ * The small window over the other apps. It is the app itself, made smaller, and
+ * JavaScript draws the cat in it. Use it on the main thread.
  */
-class CallWindow {
-  /** `picture` is the name of a drawable of the app. */
-  data class Content(val picture: String, val label: String, val isPaused: Boolean)
-
+class CallWindow(private val onChange: (isOpen: Boolean) -> Unit) {
   /** Null while the app must not become a window. */
-  private var content: Content? = null
+  private var isPaused: Boolean? = null
   private var owner = WeakReference<ComponentActivity>(null)
-  private var view: WindowView? = null
 
   private val onModeChanged = Consumer<PictureInPictureModeChangedInfo> { info ->
-    val activity = owner.get() ?: return@Consumer
-    if (info.isInPictureInPictureMode) cover(activity) else uncover()
+    onChange(info.isInPictureInPictureMode)
+    if (info.isInPictureInPictureMode) owner.get()?.let(::keepDrawing)
   }
 
-  fun show(activity: ComponentActivity, next: Content) {
+  /**
+   * To Android an app in a window is paused, and then React Native stops drawing.
+   * Out of sight, or with the screen off, it has to stop again.
+   */
+  private val onLifecycle = LifecycleEventObserver { _, event ->
+    val activity = owner.get() ?: return@LifecycleEventObserver
+    when (event) {
+      Lifecycle.Event.ON_START, Lifecycle.Event.ON_PAUSE -> keepDrawing(activity)
+      Lifecycle.Event.ON_STOP -> hostOf(activity)?.onHostPause(activity)
+      else -> Unit
+    }
+  }
+
+  fun show(activity: ComponentActivity, isPaused: Boolean) {
     if (!isSupported(activity)) return
     if (owner.get() !== activity) {
-      uncover()
-      owner.get()?.removeOnPictureInPictureModeChangedListener(onModeChanged)
+      owner.get()?.let(::forget)
       owner = WeakReference(activity)
       activity.addOnPictureInPictureModeChangedListener(onModeChanged)
+      activity.lifecycle.addObserver(onLifecycle)
     }
-    content = next
-    activity.setPictureInPictureParams(params(activity, next))
-    view?.show(next)
+    this.isPaused = isPaused
+    activity.setPictureInPictureParams(params(activity, isPaused))
   }
 
   fun hide(activity: ComponentActivity) {
-    content = null
+    isPaused = null
     if (!isSupported(activity)) return
     activity.setPictureInPictureParams(params(activity, null))
     // Otherwise the whole app would stay there, too small to use
@@ -69,20 +66,36 @@ class CallWindow {
   /** From Android 12 on, the system opens the window by itself. */
   fun onLeaving() {
     val activity = owner.get() ?: return
-    val shown = content ?: return
+    val isPaused = isPaused ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
     // The person may have turned the windows off for this app
-    runCatching { activity.enterPictureInPictureMode(params(activity, shown)) }
+    runCatching { activity.enterPictureInPictureMode(params(activity, isPaused)) }
   }
+
+  private fun forget(activity: ComponentActivity) {
+    activity.removeOnPictureInPictureModeChangedListener(onModeChanged)
+    activity.lifecycle.removeObserver(onLifecycle)
+  }
+
+  /** Posted, to come after React Native handles the same change. */
+  private fun keepDrawing(activity: ComponentActivity) {
+    activity.window.decorView.post {
+      val isVisible = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+      if (isVisible && activity.isInPictureInPictureMode) hostOf(activity)?.onHostResume(activity)
+    }
+  }
+
+  private fun hostOf(activity: Activity): ReactHost? =
+    (activity.application as? ReactApplication)?.reactHost
 
   private fun isSupported(activity: Activity) =
     activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
-  private fun params(activity: Activity, shown: Content?): PictureInPictureParams {
+  private fun params(activity: Activity, isPaused: Boolean?): PictureInPictureParams {
     val builder = PictureInPictureParams.Builder().setAspectRatio(SHAPE)
-    if (shown != null) builder.setActions(actions(activity, shown.isPaused))
+    if (isPaused != null) builder.setActions(actions(activity, isPaused))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      builder.setAutoEnterEnabled(shown != null).setSeamlessResizeEnabled(false)
+      builder.setAutoEnterEnabled(isPaused != null).setSeamlessResizeEnabled(false)
     }
     return builder.build()
   }
@@ -103,88 +116,7 @@ class CallWindow {
     )
   }
 
-  private fun cover(activity: Activity) {
-    val shown = content ?: return
-    if (view != null) return
-    view = WindowView(activity).also {
-      it.show(shown)
-      (activity.window.decorView as ViewGroup).addView(it)
-    }
-  }
-
-  private fun uncover() {
-    view?.let { (it.parent as? ViewGroup)?.removeView(it) }
-    view = null
-  }
-
-  private class WindowView(activity: Activity) : FrameLayout(activity) {
-    private val cat = ImageView(activity)
-    private val label = TextView(activity)
-    private var picture = ""
-    private var breath: ValueAnimator? = null
-
-    init {
-      val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-      val isDark = night == Configuration.UI_MODE_NIGHT_YES
-      setBackgroundColor(Color.parseColor(if (isDark) "#2C2752" else "#B9B4F0"))
-      cat.scaleType = ImageView.ScaleType.CENTER_CROP
-      addView(cat, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-
-      val padding = (6 * resources.displayMetrics.density).toInt()
-      label.setPadding(padding, padding, padding, padding)
-      label.setBackgroundColor(Color.argb(178, 0, 0, 0))
-      label.setTextColor(Color.WHITE)
-      label.textSize = 12f
-      label.maxLines = 1
-      label.gravity = Gravity.CENTER
-      label.typeface = Typeface.DEFAULT_BOLD
-      addView(
-        label,
-        LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
-      )
-    }
-
-    fun show(content: Content) {
-      label.text = content.label
-      if (content.picture == picture) return
-      picture = content.picture
-      cat.setImageBitmap(load(picture))
-    }
-
-    private fun load(name: String): Bitmap? {
-      val id = resources.getIdentifier(name, "drawable", context.packageName)
-      if (id == 0) return null
-      // The picture is big enough without the scale of the screen
-      return BitmapFactory.decodeResource(
-        resources,
-        id,
-        BitmapFactory.Options().apply { inScaled = false },
-      )
-    }
-
-    /** Only a slow breath: the 3D cat would take the processor from the voice. */
-    override fun onAttachedToWindow() {
-      super.onAttachedToWindow()
-      breath = ObjectAnimator.ofPropertyValuesHolder(
-        cat,
-        PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.03f),
-        PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.03f),
-      ).apply {
-        duration = BREATH_MS
-        repeatCount = ValueAnimator.INFINITE
-        repeatMode = ValueAnimator.REVERSE
-        start()
-      }
-    }
-
-    override fun onDetachedFromWindow() {
-      breath?.cancel()
-      super.onDetachedFromWindow()
-    }
-  }
-
   private companion object {
     val SHAPE = Rational(3, 4)
-    const val BREATH_MS = 1_800L
   }
 }

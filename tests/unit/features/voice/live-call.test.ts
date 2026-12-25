@@ -17,7 +17,6 @@ mock.module("react-native", () => ({
     PERMISSIONS: { POST_NOTIFICATIONS: "notices" },
     request: async (name: string) => void log.push(`ask ${name}`),
   },
-  Image: { resolveAssetSource: (id: number) => ({ uri: `picture_${id}` }) },
   AppRegistry: {
     registerHeadlessTask: (_: string, create: () => typeof task) => {
       task = create();
@@ -25,10 +24,7 @@ mock.module("react-native", () => ({
   },
 }));
 mock.module("@/shared/profile", () => ({
-  getCat: () => ({ the: "a Sombra", look: "preto" }),
-}));
-mock.module("@/components/cat/cat-images", () => ({
-  CAT_IMAGES: { preto: { "portrait-calm": 7 } },
+  getCat: () => ({ the: "a Sombra" }),
 }));
 mock.module("@/modules/voice-call", () => ({
   nativeVoiceCall: {
@@ -38,8 +34,7 @@ mock.module("@/modules/voice-call", () => ({
     },
     setPaused: (value: boolean) => void log.push(`paused ${value}`),
     stop: () => void log.push("stop"),
-    showWindow: (...shown: unknown[]) =>
-      void log.push(`window ${shown.join()}`),
+    showWindow: (value: boolean) => void log.push(`window ${value}`),
     hideWindow: () => void log.push("hide window"),
     addListener: (_: string, listener: typeof press) => {
       press = listener;
@@ -79,13 +74,9 @@ describe("live-call (VOZ-73)", () => {
   });
 
   it("mostra o gato fora do app, e só o aviso no modo fone (VOZ-77, VOZ-78)", () => {
-    setCallWindow({
-      image: "portrait-calm",
-      label: "Pensando",
-      isPaused: false,
-    });
+    setCallWindow({ isPaused: false });
     setCallWindow(null);
-    expect(log).toEqual(["window picture_7,Pensando,false", "hide window"]);
+    expect(log).toEqual(["window false", "hide window"]);
   });
 
   it("não pede permissão de aviso antes do Android 13", async () => {

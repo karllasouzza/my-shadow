@@ -22,6 +22,13 @@ export type CatImage =
   | "portrait-asleep";
 
 /**
+ * For every `Image` of the cat. On the disk, expo-image keeps the pictures of the
+ * app by a number that changes when the app is built again, and never forgets
+ * them: after an update, the white cat came out as the black one.
+ */
+export const CAT_IMAGE_CACHE = { cachePolicy: "memory" } as const;
+
+/**
  * The still cat in each look. The bundler only finds files whose whole path is
  * written, so there is a line for each one.
  */

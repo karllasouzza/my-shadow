@@ -6,6 +6,11 @@ module.exports = ({ config }) => {
     ...config,
     name: "My Shadow (testes)",
     scheme: "myshadowperf",
-    android: { ...config.android, package: "com.myshadow.app.perf" },
+    android: {
+      ...config.android,
+      package: "com.myshadow.app.perf",
+      // Android refuses to install an older number over the last one
+      versionCode: Math.floor(Date.now() / 60_000),
+    },
   };
 };

@@ -125,7 +125,8 @@ export default function RootLayout() {
                 <Stack.Screen
                   name="falar"
                   options={{
-                    animation: "fade_from_bottom",
+                    // The rest of the movement is in the screen itself
+                    animation: "fade",
                   }}
                 />
               </Stack>

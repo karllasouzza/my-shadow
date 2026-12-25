@@ -83,4 +83,11 @@ describe("voice-screens", () => {
     );
     expect(await source("app/_layout.tsx")).toContain("<VoiceCallHost> <Stack");
   });
+
+  it("fecha com o que estava na tela, depois da animação (VOZ-80)", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toContain("voice = current ?? (hasEnded ? last : null)");
+    expect(screen).toContain("leave = useCallback(() => leaveThen(goOn)");
+    expect(screen).toContain("leaveThen(() => router.back())");
+  });
 });

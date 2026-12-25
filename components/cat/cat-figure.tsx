@@ -5,7 +5,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { CatCanvas } from "./cat-canvas";
 import { FULL_BODY, FULL_BODY_FRAME } from "./cat-framing";
-import { CAT_IMAGES, type CatImage } from "./cat-images";
+import { CAT_IMAGE_CACHE, CAT_IMAGES, type CatImage } from "./cat-images";
 import type { CatState } from "./cat-stage";
 
 interface Still {
@@ -102,20 +102,21 @@ interface CatFigureProps {
   label?: string;
   /** To try a look on. Without it the cat wears the one that was chosen. */
   look?: CatLook;
-  /**
-   * Plays the 3D animation over the still image. Only for parts of a screen:
-   * windows such as dialogs are outside the navigation it depends on.
-   */
+  /** False only while another 3D cat opens to take the place of this one. */
   animated?: boolean;
 }
 
-/** The whole cat. The still image stays wherever the 3D cannot be drawn. */
+/**
+ * The whole cat in 3D, with a still image only until it opens or where it cannot
+ * be drawn. For parts of a screen: windows such as dialogs are outside the
+ * navigation it depends on.
+ */
 export function CatFigure({
   pose,
   height,
   label,
   look: triedLook,
-  animated = false,
+  animated = true,
 }: CatFigureProps) {
   const { look: chosenLook } = useValue(getCat);
   const look = triedLook ?? chosenLook;
@@ -134,6 +135,7 @@ export function CatFigure({
     >
       {shown && (
         <Image
+          {...CAT_IMAGE_CACHE}
           source={CAT_IMAGES[look][shown.image]}
           style={{
             position: "absolute",

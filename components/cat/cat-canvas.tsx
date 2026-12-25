@@ -2,13 +2,15 @@ import { useUserPreferences } from "@/context/user-preferences/context";
 import type { CatLook } from "@/shared/profile";
 import { useIsFocused } from "expo-router";
 import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { PixelRatio, View, type LayoutChangeEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import type { CatCamera } from "./cat-framing";
-import type { CatStage, CatState, DrawingArea } from "./cat-stage";
+import type { CatStage, CatState, CatTile, DrawingArea } from "./cat-stage";
 
 const FRAME_SECONDS = 1 / 30;
+/** Several cats are drawn one by one, so they get fewer frames. */
+const TILES_FRAME_SECONDS = 1 / 20;
 /** After a pause the cat goes on from where it was, without a jump. */
 const LONGEST_FRAME_SECONDS = 0.1;
 /**
@@ -18,15 +20,17 @@ const LONGEST_FRAME_SECONDS = 0.1;
 const OVERSIZE = 1.5;
 const SHADOW_COLORS = { light: "#6D65B8", dark: "#17132F" };
 
-/** Once the 3D fails, the whole app stays with the still images. */
+/** Once the 3D fails, the whole app uses the still images. */
 let isBroken = false;
 
 interface CatCanvasProps {
   state: CatState;
   look?: CatLook;
   camera: CatCamera;
-  /** Tells when the animated cat can take the place of the still image. */
-  onVisibleChange: (visible: boolean) => void;
+  /** The same cat in several places and looks, instead of one that fills it. */
+  tiles?: readonly CatTile[];
+  /** Tells when the cat appears and when it is gone. */
+  onVisibleChange?: (visible: boolean) => void;
   /** Tells that there will be no animated cat on this phone. */
   onUnavailable?: () => void;
 }
@@ -37,6 +41,7 @@ function Canvas({
   state,
   look,
   camera,
+  tiles,
   onVisibleChange,
   onFail,
   width,
@@ -68,17 +73,20 @@ function Canvas({
       cancelAnimationFrame(frame.current);
       stage.current?.dispose();
       stage.current = null;
-      onVisibleChange(false);
+      onVisibleChange?.(false);
     };
   }, [onVisibleChange]);
 
   const fail = (error: unknown) => {
-    console.warn("[cat] Staying with the still image:", error);
+    // Closing in the middle of the opening is not a problem of the phone
+    if (!isMounted.current) return;
+    console.warn("[cat] Using the still images:", error);
     isBroken = true;
-    if (isMounted.current) onFail();
+    onFail();
   };
 
   const play = (created: CatStage) => {
+    const frameSeconds = tiles ? TILES_FRAME_SECONDS : FRAME_SECONDS;
     let last = performance.now();
     let isFirst = true;
     const loop = (now: number) => {
@@ -86,11 +94,11 @@ function Canvas({
       frame.current = requestAnimationFrame(loop);
       const elapsed = (now - last) / 1000;
       // Half a screen refresh of tolerance, so 30 frames do not become 20.
-      if (!isFirst && elapsed < FRAME_SECONDS - 0.008) return;
+      if (!isFirst && elapsed < frameSeconds - 0.008) return;
       last = now;
       try {
         created.render(Math.min(Math.max(elapsed, 0), LONGEST_FRAME_SECONDS));
-        if (isFirst) onVisibleChange(true);
+        if (isFirst) onVisibleChange?.(true);
         isFirst = false;
       } catch (error) {
         cancelAnimationFrame(frame.current);
@@ -111,6 +119,7 @@ function Canvas({
         look: currentLook.current,
         shadowColor: SHADOW_COLORS[colorScheme === "dark" ? "dark" : "light"],
         pixelRatio: PixelRatio.get() * OVERSIZE,
+        tiles,
       });
       if (!isMounted.current) return created.dispose();
       // The state may have changed while the model was opening.
@@ -140,12 +149,28 @@ function Canvas({
   );
 }
 
+/** True where something covers the cats, which then stop. */
+export const CatsCovered = createContext(false);
+
 /**
  * The animated cat, filling its parent. It draws only while its screen is in
  * front, and draws nothing if the person asked the phone for less motion.
  */
 export function CatCanvas(props: CatCanvasProps) {
   const isFocused = useIsFocused();
+  const isCovered = useContext(CatsCovered);
+  return <MeasuredCanvas {...props} isShown={isFocused && !isCovered} />;
+}
+
+/** The same, for what is over all the screens and in none of them. */
+export const FloatingCatCanvas = (props: CatCanvasProps) => (
+  <MeasuredCanvas {...props} isShown />
+);
+
+function MeasuredCanvas({
+  isShown,
+  ...props
+}: CatCanvasProps & { isShown: boolean }) {
   const isMotionReduced = useReducedMotion();
   const [size, setSize] = useState<Size | null>(null);
   const [hasFailed, setHasFailed] = useState(isBroken);
@@ -170,10 +195,10 @@ export function CatCanvas(props: CatCanvasProps) {
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
-      {size && isFocused && (
+      {size && isShown && (
         <Canvas
-          // A drawing area cannot change size after it opens.
-          key={`${size.width}x${size.height}`}
+          // A drawing area cannot change size after it opens, nor its tiles.
+          key={JSON.stringify([size, props.tiles])}
           {...props}
           {...size}
           onFail={() => setHasFailed(true)}
