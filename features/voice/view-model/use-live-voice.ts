@@ -34,6 +34,7 @@ import {
 } from "@/features/voice/service/microphone-access";
 import { createSpeaker } from "@/features/voice/service/speaker";
 import {
+  completesSearch,
   isTurnFinished,
   transcribeTurn,
 } from "@/features/voice/service/transcriber";
@@ -312,6 +313,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         pauseMicrophone: (isPaused) =>
           ears.setMuted(isPaused || isMutedRef.current),
         overlap: hearsOnlyPerson,
+        completes: completesSearch,
         onChange: (next) => {
           if (active) setState(next);
         },
