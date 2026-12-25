@@ -226,6 +226,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-77: WHEN a pessoa sai do app durante a conversa por voz THEN o app SHALL mostrar o gato 3D animado em uma janela pequena por cima dos outros apps, com o que ele está fazendo e os botões "Pausar" e "Encerrar". Fechar a janela não encerra a conversa. (Karlla, 25/12/2026: "nesse fica uma telinha/popup com o gatinho? seria interessante")
 - VOZ-78: WHILE o modo fone está ligado THEN fora do app SHALL ficar só o aviso nas notificações. (Karlla, 25/12/2026: "ter a opção de fone que aí só fica nas notificações")
 - VOZ-79: WHILE a conversa por voz está aberta THEN a mesma conversa no chat SHALL mostrar em tempo real o que a pessoa e a Sombra dizem, e o gato do chat SHALL ouvir, pensar e falar junto. (Karlla, 25/12/2026: "tem que funcionar normalmente, mostrando as mensagens em tempo real")
+- VOZ-80: WHEN a conversa por voz abre ou fecha THEN o gato SHALL subir ou descer aos poucos, e a tela só muda depois que ele sai, sem voltar para "Me preparando" nem para a foto. O microfone e a voz param no toque. (Karlla, 25/12/2026: "adicione uma animação no início e fim da chamada, a saída tá muito brusca, pisca ao gato sair")
 
 ### Dimensões implícitas
 
@@ -326,5 +327,6 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-77 | Edge Cases | Implementado, falta testar no celular | Implemented |
 | VOZ-78 | Edge Cases | Implementado, falta testar no celular | Implemented |
 | VOZ-79 | Edge Cases | Implementado, falta testar no celular | Implemented |
+| VOZ-80 | Edge Cases | Implementado, falta testar no celular | Implemented |
 
 **Coverage:** 67 no total, 67 em tarefas, 0 sem tarefa.
