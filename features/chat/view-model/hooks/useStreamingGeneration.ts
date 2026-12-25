@@ -39,6 +39,8 @@ interface GenerateOptions {
   /** Runs with the message already on the screen, and can be cancelled. */
   prepare?: (signal: AbortSignal, onSearch: () => void) => Promise<Prepared>;
   enableThinking: boolean;
+  /** Corrects the answer, also while it is unfinished. */
+  polish?: (content: string) => string;
   onUpdate?: (content: string, reasoning: string) => void;
   onComplete?: (
     content: string,
@@ -188,6 +190,9 @@ function createStreamingBase(messageId: string): StreamingMessage {
   };
 }
 
+const polished = (content: string, { polish }: GenerateOptions): string =>
+  polish ? polish(content) : content;
+
 function toEngineMessages(messages: readonly PromptMessage[]): Message[] {
   return messages.map((m) => ({
     role: m.role,
@@ -233,7 +238,7 @@ function buildEngineOptions(
         contentRef,
         reasoningRef,
         setStreaming,
-        options.onUpdate,
+        options,
       );
     },
   };
@@ -245,18 +250,19 @@ function handleStreamEvent(
   contentRef: { current: string },
   reasoningRef: { current: string },
   setStreaming: (msg: StreamingMessage) => void,
-  onUpdate?: (content: string, reasoning: string) => void,
+  options: GenerateOptions,
 ): void {
   if (event.type === "text") contentRef.current += event.token;
   else if (event.type === "thinking") reasoningRef.current += event.token;
   else return;
 
+  const content = polished(contentRef.current, options);
   setStreaming({
     ...base,
-    content: contentRef.current,
+    content,
     reasoning_content: reasoningRef.current || undefined,
   });
-  onUpdate?.(contentRef.current, reasoningRef.current);
+  options.onUpdate?.(content, reasoningRef.current);
 }
 
 function onAborted(
@@ -268,7 +274,7 @@ function onAborted(
   aiInfo("INFERENCE:ui:aborted", `messageId=${messageId}`);
   options.onError?.(
     "ABORTED",
-    contentRef.current,
+    polished(contentRef.current, options),
     reasoningRef.current,
     messageId,
   );
@@ -286,7 +292,7 @@ function onFailed(
   clearStreamingState();
   options.onError?.(
     error.code,
-    contentRef.current,
+    polished(contentRef.current, options),
     reasoningRef.current,
     messageId,
   );
@@ -306,7 +312,7 @@ function onCompleted(
     timings: data.timings,
   });
   options.onComplete?.(
-    data.text || contentRef.current,
+    polished(data.text || contentRef.current, options),
     data.reasoning || reasoningRef.current || undefined,
     messageId,
     data.timings,

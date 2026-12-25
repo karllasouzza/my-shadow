@@ -1,5 +1,5 @@
 import { renderWidget } from "@/features/widgets/widget-views";
-import { QUESTION_WIDGET } from "@/features/widgets/widgets";
+import { QUESTION_WIDGET, VOICE_WIDGET } from "@/features/widgets/widgets";
 import {
   registerWidgetTaskHandler,
   requestPinWidget,
@@ -14,12 +14,17 @@ export function registerWidgets(): void {
   });
 }
 
-/** Android refreshes the question only every few hours, so the app helps. */
+/**
+ * Android refreshes the question only every few hours, so the app helps. The
+ * cat may also have a new name or look.
+ */
 export async function refreshWidgets(): Promise<void> {
-  await requestWidgetUpdate({
-    widgetName: QUESTION_WIDGET,
-    renderWidget: (info) => renderWidget(info, new Date())!,
-  });
+  for (const widgetName of [QUESTION_WIDGET, VOICE_WIDGET]) {
+    await requestWidgetUpdate({
+      widgetName,
+      renderWidget: (info) => renderWidget(info, new Date())!,
+    });
+  }
 }
 
 export const canAddWidgets = true;
