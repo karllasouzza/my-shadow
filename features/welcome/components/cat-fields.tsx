@@ -9,9 +9,12 @@ import {
   type CatLook,
   type CatSex,
 } from "@/shared/profile";
+import { CatCanvas } from "@/components/cat/cat-canvas";
+import { FACE } from "@/components/cat/cat-framing";
 import { CAT_IMAGE_CACHE, CAT_IMAGES } from "@/components/cat/cat-images";
 import { Image } from "expo-image";
-import { Pressable, View } from "react-native";
+import { useState } from "react";
+import { Pressable, View, type LayoutChangeEvent } from "react-native";
 import { changeCatDraft, type CatDraft } from "../model/cat-draft";
 import { TextField } from "./answer-fields";
 
@@ -66,13 +69,48 @@ function Choice<T extends string>({
   );
 }
 
+const LOOK_SIZE = 72;
+const LOOK_BORDER = 2;
+
+interface Corner {
+  x: number;
+  y: number;
+}
+
+/** The place of each cat, or none until all are known. */
+function toTiles(corners: Partial<Record<CatLook, Corner>>) {
+  const tiles = LOOK_IDS.flatMap((look) => {
+    const corner = corners[look];
+    if (!corner) return [];
+    const { x, y } = corner;
+    return {
+      look,
+      x: x + LOOK_BORDER,
+      y: y + LOOK_BORDER,
+      size: LOOK_SIZE - 2 * LOOK_BORDER,
+    };
+  });
+  return tiles.length === LOOK_IDS.length ? tiles : null;
+}
+
 interface LookChoiceProps {
   sex: CatSex;
   value: CatLook;
   onChange: (value: CatLook) => void;
 }
 
+/** Every look in motion: one drawing over all the buttons, as each one is slow to open. */
 function LookChoice({ sex, value, onChange }: LookChoiceProps) {
+  const [corners, setCorners] = useState<Partial<Record<CatLook, Corner>>>({});
+  const [isStill, setIsStill] = useState(false);
+  const tiles = toTiles(corners);
+
+  const measure = (look: CatLook, { nativeEvent }: LayoutChangeEvent) => {
+    const { x, y, width } = nativeEvent.layout;
+    const corner = { x: x + (width - LOOK_SIZE) / 2, y };
+    setCorners((known) => ({ ...known, [look]: corner }));
+  };
+
   return (
     <View className="gap-2">
       <Text className="font-semibold">Minha aparência</Text>
@@ -84,6 +122,7 @@ function LookChoice({ sex, value, onChange }: LookChoiceProps) {
         {LOOK_IDS.map((look) => (
           <Pressable
             key={look}
+            onLayout={(event) => measure(look, event)}
             onPress={() => onChange(look)}
             accessibilityRole="radio"
             accessibilityLabel={LOOKS[look][sex]}
@@ -91,18 +130,25 @@ function LookChoice({ sex, value, onChange }: LookChoiceProps) {
             className="w-1/4 items-center gap-1 active:opacity-70"
           >
             <View
+              style={{
+                width: LOOK_SIZE,
+                height: LOOK_SIZE,
+                borderWidth: LOOK_BORDER,
+              }}
               className={cn(
-                "h-[72px] w-[72px] overflow-hidden rounded-2xl border-2 bg-wall",
+                "overflow-hidden rounded-2xl bg-wall",
                 look === value ? "border-foreground" : "border-transparent",
               )}
             >
-              <Image
-                {...CAT_IMAGE_CACHE}
-                source={CAT_IMAGES[look]["portrait-calm"]}
-                // A little larger, to leave the tip of the tail out
-                style={{ position: "absolute", inset: -6 }}
-                contentFit="cover"
-              />
+              {isStill && (
+                <Image
+                  {...CAT_IMAGE_CACHE}
+                  source={CAT_IMAGES[look]["portrait-calm"]}
+                  // A little larger, to leave the tip of the tail out
+                  style={{ position: "absolute", inset: -6 }}
+                  contentFit="cover"
+                />
+              )}
             </View>
             <Text
               className={cn(
@@ -114,6 +160,14 @@ function LookChoice({ sex, value, onChange }: LookChoiceProps) {
             </Text>
           </Pressable>
         ))}
+        {tiles && !isStill && (
+          <CatCanvas
+            state="presente"
+            camera={FACE}
+            tiles={tiles}
+            onUnavailable={() => setIsStill(true)}
+          />
+        )}
       </View>
     </View>
   );

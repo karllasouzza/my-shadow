@@ -59,6 +59,14 @@ export interface DrawingArea {
   endFrameEXP(): void;
 }
 
+/** One cat of several in the same drawing, in points from the top left. */
+export interface CatTile {
+  look: CatLook;
+  x: number;
+  y: number;
+  size: number;
+}
+
 interface CatStageOptions {
   camera: CatCamera;
   state: CatState;
@@ -67,6 +75,8 @@ interface CatStageOptions {
   shadowColor: string;
   /** Pixels of the drawing for each point of the screen. */
   pixelRatio: number;
+  /** Draws the same cat once in each place, in a different look. */
+  tiles?: readonly CatTile[];
 }
 
 /** How fast the camera follows a change, per second. */
@@ -183,7 +193,14 @@ function tuckGrass(plants: Record<string, THREE.Object3D>) {
 /** Opens the 3D cat in a drawing area. Throws if this phone cannot draw it. */
 export async function createCatStage(
   gl: DrawingArea,
-  { camera: framing, state, look, shadowColor, pixelRatio }: CatStageOptions,
+  {
+    camera: framing,
+    state,
+    look,
+    shadowColor,
+    pixelRatio,
+    tiles,
+  }: CatStageOptions,
 ): Promise<CatStage> {
   const [catFile, propsFile] = await readModels();
   // three.js asks for the browser name, which React Native does not have.
@@ -228,7 +245,7 @@ export async function createCatStage(
 
   const camera = new THREE.PerspectiveCamera(
     framing.fov,
-    gl.drawingBufferWidth / gl.drawingBufferHeight,
+    tiles ? 1 : gl.drawingBufferWidth / gl.drawingBufferHeight,
     0.1,
     100,
   );
@@ -265,6 +282,24 @@ export async function createCatStage(
     renderer.dispose();
   };
 
+  const drawTiles = (places: readonly CatTile[]) => {
+    renderer.setScissorTest(false);
+    renderer.clear();
+    renderer.setScissorTest(true);
+    for (const { look: coat, x, y, size } of places) {
+      const place = [
+        x * pixelRatio,
+        gl.drawingBufferHeight - (y + size) * pixelRatio,
+        size * pixelRatio,
+        size * pixelRatio,
+      ] as const;
+      renderer.setViewport(...place);
+      renderer.setScissor(...place);
+      vestir(cat, coat);
+      renderer.render(scene, camera);
+    }
+  };
+
   if (!isProven) {
     settle("presente");
     renderer.render(scene, camera);
@@ -293,7 +328,8 @@ export async function createCatStage(
       shadow.atualizar(seconds);
       paintToys();
       moveCamera(1 - Math.exp(-seconds * CAMERA_SPEED));
-      renderer.render(scene, camera);
+      if (tiles) drawTiles(tiles);
+      else renderer.render(scene, camera);
       gl.endFrameEXP();
     },
     dispose,
