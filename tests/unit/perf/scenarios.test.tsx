@@ -34,6 +34,7 @@ mock.module("@/components/cat/cat-canvas", () => ({ CatCanvas() {} }));
 mock.module("@/features/perf/voice-scenarios", () => ({
   runStories() {},
   runTalkOver: async () => {},
+  runRecordings: async () => {},
   runVoice() {},
 }));
 

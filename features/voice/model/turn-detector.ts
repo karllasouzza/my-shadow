@@ -3,7 +3,11 @@ export const FRAME_MS = 100;
 /** How much more has to be said before the text on the screen is renewed. */
 export const LIVE_FRAMES = 800 / FRAME_MS;
 
-const MIN_THRESHOLD = 0.01;
+/**
+ * With the echo taken out, a voice reaches 0.003 to 0.027 and the room 0.002.
+ * What is left of the cat's own voice rarely passes this.
+ */
+export const MIN_THRESHOLD = 0.005;
 const MAX_THRESHOLD = 0.08;
 /** How much louder than the room a voice has to be. */
 const NOISE_RATIO = 3;

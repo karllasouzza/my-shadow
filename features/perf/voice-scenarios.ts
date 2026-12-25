@@ -5,12 +5,14 @@ import {
 import {
   FRAME_MS,
   frameLevel,
+  MIN_THRESHOLD,
   SAMPLE_RATE,
 } from "@/features/voice/model/turn-detector";
 import { toVoiceMessages } from "@/features/voice/model/voice-messages";
 import { toStoryMessages } from "@/features/voice/model/story-request";
 import {
   createEars,
+  joinFrames,
   openMicrophone,
 } from "@/features/voice/service/microphone";
 import { askForMicrophone } from "@/features/voice/service/microphone-access";
@@ -205,7 +207,88 @@ export async function runStories({ engine, emit }: VoiceRun): Promise<void> {
 }
 
 /** Loudness from which the detector may take a sound for a voice. */
-const HEARD_LEVEL = 0.01;
+const HEARD_LEVEL = MIN_THRESHOLD;
+
+const READINGS = [
+  "Pesquisa na internet uma receita de pão de queijo.",
+  "Me conta a história de um gato que voa de avião.",
+  "Quais são as notícias de hoje sobre a chuva na cidade?",
+];
+const READING_MS = 6_500;
+
+const toWords = (text: string) =>
+  text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Words to add, remove or change to go from one text to the other. */
+function countWordErrors(expected: string, heard: string): number {
+  const right = toWords(expected);
+  let row = right.map((_, i) => i + 1);
+  toWords(heard).forEach((word, line) => {
+    const next: number[] = [];
+    right.forEach((other, i) => {
+      const left = next[i - 1] ?? line + 1;
+      const diagonal = i ? row[i - 1] : line;
+      next.push(
+        Math.min(left + 1, row[i] + 1, diagonal + (word === other ? 0 : 1)),
+      );
+    });
+    row = next;
+  });
+  return row.at(-1)!;
+}
+
+/**
+ * The same sentences read with the two kinds of recording, one after the other,
+ * to see whether taking the echo out also hurts the voice.
+ */
+export async function runRecordings(
+  { emit, folder }: VoiceRun,
+  show: (text: string) => void,
+): Promise<void> {
+  const blocked = await askForMicrophone();
+  if (blocked) throw new Error(blocked);
+  copyVoice(folder);
+  show("Vão aparecer frases. Leia cada uma em voz alta, com calma.");
+  const loaded = await loadSpeech();
+  if (!loaded.success) throw new Error(loaded.error.message);
+  await wait(3_000);
+  for (const [index, sentence] of READINGS.entries()) {
+    // Alternated, so that neither is always the first
+    for (const cancelsEcho of index % 2 ? [true, false] : [false, true]) {
+      show("Prepare-se…");
+      const frames: Int16Array[] = [];
+      const stop = await openMicrophone((f) => frames.push(f), cancelsEcho);
+      await wait(1_200);
+      show(`LEIA AGORA:\n\n${sentence}`);
+      await wait(READING_MS);
+      stop();
+      show("Entendendo…");
+      const audio = joinFrames(frames);
+      const heard = await transcribe(audio, new AbortController().signal);
+      let energy = 0;
+      let edges = 0;
+      for (let i = 1; i < audio.length; i++) {
+        energy += audio[i] ** 2;
+        edges += (audio[i] - audio[i - 1]) ** 2;
+      }
+      const levels = frames.map(frameLevel);
+      emit({
+        event: "check",
+        name: cancelsEcho ? "sem eco" : "comum",
+        value: {
+          errors: countWordErrors(sentence, heard),
+          words: toWords(sentence).length,
+          heard,
+          levels: levels.map((level) => Math.round(level * 10_000)),
+          // Higher when the sharp sounds, as "s" and "z", are there
+          sharpness: edges / energy,
+        },
+      });
+    }
+  }
+  show("Pronto, obrigada!");
+  await releaseSpeech();
+}
 
 /** The held sound has to take as much longer as the hold lasted. */
 async function playWithHold(): Promise<object> {
@@ -242,6 +325,8 @@ export async function runTalkOver(
   const hasOverlap = cancelsEcho();
   const start = Date.now();
   let loudSince = 0;
+  /** What is left of her voice in the microphone, in steps of 0.001. */
+  const leftover: number[] = [];
   let heldAt = 0;
   let stories = 0;
   /** Nobody has to ask for the first story. */
@@ -252,6 +337,8 @@ export async function runTalkOver(
   const ears = createEars(
     transcribeTurn,
     (level) => {
+      const step = Math.floor(level * 1_000);
+      leftover[step] = (leftover[step] ?? 0) + 1;
       if (level <= HEARD_LEVEL) loudSince = 0;
       else loudSince ||= Date.now();
     },
@@ -319,7 +406,7 @@ export async function runTalkOver(
   session.start();
   while (since(start) < minutes * 60_000) await wait(1_000);
   session.pause();
-  report("terminou", { stories });
+  report("terminou", { stories, leftover });
   await releaseSpeech();
 }
 
