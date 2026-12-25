@@ -5,7 +5,7 @@ import { View } from "react-native";
 export function EmptyState() {
   return (
     <View className="flex-1 items-center justify-center px-8">
-      <CatFigure pose="listening" height={190} animated />
+      <CatFigure pose="listening" height={190} />
       <Text className="mb-2 mt-6 text-center font-display text-2xl font-bold">
         Pode falar
       </Text>

@@ -93,7 +93,11 @@ export function CatScene({
             : `Levar ${cat.the} para passear`
         }
       >
-        <CatFigure pose={pose} height={CAT_HEIGHT} animated={!wantsGrass} />
+        <CatFigure
+          pose={pose}
+          height={CAT_HEIGHT}
+          animated={!isGrassVisible && !(wantsGrass && startsInGrass)}
+        />
       </Pressable>
 
       <View
