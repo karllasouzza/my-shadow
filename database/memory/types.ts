@@ -21,10 +21,30 @@ export interface MemorySuggestion extends MemorySource {
   quote: string;
 }
 
+/** What opened a call, without its text, so that it is not repeated soon. */
+export interface UsedOpening {
+  kind: string;
+  item: string;
+  /** In milliseconds. */
+  at: number;
+}
+
+/** How the person took what the cat said in their silences. */
+export interface NudgeCounts {
+  /** When the first one was counted, in milliseconds. */
+  since: number;
+  answered: number;
+  ignored: number;
+  cut: number;
+}
+
 export interface MemoryState {
   enabled: boolean;
   items: Record<string, Memory>;
   suggestions: Record<string, MemorySuggestion>;
   /** Fingerprints of refused suggestions, so they are not made again. */
   refused: string[];
+  /** Neither exists for people who already used the app. */
+  openings?: UsedOpening[];
+  nudges?: NudgeCounts;
 }

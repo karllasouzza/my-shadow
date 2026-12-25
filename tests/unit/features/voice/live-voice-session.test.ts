@@ -411,4 +411,109 @@ describe("live-voice-session", () => {
     options.onText!("tarde demais", new Int16Array(1));
     expect(session.getState().heard).toBe("");
   });
+
+  it("diz a abertura em trechos, e avisa uma vez que começou (PRO-06)", async () => {
+    let starts = 0;
+    const { session, spoken } = setup([]);
+    session.start(
+      "Você queria estudar mais nesta semana. O que costuma atrapalhar?",
+      null,
+      () => starts++,
+    );
+    await settle();
+    expect(spoken).toEqual([
+      "Você queria estudar mais nesta semana.",
+      "O que costuma atrapalhar?",
+    ]);
+    expect(starts).toBe(1);
+    session.pause();
+  });
+
+  it("fala numa pausa e volta a ouvir, sem perder quem fala por cima (PRO-19)", async () => {
+    let hear = (_: Int16Array | null) => {};
+    let release = () => {};
+    const microphone: boolean[] = [];
+    const answered: string[] = [];
+    const deps: Partial<VoiceSessionDeps> = {
+      overlap: true,
+      listen: ({ signal, onReady, onSpeechStart }) =>
+        new Promise((resolve) => {
+          onReady?.();
+          hear = (audio) => {
+            onSpeechStart();
+            resolve(audio);
+          };
+          signal.addEventListener("abort", () => resolve(null));
+        }),
+      transcribe: async () => "Para, eu quero falar.",
+      speak: (_sentence, onStart) => {
+        onStart(1);
+        return new Promise((resolve) => (release = resolve));
+      },
+      stopSpeaking: () => release(),
+      pauseMicrophone: (value) => microphone.push(value),
+      reply: async (text) => {
+        answered.push(text);
+        return { success: true };
+      },
+    };
+    const { session } = setup([], deps);
+    session.start();
+    await settle();
+    let starts = 0;
+    let told = session.nudge("Qual parte pesa mais?", () => starts++);
+    await settle();
+    expect(session.getState()).toMatchObject({
+      phase: "speaking",
+      reply: "Qual parte pesa mais?",
+    });
+    // One at a time
+    expect(await session.nudge("Outra?", () => starts++)).toBe("failed");
+    release();
+    expect(await told).toBe("said");
+    expect(session.getState().phase).toBe("listening");
+    expect(starts).toBe(1);
+
+    told = session.nudge("Qual parte pesa mais?", () => starts++);
+    await settle();
+    hear(VOICE);
+    expect(await told).toBe("cut");
+    await settle();
+    expect(answered).toEqual(["Para, eu quero falar."]);
+    // With the echo taken out, the microphone stays open
+    expect(microphone).toEqual([]);
+    session.pause();
+    expect(await session.nudge("Oi?", () => starts++)).toBe("failed");
+  });
+
+  it("fecha o microfone na fala da pausa quando ouviria a si mesma (PRO-19)", async () => {
+    const log: string[] = [];
+    const { session } = setup([], {
+      overlap: false,
+      pauseMicrophone: (value) => log.push(value ? "close" : "open"),
+      speak: async (sentence, onStart) => {
+        onStart(1);
+        log.push(sentence);
+      },
+    });
+    session.start();
+    await settle();
+    expect(await session.nudge("Estou aqui.", () => {})).toBe("said");
+    expect(log).toEqual(["close", "Estou aqui.", "open"]);
+    expect(session.getState().phase).toBe("listening");
+    session.pause();
+  });
+
+  it("não conta como dita a fala que ficou sem som", async () => {
+    const { session } = setup([], {
+      speak: async () => {
+        throw new Error("no sound");
+      },
+    });
+    session.start();
+    await settle();
+    expect(await session.nudge("Estou aqui.", () => {})).toBe("failed");
+    expect(session.getState().phase).toBe("listening");
+    session.pause();
+  });
 });

@@ -1,6 +1,7 @@
 import { CatsCovered } from "@/components/cat/cat-canvas";
 import { CatPortrait } from "@/components/cat/cat-portrait";
 import { PHASE_MOODS } from "@/features/voice/view/phase-moods";
+import { useCountdownNotice } from "@/features/voice/view/use-countdown-notice";
 import {
   setCallWindow,
   useIsCallWindowOpen,
@@ -16,7 +17,9 @@ import {
   type LiveVoice,
 } from "@/features/voice/view-model/use-live-voice";
 import {
+  endSilentCall,
   endVoiceCall,
+  forgetSilence,
   publishVoice,
   useVoiceCall,
   type VoiceCallOptions,
@@ -25,15 +28,14 @@ import { router, usePathname } from "expo-router";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { AudioLines, PhoneOff } from "lucide-react-native";
 import { memo, useEffect, useState, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { AppState, Pressable, View } from "react-native";
 import {
   SafeAreaInsetsContext,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { toast } from "sonner-native";
 
 const BAR_HEIGHT = 48;
-/** Forgotten in pause, the call would keep the models and the battery busy. */
-const FORGOTTEN_MS = 10 * 60_000;
 
 const STATUS: Record<VoicePhase, string> = {
   listening: "Ouvindo você",
@@ -63,15 +65,13 @@ const RunningCall = memo(function RunningCall({
   callKey: number;
   options: VoiceCallOptions;
 }) {
-  const voice = useLiveVoice({ conversationId, question, onEnd: endVoiceCall });
+  const voice = useLiveVoice({
+    conversationId,
+    question,
+    onEnd: endVoiceCall,
+    onSilence: endSilentCall,
+  });
   useEffect(() => publishVoice(callKey, voice));
-
-  const isPaused = voice.state?.phase === "paused";
-  useEffect(() => {
-    if (!isPaused) return;
-    const timer = setTimeout(endVoiceCall, FORGOTTEN_MS);
-    return () => clearTimeout(timer);
-  }, [isPaused]);
 
   const phase = voice.blocker ? undefined : voice.state?.phase;
   const hasWindow = !useValue(isHeadphoneMode);
@@ -98,17 +98,24 @@ export const useVoiceCallBarHeight = (): number =>
 
 function VoiceCallBar() {
   const { voice } = useVoiceCall();
-  const status = statusOf(voice);
+  const endsIn = voice?.endsIn ?? null;
+  const status = endsIn === null ? statusOf(voice) : `Encerra em ${endsIn} s`;
+  useCountdownNotice(endsIn);
   return (
     <View
       className="flex-row items-center bg-primary pl-4 pr-1"
       style={{ height: BAR_HEIGHT }}
+      onTouchStart={voice?.touch}
     >
       <Pressable
         className="h-full flex-1 flex-row items-center gap-3"
-        onPress={() => router.push("/falar")}
+        onPress={() => {
+          voice?.touch();
+          router.push("/falar");
+        }}
         accessibilityRole="button"
-        accessibilityLabel={`Voltar para a conversa por voz. ${status}`}
+        // Each second would be read again
+        accessibilityLabel={`Voltar para a conversa por voz. ${statusOf(voice)}`}
       >
         <Icon as={AudioLines} className="size-5 text-primary-foreground" />
         <Text className="flex-1 text-primary-foreground" numberOfLines={1}>
@@ -155,6 +162,22 @@ function CallWindow() {
   );
 }
 
+/** Says why the call is gone, as soon as someone can read it. */
+function useSilenceNotice(isWindow: boolean): void {
+  const { hasEndedInSilence } = useVoiceCall();
+  useEffect(() => {
+    if (!hasEndedInSilence || isWindow) return;
+    const tell = () => {
+      if (AppState.currentState !== "active") return;
+      toast.info("Encerrei porque ficou um tempo em silêncio.");
+      forgetSilence();
+    };
+    tell();
+    const subscription = AppState.addEventListener("change", tell);
+    return () => subscription.remove();
+  }, [hasEndedInSilence, isWindow]);
+}
+
 /**
  * Keeps the voice conversation going over all the screens, with a bar on top of
  * those that are not its own.
@@ -164,6 +187,7 @@ export function VoiceCallHost({ children }: { children: ReactNode }) {
   const isBarVisible = useIsBarVisible();
   const insets = useSafeAreaInsets();
   const isWindow = useIsCallWindowOpen();
+  useSilenceNotice(isWindow);
   return (
     <View className="flex-1">
       {isActive && <RunningCall key={key} callKey={key} options={options} />}

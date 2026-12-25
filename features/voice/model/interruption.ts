@@ -53,13 +53,34 @@ const PAUSE_REQUEST = new RegExp(
   `^(${AROUND} )*${PAUSE}( (${AROUND}|${PAUSE}))*$`,
 );
 
+const only = (text: string, request: RegExp): boolean =>
+  request.test(
+    text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim(),
+  );
+
 /** Whether the person only wants a pause, and says nothing else. */
-export function asksForPause(text: string): boolean {
-  const clean = text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-  return PAUSE_REQUEST.test(clean);
-}
+export const asksForPause = (text: string): boolean =>
+  only(text, PAUSE_REQUEST);
+
+const LISTEN_ONLY =
+  "((fica|fique|ficar) (quiet(inh)?[oa]|calad(inh)?[oa]|em silencio)( ai)?|(so|apenas) (me )?(escuta|escute|escutar|ouve|ouca|ouvir)|(me )?(deixa|deixe) (eu )?(so )?pensar|(preciso|quero) pensar|(nao|para de) (puxa|puxe|puxar) assunto)";
+const LISTEN_REQUEST = new RegExp(
+  `^((${AROUND}|${PAUSE}) )*${LISTEN_ONLY}( (${AROUND}|so|em voz alta|por enquanto|um (pouco|pouquinho|momento|minuto|minutinho|instante|segundo)))*$`,
+);
+const TALK_AGAIN =
+  "((pode )?(volta|volte|voltar) a (falar|conversar|puxar assunto)|pode (falar|conversar|puxar assunto)|(puxa|puxe) (um )?assunto|(fala|conversa) comigo)";
+const TALK_REQUEST = new RegExp(
+  `^(${AROUND} |ja )*${TALK_AGAIN}( (${AROUND}|de novo|comigo))*$`,
+);
+
+/** The cat goes on hearing and answering, but brings nothing up. */
+export const asksForQuiet = (text: string): boolean =>
+  only(text, LISTEN_REQUEST);
+
+export const asksForTopics = (text: string): boolean =>
+  only(text, TALK_REQUEST);

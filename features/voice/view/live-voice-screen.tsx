@@ -1,5 +1,7 @@
 import { HelpContacts } from "@/features/chat/components/help-contacts";
 import { VOICE_PACK_BYTES } from "@/shared/ai/models";
+import { CircularProgress } from "@/features/model-management/components/circular-progress";
+import { COUNTDOWN_SECONDS } from "@/features/voice/model/idle-clock";
 import { CatPortrait } from "@/components/cat/cat-portrait";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -15,6 +17,7 @@ import {
   canLeaveApp,
   useIsCallWindowOpen,
 } from "@/features/voice/service/live-call";
+import { useCountdownNotice } from "@/features/voice/view/use-countdown-notice";
 import { useCallPresence } from "@/features/voice/view/use-call-presence";
 import { PHASE_MOODS } from "@/features/voice/view/phase-moods";
 import {
@@ -159,6 +162,8 @@ interface CallButtonProps {
   /** For screen readers, when the label alone does not say what it does. */
   description?: string;
   variant?: "secondary" | "destructive" | "default";
+  /** Seconds until it happens by itself. */
+  countdown?: number | null;
   onPress: () => void;
 }
 
@@ -167,17 +172,41 @@ function CallButton({
   label,
   description = label,
   variant = "secondary",
+  countdown = null,
   onPress,
 }: CallButtonProps) {
   return (
     <View className="flex-1 items-center gap-1.5">
+      {countdown !== null && (
+        <View
+          className="absolute -top-1.5"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <CircularProgress
+            progress={(1 - countdown / COUNTDOWN_SECONDS) * 100}
+            size={76}
+            strokeWidth={4}
+          />
+        </View>
+      )}
       <Button
         variant={variant}
         className="h-16 w-16 rounded-full px-0"
         onPress={onPress}
         accessibilityLabel={description}
       >
-        <Icon as={icon} className="size-7" />
+        {countdown === null ? (
+          <Icon as={icon} className="size-7" />
+        ) : (
+          <Text
+            className="text-2xl font-bold"
+            importantForAccessibility="no"
+            accessibilityElementsHidden
+          >
+            {countdown}
+          </Text>
+        )}
       </Button>
       <Text className="text-sm" accessible={false}>
         {label}
@@ -286,6 +315,8 @@ export function LiveVoiceScreen() {
     hasBegun.current = isActive;
   }, [isActive, leave]);
 
+  useCountdownNotice(current?.endsIn ?? null);
+
   const isInWindow = useIsCallWindowOpen();
   // The subtitles are for reading, so the screen does not turn off by itself
   const isAwake =
@@ -365,6 +396,7 @@ export function LiveVoiceScreen() {
         paddingBottom: insets.bottom + 12,
         pointerEvents: isLeaving ? "none" : "auto",
       }}
+      onTouchStart={voice?.touch}
     >
       <Animated.View style={[{ flex: 1 }, screenStyle]}>
         <View
@@ -495,6 +527,7 @@ export function LiveVoiceScreen() {
               label="Encerrar"
               description="Encerrar conversa por voz"
               variant="destructive"
+              countdown={isActive ? voice?.endsIn : null}
               onPress={close}
             />
           </View>

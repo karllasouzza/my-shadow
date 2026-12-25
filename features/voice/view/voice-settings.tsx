@@ -18,6 +18,8 @@ import {
   VOICE_TERMS_NOTICE,
   type VoiceCredit,
 } from "@/features/voice/model/voice-credits";
+import type { NudgeCounts } from "@/database/memory/types";
+import { ToggleRow } from "@/features/memory/components/toggle-row";
 import { cn } from "@/lib/utils";
 import { getCat } from "@/shared/profile";
 import { useValue } from "@legendapp/state/react";
@@ -47,6 +49,11 @@ export interface VoiceSettingsProps {
   selected: VoiceId;
   /** Saves the choice, which applies from the next sentence on. */
   onSelect: (voice: VoiceId) => void;
+  /** Whether the cat opens the calls and talks in the pauses. */
+  bringsUpTopics: boolean;
+  onBringUpTopics: (value: boolean) => void;
+  /** Null before the first question in a pause. */
+  nudges: NudgeCounts | null;
   /**
    * Says a short sentence. Resolves when it ends or is stopped, and rejects
    * when there was no sound.
@@ -175,6 +182,9 @@ export function VoiceSettings({
   voices,
   selected,
   onSelect,
+  bringsUpTopics,
+  onBringUpTopics,
+  nudges,
   playSample,
   stopSample,
   isDownloaded,
@@ -266,6 +276,19 @@ export function VoiceSettings({
                   {VOICE_TERMS_NOTICE} Elas estão mais abaixo.
                 </Text>
               </View>
+            )}
+          </View>
+          <View className="gap-2">
+            <ToggleRow
+              title="Puxar assunto"
+              description={`Na chamada, ${cat.the} começa a conversa e fala nas pausas.`}
+              checked={bringsUpTopics}
+              onChange={onBringUpTopics}
+            />
+            {nudges && (
+              <Text className="text-sm text-muted-foreground">
+                {`Perguntas nas pausas: ${nudges.answered} com resposta, ${nudges.ignored} sem resposta e ${nudges.cut} interrompidas. A conta fica só neste celular.`}
+              </Text>
             )}
           </View>
           <Credits />

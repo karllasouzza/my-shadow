@@ -13,6 +13,11 @@ import {
   withLastMessage,
 } from "@/features/chat/model/app-action";
 import { useConversation } from "@/features/chat/view-model/hooks/useConversation";
+import { IdleClock } from "@/features/voice/model/idle-clock";
+import {
+  asksForQuiet,
+  asksForTopics,
+} from "@/features/voice/model/interruption";
 import {
   LiveVoiceSession,
   NOTICES,
@@ -25,6 +30,14 @@ import {
   OPENERS_IN_ORDER,
   type OpenerKind,
 } from "@/features/voice/model/openers";
+import type { Opening } from "@/features/voice/model/openings";
+import {
+  firstWait,
+  invitesQuestion,
+  PRESENCE,
+  withQuestionHint,
+} from "@/features/voice/model/proactive";
+import { SentenceReader } from "@/features/voice/model/speech-text";
 import {
   toVoiceMessages,
   toWritingMessages,
@@ -44,12 +57,20 @@ import {
   keepCallAlive,
   type LiveCall,
 } from "@/features/voice/service/live-call";
+import { createNudges } from "@/features/voice/service/nudges";
 import { createSpeaker, type Speaker } from "@/features/voice/service/speaker";
+import {
+  countNudge,
+  findOpening,
+  nudgeCounts,
+  rememberOpening,
+} from "@/features/voice/service/topics";
 import {
   completesSearch,
   isTurnFinished,
   transcribeTurn,
 } from "@/features/voice/service/transcriber";
+import { bringsUpTopics } from "@/features/voice/service/voice-choice";
 import {
   loadVoiceModels,
   type MissingModel,
@@ -173,21 +194,36 @@ function planReply(
 const toOpening = (history: readonly ChatMessage[], question?: string) =>
   toVoiceMessages(startWithProfile(startWithPinned(history)), question);
 
-/** Records the openers one by one, only while nothing else needs the phone. */
-async function recordOpeners(
+const QUIET_REPLY = "Tudo bem. Fico só ouvindo.";
+const TOPICS_REPLY = "Combinado. Volto a puxar assunto.";
+
+/** Records the phrases one by one, only while nothing else needs the phone. */
+async function recordPhrases(
+  phrases: readonly string[],
   speaker: Speaker,
   isWanted: () => boolean,
   isQuiet: () => boolean,
 ): Promise<void> {
-  for (const opener of OPENERS_IN_ORDER) {
+  for (const phrase of phrases) {
     while (isWanted() && !isQuiet()) {
       await new Promise((resolve) => setTimeout(resolve, ENGINE_POLL_MS));
     }
     if (!isWanted()) return;
     // Without one, the answer only begins in silence
-    await speaker.record(opener).catch(() => {});
+    await speaker.record(phrase).catch(() => {});
   }
 }
+
+/** Something the cat brought up, which answers nothing. */
+const toProactive = (text: string): ChatMessage => ({
+  ...createChatMessage(
+    "assistant",
+    text,
+    undefined,
+    getTextEngine().getState().modelId ?? undefined,
+  ),
+  isProactive: true,
+});
 
 export interface LiveVoiceOptions {
   conversationId: string | null;
@@ -195,6 +231,8 @@ export interface LiveVoiceOptions {
   question?: string;
   /** The person ended the conversation outside the app. */
   onEnd: () => void;
+  /** Nothing happened for a while. */
+  onSilence: () => void;
 }
 
 export type LiveVoice = ReturnType<typeof useLiveVoice>;
@@ -203,6 +241,7 @@ export function useLiveVoice({
   conversationId,
   question,
   onEnd,
+  onSilence,
 }: LiveVoiceOptions) {
   const { create, addMessage, getMessages } = useConversation();
   const conversationRef = useRef(
@@ -227,11 +266,35 @@ export function useLiveVoice({
   const callRef = useRef<LiveCall | null>(null);
   /** Shows who to call while the last answer was help. */
   const [helpRisk, setHelpRisk] = useState<Risk | null>(null);
+  const hasHelpRef = useRef(false);
+  /** Seconds until the call ends by itself, only when it is about to. */
+  const [endsIn, setEndsIn] = useState<number | null>(null);
+  const clockRef = useRef<IdleClock | null>(null);
+  const touch = useCallback(() => clockRef.current?.restart(), []);
 
   const draftsRef = useRef<ReturnType<
     typeof createDraftReplies<Outcome>
   > | null>(null);
   const openersRef = useRef<ReturnType<typeof createOpeners> | null>(null);
+
+  /** What the cat says as the call opens, chosen once. */
+  const openingRef = useRef<Opening | null | undefined>(undefined);
+  /** The opening of a new conversation, as the instructions carry it. */
+  const questionRef = useRef(question);
+  /** The opening that was heard, until the person answers and it is saved. */
+  const unsavedRef = useRef<ChatMessage | null>(null);
+  const nudgesRef = useRef<ReturnType<typeof createNudges> | null>(null);
+  /** Whether what the person said last can be asked about. */
+  const hasTopicRef = useRef(false);
+  /** The person asked the cat to only listen. */
+  const isQuietRef = useRef(false);
+  /** How many answers of plain conversation were given in this call. */
+  const repliesRef = useRef(0);
+  const endsInRef = useRef<number | null>(null);
+  const followNudges = useCallback(() => {
+    const isListening = sessionRef.current?.getState().phase === "listening";
+    nudgesRef.current?.follow(isListening && !isMutedRef.current);
+  }, []);
 
   /** What to say if this answer takes longer than usual. */
   const lateKindRef = useRef<OpenerKind | null>(null);
@@ -249,14 +312,23 @@ export function useLiveVoice({
       const { prompt, memoryIds } = planReply(history, id, cutRef.current);
       const { treatment, cat } = getProfile();
       const text = history.at(-1)!.content;
+      const isTelling =
+        asked === undefined &&
+        bringsUpTopics() &&
+        !isQuietRef.current &&
+        invitesQuestion(text);
+      // Next to the message, because the instructions stay read
+      const request = isTelling
+        ? withQuestionHint(prompt.at(-1)!.content, repliesRef.current)
+        : asked;
       const outcome = await write(
         toVoiceMessages(
-          asked === undefined ? prompt : withLastMessage(prompt, asked),
-          question,
+          request === undefined ? prompt : withLastMessage(prompt, request),
+          questionRef.current,
         ),
         {
           conversationId: id ? voiceCacheId(id) : undefined,
-          history: toOpening(history, question),
+          history: toOpening(history, questionRef.current),
         },
         (answer) => agreeWith(answer, treatment, text, cat?.sex),
         signal,
@@ -264,7 +336,7 @@ export function useLiveVoice({
       );
       return { ...outcome, memoryIds };
     },
-    [question],
+    [],
   );
 
   const reply = useCallback(
@@ -279,17 +351,31 @@ export function useLiveVoice({
       const modelId = engine.getState().modelId ?? "unknown";
       const id = conversationRef.current ?? create(modelId);
       conversationRef.current = id;
+      if (unsavedRef.current) addMessage(id, unsavedRef.current);
+      unsavedRef.current = null;
       addMessage(id, createChatMessage("user", text));
+      nudgesRef.current?.answered();
+      hasTopicRef.current = false;
 
       // Small models gave dangerous answers to people in danger
       const help = checkForHelp(getMessages(id));
       setHelpRisk(help?.risk ?? null);
+      hasHelpRef.current = !!help;
       if (help) {
         addMessage(id, {
           ...createChatMessage("assistant", help.text),
           helpRisk: help.risk,
         });
         onText(help.text);
+        return { success: true };
+      }
+
+      // Outside of a silence that was asked for, "pode falar" is an answer
+      if (asksForQuiet(text) || (isQuietRef.current && asksForTopics(text))) {
+        isQuietRef.current = asksForQuiet(text);
+        const said = isQuietRef.current ? QUIET_REPLY : TOPICS_REPLY;
+        addMessage(id, createChatMessage("assistant", said));
+        onText(said);
         return { success: true };
       }
 
@@ -367,6 +453,10 @@ export function useLiveVoice({
           outcome = await converse(history, id, action?.prompt, signal, onText);
         }
       }
+      if (!action && !isStory && !signal.aborted) {
+        repliesRef.current += 1;
+        hasTopicRef.current = invitesQuestion(text);
+      }
       const { written, memoryIds = [], cutMessages } = outcome;
       if (cutMessages !== undefined) {
         cutRef.current = { id, messages: cutMessages };
@@ -398,10 +488,13 @@ export function useLiveVoice({
   const draftReply = useCallback(
     (text: string) => {
       const id = conversationRef.current;
-      const before = id ? getMessages(id) : [];
+      const unsaved = unsavedRef.current ? [unsavedRef.current] : [];
+      const before = [...(id ? getMessages(id) : []), ...unsaved];
       const history = [...before, createChatMessage("user", text)];
       const isPlain =
         !checkForHelp(history) &&
+        !asksForQuiet(text) &&
+        !(isQuietRef.current && asksForTopics(text)) &&
         isOnlyConversation(history, id ?? "") &&
         !asksForStory(text, wasStory(before, id ? lastStory(id)?.id : ""));
       if (!isPlain) return draftsRef.current?.discard();
@@ -416,6 +509,17 @@ export function useLiveVoice({
 
   useEffect(() => {
     let active = true;
+    const clock = new IdleClock({
+      hasHelp: () => hasHelpRef.current,
+      isQuiet: () => isQuietRef.current,
+      onCountdown: (seconds) => {
+        endsInRef.current = seconds;
+        setEndsIn(seconds);
+      },
+      onPause: () => sessionRef.current?.pause(NOTICES.idle),
+      onEnd: onSilence,
+    });
+    clockRef.current = clock;
     const endCall = () => {
       callRef.current?.end();
       callRef.current = null;
@@ -428,6 +532,7 @@ export function useLiveVoice({
 
       // Before the models, because the person may leave while they open
       const call = await keepCallAlive((action) => {
+        clock.restart();
         if (action === "end") onEnd();
         else if (action === "pause") sessionRef.current?.suspend();
         else sessionRef.current?.resume();
@@ -442,15 +547,29 @@ export function useLiveVoice({
         return setBlocker(models.missing);
       }
 
-      // The first answer does not wait for the whole conversation to be read
       const id = conversationRef.current;
-      const reading = getTextEngine().prepareConversation(
-        toOpening(id ? getMessages(id) : [], question),
-        {
-          conversationId: id ? voiceCacheId(id) : undefined,
-          enableThinking: false,
-        },
-      );
+      const before = id ? getMessages(id) : [];
+      openingRef.current ??= findOpening(id, question);
+      const opening = openingRef.current;
+      // In an old one, the instructions would change and be read all over again
+      const isNew = before.length === 0;
+      questionRef.current = isNew ? opening?.text : undefined;
+
+      // The first answer does not wait for the whole conversation to be read.
+      // The opening goes first, because both would compete for the processor
+      let startReading = () => {};
+      const reading = new Promise<void>((resolve) => (startReading = resolve))
+        .then(() =>
+          getTextEngine().prepareConversation(
+            toOpening(before, questionRef.current),
+            {
+              conversationId: id ? voiceCacheId(id) : undefined,
+              enableThinking: false,
+            },
+          ),
+        )
+        .catch(() => {});
+      if (!opening) startReading();
 
       const hearsOnlyPerson = cancelsEcho();
       setCanTalkOver(hearsOnlyPerson);
@@ -498,20 +617,56 @@ export function useLiveVoice({
         overlap: hearsOnlyPerson,
         completes: completesSearch,
         onChange: (next) => {
-          if (active) setState(next);
+          if (!active) return;
+          clock.follow(next.phase);
+          followNudges();
+          if (next.phase !== "speaking") startReading();
+          setState(next);
         },
       });
       sessionRef.current = session;
+      nudgesRef.current = createNudges({
+        firstWaitMs: firstWait(nudgeCounts()),
+        canTalk: () =>
+          bringsUpTopics() &&
+          !isQuietRef.current &&
+          !hasHelpRef.current &&
+          endsInRef.current === null,
+        hasTopic: () => hasTopicRef.current,
+        rehearse: (phrase) => {
+          const [first] = new SentenceReader().finish(phrase);
+          if (!speaker.isRecorded(first)) speaker.rehearse(first);
+        },
+        forget: speaker.forget,
+        tell: (phrase, onStart) => {
+          speaker.rest();
+          return session.nudge(phrase, onStart);
+        },
+        onAsked: (phrase) => {
+          const id = conversationRef.current;
+          if (id) addMessage(id, toProactive(phrase));
+        },
+        onResult: countNudge,
+      });
       if (AppState.currentState === "background" && !call) {
         setState(session.getState());
+        startReading();
       } else {
         session.start(
-          question,
+          opening?.text,
           models.listening === "light" ? NOTICES.lightListening : null,
+          () => {
+            if (!opening) return;
+            rememberOpening(opening);
+            nudgesRef.current?.opened();
+            unsavedRef.current = toProactive(opening.text);
+          },
         );
       }
-      await reading.catch(() => {});
-      await recordOpeners(
+      await reading;
+      await recordPhrases(
+        // Soon after the opening, one of the first may be needed
+        [...(bringsUpTopics() ? PRESENCE : []), ...OPENERS_IN_ORDER],
         speaker,
         () => active,
         () =>
@@ -528,12 +683,26 @@ export function useLiveVoice({
 
     return () => {
       active = false;
+      clock.stop();
+      nudgesRef.current?.stop();
+      nudgesRef.current = null;
       sessionRef.current?.pause();
       sessionRef.current = null;
       endCall();
       void releaseSpeech();
     };
-  }, [attempt, draftReply, getMessages, level, onEnd, question, reply]);
+  }, [
+    addMessage,
+    attempt,
+    draftReply,
+    followNudges,
+    getMessages,
+    level,
+    onEnd,
+    onSilence,
+    question,
+    reply,
+  ]);
 
   const isPaused = state?.phase === "paused";
   useEffect(() => callRef.current?.setPaused(isPaused), [isPaused]);
@@ -568,20 +737,29 @@ export function useLiveVoice({
     blocker,
     canTalkOver,
     helpRisk,
+    endsIn,
     isMuted,
     level,
+    /** The person is there, so the call does not end now. */
+    touch,
     getConversationId: useCallback(() => conversationRef.current, []),
     resume: useCallback(() => sessionRef.current?.resume(), []),
     pause: useCallback(() => sessionRef.current?.suspend(), []),
     /** Frees the microphone and the text model for something else. */
     stop: useCallback(() => sessionRef.current?.pause(), []),
     interrupt: useCallback(() => sessionRef.current?.interrupt(), []),
-    setMuted: useCallback((value: boolean) => {
-      const isPaused = sessionRef.current?.getState().phase === "paused";
-      isMutedRef.current = value;
-      earsRef.current?.setMuted(value || isPaused);
-      setIsMuted(value);
-    }, []),
+    setMuted: useCallback(
+      (value: boolean) => {
+        // Screen readers press it without a touch
+        clockRef.current?.restart();
+        const isPaused = sessionRef.current?.getState().phase === "paused";
+        isMutedRef.current = value;
+        earsRef.current?.setMuted(value || isPaused);
+        followNudges();
+        setIsMuted(value);
+      },
+      [followNudges],
+    ),
     finishTurn: useCallback(() => sessionRef.current?.finishTurn(), []),
     retry,
   };

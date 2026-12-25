@@ -238,6 +238,14 @@ describe("documentos", () => {
       text: "Beba água.\nDurma cedo.",
     });
   });
+
+  test("a última resposta não é o que o gato puxou na chamada (PRO-07)", async () => {
+    await ask("guarde isso", [
+      { role: "assistant", content: "Beba água." },
+      { role: "assistant", content: "E o dia?", isProactive: true } as never,
+    ]);
+    expect(docs.listDocuments()[0]).toMatchObject({ text: "Beba água." });
+  });
 });
 
 describe("internet", () => {

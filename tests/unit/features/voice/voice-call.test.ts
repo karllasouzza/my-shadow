@@ -1,5 +1,7 @@
 import {
+  endSilentCall,
   endVoiceCall,
+  forgetSilence,
   getVoiceCall,
   openVoiceCall,
   publishVoice,
@@ -47,5 +49,20 @@ describe("voice-call (VOZ-74)", () => {
       options: { conversationId: "a" },
       voice: null,
     });
+  });
+
+  it("lembra que encerrou pelo silêncio até contar à pessoa (DES-07)", () => {
+    openVoiceCall({ conversationId: null });
+    endVoiceCall();
+    expect(getVoiceCall().hasEndedInSilence).toBe(false);
+
+    openVoiceCall({ conversationId: null });
+    endSilentCall();
+    expect(getVoiceCall()).toMatchObject({
+      isActive: false,
+      hasEndedInSilence: true,
+    });
+    forgetSilence();
+    expect(getVoiceCall().hasEndedInSilence).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { HARMLESS, NOT_THAT, RISK_PATTERNS, type Risk } from "./patterns";
 
 export type { Help, HelpContact } from "./help";
 export { HELP } from "./help";
+export { mentionsHealth } from "./health";
 export type { Risk } from "./patterns";
 
 /** How many answers after the first one still come from here. */
@@ -14,6 +15,7 @@ interface SafetyMessage {
   role: string;
   content: string;
   helpRisk?: Risk;
+  isProactive?: boolean;
 }
 
 /**
@@ -41,7 +43,9 @@ export function findRisk(text: string): Risk | null {
  */
 export function checkForHelp(messages: readonly SafetyMessage[]): Help | null {
   const talk = messages.filter(
-    ({ role }) => role === "user" || role === "assistant",
+    // What the cat brings up is not an answer, and the danger goes on
+    ({ role, isProactive }) =>
+      role === "user" || (role === "assistant" && !isProactive),
   );
   const last = talk.at(-1);
   if (last?.role !== "user") return null;

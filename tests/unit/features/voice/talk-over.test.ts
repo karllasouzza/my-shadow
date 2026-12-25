@@ -93,13 +93,11 @@ describe("falar por cima da Sombra", () => {
   it("ouve enquanto ela fala, com o microfone sempre aberto (INT-01, INT-06)", async () => {
     const { at } = await speaking();
     expect(at.listen!.keepOpen).toBe(true);
-    expect(at.listen!.isBusy!()).toBe(true);
     at.endSentence();
     await settle();
     at.endSentence();
     await settle();
     expect(session.getState().phase).toBe("listening");
-    expect(at.listen!.isBusy!()).toBe(false);
   });
 
   it("silencia ao ouvir uma voz, antes de entender (INT-02)", async () => {

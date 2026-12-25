@@ -35,6 +35,31 @@ describe("useConversation", () => {
     await hook.unmount();
   });
 
+  it("tira também o que o gato puxou depois da resposta (PRO-07)", async () => {
+    const hook = await renderHook(useConversation);
+    let id = "";
+    await hook.run(() => {
+      const { addMessage, create, removeLastAssistant } = hook.result.current;
+      id = create("m");
+      for (const [role, text] of [
+        ["user", "Oi"],
+        ["assistant", "Olá"],
+        ["user", "Tudo bem?"],
+        ["assistant", "Tudo."],
+        ["assistant", "E o dia?"],
+      ] as const) {
+        addMessage(id, createChatMessage(role, text));
+      }
+      removeLastAssistant(id);
+    });
+    expect(stored(id).messages.map((m) => m.content)).toEqual([
+      "Oi",
+      "Olá",
+      "Tudo bem?",
+    ]);
+    await hook.unmount();
+  });
+
   // FALHA CONHECIDA: createLastMessageSnippet existe, mas ninguém a usa; o
   // histórico mostra o sufixo interno "[cancelado]".
   it.failing("guarda a prévia do histórico sem o sufixo interno", async () => {

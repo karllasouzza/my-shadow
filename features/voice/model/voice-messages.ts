@@ -22,9 +22,11 @@ export function toWritingMessages(
 }
 
 /**
- * What the model reads in a spoken conversation. Messages in a row from the
- * same side are joined, because an interrupted answer can leave two of them and
- * some models refuse that.
+ * What the model reads in a spoken conversation. What the cat said before the
+ * person goes in the instructions, as `question` does before it is saved, so
+ * that it is there once and the conversation begins with the person. Messages
+ * in a row from the same side are joined, because an interrupted answer can
+ * leave two of them and some models refuse that.
  */
 export function toVoiceMessages(
   history: readonly Pick<ChatMessage, "role" | "content">[],
@@ -32,12 +34,17 @@ export function toVoiceMessages(
 ): Message[] {
   const { the, kind } = getCat();
   const style = `Você é ${the}, ${kind} que acompanha a pessoa e a ajuda a crescer. ${VOICE_STYLE}`;
-  const system = question
-    ? `${style} Você abriu a conversa com esta pergunta: "${question}"`
+  const first = history.find(({ role }) => role !== "system");
+  const isOpened = first?.role === "assistant";
+  const opening = isOpened ? first.content : question;
+  const system = opening
+    ? `${style} Você abriu a conversa com esta pergunta: "${opening}"`
     : style;
   const messages: Message[] = [{ role: "system", content: system }];
 
-  for (const { role, content } of history) {
+  for (const message of history) {
+    if (isOpened && message === first) continue;
+    const { role, content } = message;
     if (role === "system") {
       messages[0] = { role, content: `${messages[0].content}\n\n${content}` };
       continue;

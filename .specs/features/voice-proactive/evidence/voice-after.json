@@ -1,0 +1,727 @@
+{
+  "errors": 53,
+  "events": [
+    {
+      "event": "loaded",
+      "ms": 2520,
+      "config": {
+        "n_ctx": 4096,
+        "no_extra_bufts": false,
+        "cache_type_k": "f16",
+        "cache_type_v": "f16",
+        "n_batch": 64,
+        "n_ubatch": 64,
+        "n_threads": 2,
+        "n_gpu_layers": 0,
+        "flash_attn": false,
+        "flash_attn_type": "auto",
+        "use_mlock": false,
+        "use_mmap": false,
+        "ctx_shift": false,
+        "n_parallel": 1
+      },
+      "pssMb": 980,
+      "rssMb": 1077,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "abrir escuta e fala",
+      "value": {
+        "ms": 4138,
+        "listening": "full"
+      },
+      "pssMb": 1315,
+      "rssMb": 1410,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "transcrição karlla-1.wav",
+      "value": {
+        "ms": 242,
+        "audioMs": 3574,
+        "wordErrors": 5
+      },
+      "pssMb": 1365,
+      "rssMb": 1460,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "transcrição karlla-2.wav",
+      "value": {
+        "ms": 403,
+        "audioMs": 5554,
+        "wordErrors": 12
+      },
+      "pssMb": 1418,
+      "rssMb": 1513,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "transcrição karlla-3.wav",
+      "value": {
+        "ms": 826,
+        "audioMs": 12174,
+        "wordErrors": 36
+      },
+      "pssMb": 1420,
+      "rssMb": 1515,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "turno: conversa nova",
+      "value": {
+        "firstLiveMs": 1112,
+        "liveTexts": 5,
+        "understoodMs": 1738,
+        "firstTextMs": 1256,
+        "firstSentenceMs": 1748,
+        "firstSentenceLength": 15,
+        "firstSoundMs": 3601,
+        "firstAnswerMs": 3601,
+        "droppedDrafts": 1,
+        "captionLagsMs": [
+          239,
+          16,
+          2,
+          3
+        ],
+        "gapsMs": [
+          1304,
+          76,
+          75
+        ],
+        "newTokens": 8,
+        "promptTokens": 15,
+        "cachedTokens": 116,
+        "generatedTokens": 24,
+        "totalMs": 9544.22,
+        "tokensPerSecond": 3.34122930787131,
+        "timeToFirstToken": 246
+      },
+      "pssMb": 1485,
+      "rssMb": 1582,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "turno: turno seguinte",
+      "value": {
+        "firstLiveMs": 219,
+        "liveTexts": 8,
+        "understoodMs": 1296,
+        "firstTextMs": 1103,
+        "firstSentenceMs": 1356,
+        "firstSentenceLength": 16,
+        "firstSoundMs": 3007,
+        "firstAnswerMs": 3007,
+        "droppedDrafts": 0,
+        "captionLagsMs": [
+          147,
+          19,
+          16,
+          19
+        ],
+        "gapsMs": [
+          940,
+          425,
+          822
+        ],
+        "newTokens": 41,
+        "promptTokens": 22,
+        "cachedTokens": 161,
+        "generatedTokens": 27,
+        "totalMs": 6698.405000000001,
+        "tokensPerSecond": 4.298389759516237,
+        "timeToFirstToken": 423
+      },
+      "pssMb": 1520,
+      "rssMb": 1616,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "turno: conversa longa",
+      "value": {
+        "firstLiveMs": 199,
+        "liveTexts": 17,
+        "understoodMs": 1295,
+        "firstTextMs": 2602,
+        "firstSentenceMs": 3134,
+        "firstSentenceLength": 36,
+        "firstSoundMs": 5441,
+        "firstAnswerMs": 5441,
+        "droppedDrafts": 1,
+        "captionLagsMs": [
+          137,
+          4,
+          12,
+          4,
+          5,
+          3,
+          3
+        ],
+        "gapsMs": [
+          73,
+          1826,
+          277,
+          632,
+          717,
+          3376
+        ],
+        "newTokens": 162,
+        "promptTokens": 66,
+        "cachedTokens": 903,
+        "generatedTokens": 67,
+        "totalMs": 26033.551,
+        "tokensPerSecond": 3.6660911086018753,
+        "timeToFirstToken": 1486
+      },
+      "pssMb": 1550,
+      "rssMb": 1646,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "turno: conversa nova",
+      "value": {
+        "firstLiveMs": 1096,
+        "liveTexts": 5,
+        "understoodMs": 1698,
+        "firstTextMs": 1259,
+        "firstSentenceMs": 1707,
+        "firstSentenceLength": 15,
+        "firstSoundMs": 3476,
+        "firstAnswerMs": 3476,
+        "droppedDrafts": 1,
+        "captionLagsMs": [
+          145,
+          7,
+          3,
+          2
+        ],
+        "gapsMs": [
+          1314,
+          72,
+          76
+        ],
+        "newTokens": 8,
+        "promptTokens": 15,
+        "cachedTokens": 116,
+        "generatedTokens": 24,
+        "totalMs": 9301.740999999998,
+        "tokensPerSecond": 3.445001131108705,
+        "timeToFirstToken": 263
+      },
+      "pssMb": 1548,
+      "rssMb": 1644,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "turno: turno seguinte",
+      "value": {
+        "firstLiveMs": 215,
+        "liveTexts": 8,
+        "understoodMs": 1298,
+        "firstTextMs": 1074,
+        "firstSentenceMs": 1328,
+        "firstSentenceLength": 16,
+        "firstSoundMs": 3160,
+        "firstAnswerMs": 3160,
+        "droppedDrafts": 0,
+        "captionLagsMs": [
+          81,
+          2,
+          13,
+          2
+        ],
+        "gapsMs": [
+          1079,
+          306,
+          835
+        ],
+        "newTokens": 41,
+        "promptTokens": 22,
+        "cachedTokens": 161,
+        "generatedTokens": 27,
+        "totalMs": 6971.127,
+        "tokensPerSecond": 4.1068817496411425,
+        "timeToFirstToken": 402
+      },
+      "pssMb": 1549,
+      "rssMb": 1646,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "turno: conversa longa",
+      "value": {
+        "firstLiveMs": 197,
+        "liveTexts": 17,
+        "understoodMs": 1292,
+        "firstTextMs": 2637,
+        "firstSentenceMs": 3172,
+        "firstSentenceLength": 36,
+        "firstSoundMs": 5477,
+        "firstAnswerMs": 5477,
+        "droppedDrafts": 1,
+        "captionLagsMs": [
+          158,
+          2,
+          3,
+          3,
+          2,
+          11,
+          14
+        ],
+        "gapsMs": [
+          77,
+          1757,
+          397,
+          600,
+          789,
+          3428
+        ],
+        "newTokens": 162,
+        "promptTokens": 66,
+        "cachedTokens": 903,
+        "generatedTokens": 67,
+        "totalMs": 26212.682,
+        "tokensPerSecond": 3.630786315056985,
+        "timeToFirstToken": 1481
+      },
+      "pssMb": 1674,
+      "rssMb": 1770,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "turno: conversa nova",
+      "value": {
+        "firstLiveMs": 1105,
+        "liveTexts": 5,
+        "understoodMs": 1731,
+        "firstTextMs": 1301,
+        "firstSentenceMs": 1734,
+        "firstSentenceLength": 15,
+        "firstSoundMs": 3628,
+        "firstAnswerMs": 3628,
+        "droppedDrafts": 1,
+        "captionLagsMs": [
+          82,
+          13,
+          2,
+          1
+        ],
+        "gapsMs": [
+          1309,
+          74,
+          76
+        ],
+        "newTokens": 8,
+        "promptTokens": 15,
+        "cachedTokens": 116,
+        "generatedTokens": 24,
+        "totalMs": 9560.170999999998,
+        "tokensPerSecond": 3.349638162315929,
+        "timeToFirstToken": 284
+      },
+      "pssMb": 1668,
+      "rssMb": 1764,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "turno: turno seguinte",
+      "value": {
+        "firstLiveMs": 212,
+        "liveTexts": 8,
+        "understoodMs": 1308,
+        "firstTextMs": 1137,
+        "firstSentenceMs": 1406,
+        "firstSentenceLength": 16,
+        "firstSoundMs": 3094,
+        "firstAnswerMs": 3094,
+        "droppedDrafts": 0,
+        "captionLagsMs": [
+          69,
+          4,
+          8,
+          2
+        ],
+        "gapsMs": [
+          1196,
+          351,
+          875
+        ],
+        "newTokens": 41,
+        "promptTokens": 22,
+        "cachedTokens": 161,
+        "generatedTokens": 27,
+        "totalMs": 6832.438,
+        "tokensPerSecond": 4.217529552385779,
+        "timeToFirstToken": 435
+      },
+      "pssMb": 1672,
+      "rssMb": 1768,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "turno: conversa longa",
+      "value": {
+        "firstLiveMs": 199,
+        "liveTexts": 17,
+        "understoodMs": 1307,
+        "firstTextMs": 2594,
+        "firstSentenceMs": 3121,
+        "firstSentenceLength": 36,
+        "firstSoundMs": 5417,
+        "firstAnswerMs": 5417,
+        "droppedDrafts": 1,
+        "captionLagsMs": [
+          64,
+          4,
+          3,
+          5,
+          2,
+          6,
+          3
+        ],
+        "gapsMs": [
+          72,
+          1914,
+          316,
+          556,
+          954,
+          3398
+        ],
+        "newTokens": 162,
+        "promptTokens": 66,
+        "cachedTokens": 903,
+        "generatedTokens": 67,
+        "totalMs": 26303.264,
+        "tokensPerSecond": 3.6111522081791523,
+        "timeToFirstToken": 1479
+      },
+      "pssMb": 1668,
+      "rssMb": 1765,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "história falada",
+      "value": {
+        "firstLiveMs": 1082,
+        "liveTexts": 5,
+        "understoodMs": 1730,
+        "firstTextMs": 3133,
+        "firstSentenceMs": 3365,
+        "firstSentenceLength": 12,
+        "firstSoundMs": 5189,
+        "firstAnswerMs": 5189,
+        "droppedDrafts": 0,
+        "captionLagsMs": [
+          110,
+          3,
+          3,
+          2,
+          20,
+          3,
+          2,
+          1,
+          4,
+          4,
+          3,
+          5,
+          3,
+          3,
+          1,
+          2,
+          3
+        ],
+        "gapsMs": [
+          1513,
+          957,
+          438,
+          1100,
+          551,
+          838,
+          433,
+          74,
+          113,
+          76,
+          918,
+          237,
+          75,
+          75,
+          78,
+          76
+        ],
+        "newTokens": 8,
+        "promptTokens": 73,
+        "cachedTokens": 0,
+        "generatedTokens": 199,
+        "totalMs": 65575.116,
+        "tokensPerSecond": 3.1005151326717435,
+        "timeToFirstToken": 1396
+      },
+      "pssMb": 1676,
+      "rssMb": 1772,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "interromper: 1",
+      "value": {
+        "ms": 12
+      },
+      "pssMb": 1666,
+      "rssMb": 1763,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "interromper: 2",
+      "value": {
+        "ms": 9
+      },
+      "pssMb": 1672,
+      "rssMb": 1768,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "interromper: 3",
+      "value": {
+        "ms": 86
+      },
+      "pssMb": 1669,
+      "rssMb": 1765,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 1",
+      "value": {
+        "firstSoundMs": 4470
+      },
+      "pssMb": 1663,
+      "rssMb": 1760,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 2",
+      "value": {
+        "firstSoundMs": 3355
+      },
+      "pssMb": 1651,
+      "rssMb": 1747,
+      "temperature": 40
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 3",
+      "value": {
+        "firstSoundMs": 4121
+      },
+      "pssMb": 1656,
+      "rssMb": 1751,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 4",
+      "value": {
+        "firstSoundMs": 4234
+      },
+      "pssMb": 1652,
+      "rssMb": 1746,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 5",
+      "value": {
+        "firstSoundMs": 3948
+      },
+      "pssMb": 1656,
+      "rssMb": 1749,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 6",
+      "value": {
+        "firstSoundMs": 3978
+      },
+      "pssMb": 1659,
+      "rssMb": 1753,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 7",
+      "value": {
+        "firstSoundMs": 4615
+      },
+      "pssMb": 1662,
+      "rssMb": 1755,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 8",
+      "value": {
+        "firstSoundMs": 4142
+      },
+      "pssMb": 1659,
+      "rssMb": 1751,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 9",
+      "value": {
+        "firstSoundMs": 4742
+      },
+      "pssMb": 1663,
+      "rssMb": 1755,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 10",
+      "value": {
+        "firstSoundMs": 4175
+      },
+      "pssMb": 1644,
+      "rssMb": 1729,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 11",
+      "value": {
+        "firstSoundMs": 5034
+      },
+      "pssMb": 1642,
+      "rssMb": 1726,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 12",
+      "value": {
+        "firstSoundMs": 4289
+      },
+      "pssMb": 1636,
+      "rssMb": 1720,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 13",
+      "value": {
+        "firstSoundMs": 4919
+      },
+      "pssMb": 1644,
+      "rssMb": 1728,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 14",
+      "value": {
+        "firstSoundMs": 4483
+      },
+      "pssMb": 1639,
+      "rssMb": 1722,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 15",
+      "value": {
+        "firstSoundMs": 5149
+      },
+      "pssMb": 1646,
+      "rssMb": 1729,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 16",
+      "value": {
+        "firstSoundMs": 4424
+      },
+      "pssMb": 1640,
+      "rssMb": 1723,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 17",
+      "value": {
+        "firstSoundMs": 5146
+      },
+      "pssMb": 1646,
+      "rssMb": 1729,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 18",
+      "value": {
+        "firstSoundMs": 4557
+      },
+      "pssMb": 1642,
+      "rssMb": 1725,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 19",
+      "value": {
+        "firstSoundMs": 5212
+      },
+      "pssMb": 1645,
+      "rssMb": 1728,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "vinte turnos: 20",
+      "value": {
+        "firstSoundMs": 4682
+      },
+      "pssMb": 1642,
+      "rssMb": 1725,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "fechar",
+      "value": {
+        "ms": 71
+      },
+      "pssMb": 1624,
+      "rssMb": 1707,
+      "temperature": 41
+    },
+    {
+      "event": "check",
+      "name": "depois de fechar",
+      "value": {},
+      "pssMb": 968,
+      "rssMb": 1051,
+      "temperature": 41
+    }
+  ]
+}
