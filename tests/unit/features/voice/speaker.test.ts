@@ -5,6 +5,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 1));
 interface Job {
   sentence: string;
   speaker: number;
+  keep: boolean;
   done: (sound: number | null) => void;
   fail: (error: Error) => void;
 }
@@ -15,6 +16,7 @@ let playing: {
   end: (result: object) => void;
 }[] = [];
 let stops = 0;
+let dropped: number[] = [];
 const ENDED = { startMs: 40, lostAudio: false };
 
 mock.module("@/features/voice/service/voice-choice", () => ({
@@ -22,8 +24,11 @@ mock.module("@/features/voice/service/voice-choice", () => ({
   speakerOf: () => 5,
 }));
 mock.module("@/shared/ai/speech", () => ({
-  synthesize: (sentence: string, speaker: number) =>
-    new Promise((done, fail) => jobs.push({ sentence, speaker, done, fail })),
+  synthesize: (sentence: string, speaker: number, keep = false) =>
+    new Promise((done, fail) =>
+      jobs.push({ sentence, speaker, keep, done, fail }),
+    ),
+  dropSound: (sound: number) => void dropped.push(sound),
   play: (sound: number, isFirst: boolean) =>
     new Promise((end) => playing.push({ sound, isFirst, end })),
   stopSpeaking() {
@@ -40,9 +45,60 @@ beforeEach(() => {
   jobs = [];
   playing = [];
   stops = 0;
+  dropped = [];
 });
 
 describe("speaker", () => {
+  it("usa o som ensaiado quando a frase é a mesma", async () => {
+    const speaker = createSpeaker(() => {});
+    speaker.rehearse("um");
+    expect(speaker.isRehearsed()).toBe(false);
+    jobs[0].done(1);
+    await settle();
+    expect(speaker.isRehearsed()).toBe(true);
+    speaker.prepare("um");
+    void speaker.speak("um");
+    await settle();
+    expect(asked()).toEqual(["um"]);
+    expect(playing.map(({ sound }) => sound)).toEqual([1]);
+    speaker.forget();
+    await settle();
+    expect(dropped).toEqual([]);
+  });
+
+  it("joga fora o ensaio que não será dito, mesmo ainda sendo gerado", async () => {
+    const speaker = createSpeaker(() => {});
+    speaker.rehearse("um");
+    speaker.rehearse("dois");
+    jobs[0].done(1);
+    await settle();
+    expect(dropped).toEqual([1]);
+    expect(speaker.isRehearsed()).toBe(false);
+    speaker.forget();
+    jobs[1].done(2);
+    await settle();
+    expect(dropped).toEqual([1, 2]);
+  });
+
+  it("guarda a abertura para dizer de novo, mesmo depois de parar", async () => {
+    const speaker = createSpeaker(() => {});
+    const recording = speaker.record("Hum…");
+    expect(speaker.isRecorded("Hum…")).toBe(false);
+    expect(jobs[0].keep).toBe(true);
+    jobs[0].done(7);
+    await recording;
+    speaker.prepare("Hum…");
+    void speaker.speak("Hum…");
+    await settle();
+    speaker.stop();
+    await settle();
+    speaker.prepare("Hum…");
+    void speaker.speak("Hum…");
+    await settle();
+    expect(playing.map(({ sound }) => sound)).toEqual([7, 7]);
+    expect(jobs).toHaveLength(1);
+  });
+
   it("gera a próxima frase enquanto a atual toca", async () => {
     const speaker = createSpeaker(() => {});
     ["um", "dois", "três", "quatro"].forEach(speaker.prepare);

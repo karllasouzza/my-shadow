@@ -209,8 +209,15 @@ const native = () => {
 export async function synthesize(
   sentence: string,
   speaker: number,
+  /** The sound can be played many times, until `releaseSpeech`. */
+  keep = false,
 ): Promise<number | null> {
-  return native().synthesize(sentence, speaker);
+  return native().synthesize(sentence, speaker, keep);
+}
+
+/** Frees a sound that will not be played. */
+export function dropSound(sound: number): void {
+  nativeSpeech?.dropSound(sound);
 }
 
 /** Resolves when the sound ends or is stopped. */

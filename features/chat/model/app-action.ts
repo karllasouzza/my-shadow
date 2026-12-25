@@ -464,6 +464,20 @@ export function needsNoModel(
   );
 }
 
+/** Whether `runAppAction` has nothing to do. Asking it does nothing either. */
+export function isOnlyConversation(
+  messages: readonly Message[],
+  conversationId: string,
+): boolean {
+  const last = messages.at(-1);
+  if (last?.role !== "user") return false;
+  const text = calledAsSombra(last.content);
+  return (
+    answerFromProfile(text) === null &&
+    parseChatRequest(text, listDocuments(), conversationId) === null
+  );
+}
+
 /** Null when the message is only conversation, and the model answers as usual. */
 export async function runAppAction(
   messages: readonly Message[],

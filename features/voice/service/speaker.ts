@@ -1,5 +1,5 @@
 import { getVoice, speakerOf } from "@/features/voice/service/voice-choice";
-import { play, stopSpeaking, synthesize } from "@/shared/ai/speech";
+import { dropSound, play, stopSpeaking, synthesize } from "@/shared/ai/speech";
 
 /** What the live conversation needs from any voice engine. */
 export interface Speaker {
@@ -10,6 +10,15 @@ export interface Speaker {
   stop: () => void;
   /** The answer ended, so the next one may take the audio from other apps. */
   rest: () => void;
+  /** Makes the sound of what may be said next, in place of the last one. */
+  rehearse: (sentence: string) => void;
+  /** What was rehearsed will not be said. */
+  forget: () => void;
+  /** Whether what was rehearsed can already be heard. */
+  isRehearsed: () => boolean;
+  /** Makes a sound that stays ready to be said many times. */
+  record: (sentence: string) => Promise<void>;
+  isRecorded: (sentence: string) => boolean;
 }
 
 /**
@@ -35,6 +44,18 @@ export function createSpeaker(
   /** The sentence being said and those after it, in order. */
   let lines: Line[] = [];
   let isFirst = true;
+  let rehearsal: (Line & { isReady: boolean }) | null = null;
+  const recorded = new Map<string, number>();
+
+  const forget = () => {
+    // The sound may still be in the making
+    rehearsal?.sound
+      ?.then((sound) => {
+        if (sound !== null) dropSound(sound);
+      })
+      .catch(() => {});
+    rehearsal = null;
+  };
 
   const generate = (line: Line | undefined) => {
     if (!line || line.sound) return;
@@ -45,6 +66,12 @@ export function createSpeaker(
 
   const add = (sentence: string) => {
     const line: Line = { sentence, sound: null };
+    const ready = recorded.get(sentence);
+    if (ready !== undefined) line.sound = Promise.resolve(ready);
+    else if (rehearsal?.sentence === sentence) {
+      line.sound = rehearsal.sound;
+      rehearsal = null;
+    }
     lines.push(line);
     return line;
   };
@@ -80,8 +107,30 @@ export function createSpeaker(
 
     rest: () => void (isFirst = true),
 
+    rehearse(sentence) {
+      forget();
+      const next = { sentence, sound: null, isReady: false };
+      generate(next);
+      (next as Line).sound
+        ?.then((sound) => {
+          next.isReady = sound !== null;
+        })
+        .catch(() => {});
+      rehearsal = next;
+    },
+
+    forget,
+    isRehearsed: () => rehearsal?.isReady ?? false,
+
+    async record(sentence) {
+      const sound = await synthesize(sentence, speakerOf(getVoice()), true);
+      if (sound !== null) recorded.set(sentence, sound);
+    },
+    isRecorded: (sentence) => recorded.has(sentence),
+
     stop() {
       lines = [];
+      forget();
       isFirst = true;
       stopSpeaking();
     },

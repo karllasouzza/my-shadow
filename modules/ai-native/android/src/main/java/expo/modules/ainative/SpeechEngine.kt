@@ -60,6 +60,9 @@ class SpeechEngine(private val audio: AudioManager) {
   private var output: SpeechOutput? = null
 
   private val sounds = ConcurrentHashMap<Int, GeneratedAudio>()
+
+  /** Said many times, so neither a stop nor playing them takes them away. */
+  private val kept = ConcurrentHashMap<Int, GeneratedAudio>()
   private val nextSound = AtomicInteger(1)
 
   /** Changes on every stop, so work that began before it is thrown away. */
@@ -126,7 +129,7 @@ class SpeechEngine(private val audio: AudioManager) {
   }
 
   /** Returns what `play` needs, or null when speech was stopped meanwhile. */
-  suspend fun synthesize(text: String, speaker: Int): Int? {
+  suspend fun synthesize(text: String, speaker: Int, keep: Boolean): Int? {
     val asked = stops.get()
     return withContext(speaking) {
       if (stops.get() != asked) return@withContext null
@@ -142,8 +145,13 @@ class SpeechEngine(private val audio: AudioManager) {
       check(sound.samples.isNotEmpty()) { "No sound was generated" }
       if (stops.get() != asked) return@withContext null
       val samples = withoutEdges(sound.samples, sound.sampleRate, text)
-      nextSound.getAndIncrement().also { sounds[it] = GeneratedAudio(samples, sound.sampleRate) }
+      val into = if (keep) kept else sounds
+      nextSound.getAndIncrement().also { into[it] = GeneratedAudio(samples, sound.sampleRate) }
     }
+  }
+
+  fun dropSound(id: Int) {
+    sounds.remove(id)
   }
 
   /**
@@ -154,7 +162,7 @@ class SpeechEngine(private val audio: AudioManager) {
   suspend fun play(id: Int, isFirst: Boolean): Map<String, Any?> {
     val asked = stops.get()
     return withContext(playing) {
-      val sound = sounds.remove(id)
+      val sound = kept[id] ?: sounds.remove(id)
       if (sound == null || stops.get() != asked) return@withContext outcome(null, false)
       if (!takeFocus(isFirst)) return@withContext outcome(null, true)
       val mayPlay = { stops.get() == asked && !focusLost }
@@ -190,6 +198,7 @@ class SpeechEngine(private val audio: AudioManager) {
     withContext(speaking) {
       voice?.release()
       voice = null
+      kept.clear()
     }
     withContext(listening) {
       recognizer?.release()

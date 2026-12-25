@@ -46,9 +46,10 @@ class AiNativeModule : Module() {
       speech.loadSpeaking(directory, threads)
     }
     AsyncFunction("transcribe") Coroutine { pcm: ByteArray -> speech.transcribe(pcm) }
-    AsyncFunction("synthesize") Coroutine { text: String, speaker: Int ->
-      speech.synthesize(text, speaker)
+    AsyncFunction("synthesize") Coroutine { text: String, speaker: Int, keep: Boolean ->
+      speech.synthesize(text, speaker, keep)
     }
+    Function("dropSound") { id: Int -> speech.dropSound(id) }
     AsyncFunction("play") Coroutine { id: Int, isFirst: Boolean ->
       speech.play(id, isFirst)
     }

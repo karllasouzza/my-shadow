@@ -168,6 +168,26 @@ describe("microphone", () => {
     expect(jobs).toHaveLength(1);
   });
 
+  it("avisa o que entendeu na pausa, e quando a pessoa continua", async () => {
+    const events: string[] = [];
+    void createEars(transcribe, () => {}).listen({
+      signal,
+      finish: new AbortController().signal,
+      onSpeechStart() {},
+      onNoise() {},
+      onPause: (text) => events.push(text),
+      onResume: () => events.push("-"),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    await talk(10);
+    await silence(4);
+    jobs.at(-1)!.resolve("Hoje eu");
+    await settled();
+    expect(events).toEqual(["Hoje eu"]);
+    await talk(3);
+    expect(events.slice(1)).toEqual(["-"]);
+  });
+
   it("espera o silêncio inteiro quando o ponto final não é confiável", async () => {
     const ears = createEars(
       transcribe,

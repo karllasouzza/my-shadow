@@ -50,6 +50,14 @@ interface Saved {
   helpRisk?: string;
 }
 let saved: Saved[] = [];
+let ears: Pick<ListenOptions, "onPause" | "onResume"> = {};
+/** Sounds ready to be said at once. */
+let recorded: string[] = [];
+let isRehearsed = false;
+let rehearsed: string[] = [];
+let stopped: boolean[] = [];
+/** Holds the end of the answer of the model. */
+let writing: Promise<void> | null = null;
 const conversation = {
   create: () => "a",
   addMessage: (_: string, message: Saved) => void saved.push(message),
@@ -64,6 +72,7 @@ let kept: unknown[] = [];
 let keptResult: object = {};
 let story: object | undefined;
 let action: object | null = null;
+let isSearching = false;
 let onLostAudio = () => {};
 let releaseSentence: (() => void) | null = null;
 let holdSpeech = false;
@@ -81,10 +90,11 @@ mock.module("@/features/voice/service/transcriber", () => ({
 mock.module("@/features/voice/service/microphone", () => ({
   openMicrophone: async () => () => {},
   createEars: () => ({
-    listen: ({ signal, onText, onReady }: ListenOptions) => {
+    listen: ({ signal, onText, onReady, onPause, onResume }: ListenOptions) => {
       log.push("listen");
       onReady?.();
       isLive = !!onText;
+      ears = { onPause, onResume };
       return new Promise((resolve) => {
         heard = resolve;
         signal.addEventListener("abort", () => {
@@ -103,6 +113,11 @@ mock.module("@/features/voice/service/speaker", () => ({
     return {
       prepare() {},
       rest() {},
+      rehearse: (sentence: string) => void rehearsed.push(sentence),
+      forget() {},
+      isRehearsed: () => isRehearsed,
+      record: async () => {},
+      isRecorded: (sentence: string) => recorded.includes(sentence),
       async speak(sentence: string) {
         spoken.push(sentence);
         if (holdSpeech) await new Promise<void>((r) => (releaseSentence = r));
@@ -133,10 +148,18 @@ mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({
     getState: () => ({ modelId: "m", isGenerating: isChatAnswering }),
     prepareConversation: async () => void log.push("read conversation"),
-    async generate(messages: typeof prompt, options: object) {
+    async generate(
+      messages: typeof prompt,
+      options: { abortSignal: AbortSignal; conversationId?: string },
+    ) {
       prompt = messages;
       log.push("answer");
       asked = options;
+      const index = stopped.push(false) - 1;
+      options.abortSignal.addEventListener("abort", () => {
+        stopped[index] = true;
+      });
+      await writing;
       return { success: true, data: { text: "Olá" } };
     },
   }),
@@ -149,7 +172,15 @@ mock.module("@/shared/documents", () => ({
   getDocument: (id: string) => ({ title: `Título ${id}` }),
 }));
 mock.module("@/features/chat/model/app-action", () => ({
-  runAppAction: async () => action,
+  runAppAction: async (
+    _messages: object[],
+    _id: string,
+    { onSearch }: { onSearch: () => void },
+  ) => {
+    if (isSearching) onSearch();
+    return action;
+  },
+  isOnlyConversation: () => action === null,
   withLastMessage: (messages: object[], content: string) => [
     ...messages,
     { role: "user", content },
@@ -193,6 +224,12 @@ beforeEach(() => {
   keptResult = { documentIds: ["d1"] };
   story = undefined;
   action = null;
+  isSearching = false;
+  recorded = [];
+  isRehearsed = false;
+  rehearsed = [];
+  stopped = [];
+  writing = null;
   holdSpeech = false;
   releaseSentence = null;
 });
@@ -304,6 +341,91 @@ describe("use-live-voice", () => {
     await wait();
     return screen;
   }
+
+  it("começa a responder na pausa, sem mostrar nem guardar", async () => {
+    const screen = await start();
+    act(() => ears.onPause!("Oi"));
+    await wait(20);
+    expect(log).toContain("answer");
+    expect(rehearsed).toEqual(["Olá"]);
+    expect(saved).toEqual([]);
+    expect(spoken).toEqual([]);
+    expect(voice.state?.reply).toBe("");
+
+    log = [];
+    await talk("Oi");
+    // The answer of the pause is the one that is said
+    expect(log).not.toContain("answer");
+    expect(spoken).toEqual(["Olá"]);
+    expect(saved.map(({ content }) => content)).toEqual(["Oi", "Olá"]);
+    act(() => screen.unmount());
+  });
+
+  it("joga fora a resposta da pausa quando a pessoa continua", async () => {
+    let finishWriting = () => {};
+    writing = new Promise((resolve) => (finishWriting = resolve));
+    const screen = await start();
+    act(() => ears.onPause!("Hoje eu"));
+    await wait();
+    act(() => ears.onResume!());
+    expect(stopped).toEqual([true]);
+    finishWriting();
+    writing = null;
+    await talk("Hoje eu acordei cedo.");
+    expect(stopped).toHaveLength(2);
+    expect(prompt.at(-1)?.content).not.toBe("Hoje eu");
+    expect(saved.map(({ content }) => content)).toEqual([
+      "Hoje eu acordei cedo.",
+      "Olá",
+    ]);
+    act(() => screen.unmount());
+  });
+
+  it("não adianta o que grava, executa ou pede ajuda", async () => {
+    const screen = await start();
+    act(() => ears.onPause!("Não quero mais viver."));
+    act(() => ears.onPause!("Conta uma história de um gato."));
+    action = { kind: "answer", text: "Anotado." };
+    act(() => ears.onPause!("Anota que amanhã tem prova."));
+    await wait(20);
+    expect(log).not.toContain("answer");
+    expect(saved).toEqual([]);
+    act(() => screen.unmount());
+  });
+
+  it("abre com um som pronto, que não fica na conversa", async () => {
+    recorded = ["Hum…"];
+    const screen = await start();
+    await talk("Hoje foi um dia longo.");
+    expect(spoken).toEqual(["Hum…", "Olá"]);
+    expect(voice.state?.reply).toBe("Olá");
+    expect(saved.at(-1)?.content).toBe("Olá");
+    act(() => screen.unmount());
+  });
+
+  it("abre a pesquisa dizendo que vai procurar", async () => {
+    recorded = ["Vou procurar…"];
+    isSearching = true;
+    action = { kind: "answer", text: "Achei três receitas." };
+    const screen = await start();
+    await talk("Pesquisa uma receita.");
+    expect(spoken).toEqual(["Vou procurar…", "Achei três receitas."]);
+    act(() => screen.unmount());
+  });
+
+  it("não usa abertura com a resposta pronta nem em perigo", async () => {
+    recorded = ["Hum…"];
+    isRehearsed = true;
+    const screen = await start();
+    act(() => ears.onPause!("Hoje foi um dia longo."));
+    await wait(20);
+    await talk("Hoje foi um dia longo.");
+    expect(spoken).toEqual(["Olá"]);
+    isRehearsed = false;
+    await talk("Não quero mais viver.");
+    expect(spoken).not.toContain("Hum…");
+    act(() => screen.unmount());
+  });
 
   it("continua a história mesmo depois de outro assunto", async () => {
     const screen = await start();

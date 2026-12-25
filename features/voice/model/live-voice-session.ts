@@ -30,6 +30,10 @@ export interface ListenOptions {
   onReady?: () => void;
   /** Everything understood so far, while the person is still talking. */
   onText?: (text: string, audio: Int16Array) => void;
+  /** Everything understood in a pause, which may be the end of the turn. */
+  onPause?: (text: string) => void;
+  /** It was not the end: the person is talking again. */
+  onResume?: () => void;
   /** The microphone stays open after the turn, until `signal` aborts. */
   keepOpen?: boolean;
   /** While true, silence does not end the turn: it is not the person's turn. */
@@ -41,13 +45,19 @@ export interface VoiceSessionDeps {
   listen: (options: ListenOptions) => Promise<Int16Array | null>;
   transcribe: (audio: Int16Array, signal: AbortSignal) => Promise<string>;
   /**
-   * Calls `onText` with the whole answer so far as it is written.
+   * Calls `onText` with the whole answer so far as it is written. `onWait`
+   * takes something short to say at once, when the answer will take a while.
    */
   reply: (
     text: string,
     signal: AbortSignal,
     onText: (text: string) => void,
+    onWait: (opener: string) => void,
   ) => Promise<ReplyResult>;
+  /** The person may be done with `text`, so its answer can begin in silence. */
+  draftReply?: (text: string) => void;
+  /** They were not done, or the conversation stopped. */
+  dropDraft?: () => void;
   /** Called as soon as a sentence is written, before its turn to be said. */
   prepareSpeech?: (sentence: string) => void;
   /**
@@ -114,6 +124,10 @@ export class LiveVoiceSession {
   private isTalking = false;
   /** When the last turn of the person ended. */
   private turnEnd = 0;
+  /** Some of the answer was already heard, besides the opener. */
+  private hasAnswered = false;
+  /** What the person said in the last turn. */
+  private last = "";
   /** This turn began right after the last one, with no answer in between. */
   private isSameTurn = false;
   /** Someone made a sound over the cat, and it is not clear yet what it was. */
@@ -183,6 +197,7 @@ export class LiveVoiceSession {
     this.isSuspended = false;
     this.run.abort();
     this.run = null;
+    this.deps.dropDraft?.();
     this.interrupt();
     this.update({ phase: "paused", notice });
   }
@@ -211,7 +226,7 @@ export class LiveVoiceSession {
     notice: string | null,
   ): Promise<void> {
     const { overlap } = this.deps;
-    let last = "";
+    this.last = "";
     let next: Promise<Turn> | null = null;
     if (opening) {
       const opened = this.open(opening);
@@ -234,9 +249,8 @@ export class LiveVoiceSession {
       if (asksForPause(turn.text)) return this.pause(NOTICES.asked);
 
       notice = null;
-      const goesOn = this.isSameTurn || this.deps.completes?.(last, turn.text);
-      const text = last && goesOn ? joinTurns(last, turn.text) : turn.text;
-      last = text;
+      const text = this.joinToLast(turn.text);
+      this.last = text;
       const answer = this.answer(text);
       if (overlap) next = this.hear(signal);
       const problem = await answer;
@@ -245,11 +259,19 @@ export class LiveVoiceSession {
     }
   }
 
+  /** With what was said before, when `text` only goes on with it. */
+  private joinToLast(text: string): string {
+    const { last } = this;
+    const goesOn = this.isSameTurn || this.deps.completes?.(last, text);
+    return last && goesOn ? joinTurns(last, text) : text;
+  }
+
   /** Says the opening. Returns false when it could not be said aloud. */
   private async open(opening: string): Promise<boolean> {
     const turn = new AbortController();
     this.turn = turn;
     this.isTalking = true;
+    this.hasAnswered = true;
     this.showTalk("speaking", { reply: opening, notice: null });
     this.captions.reset();
     this.captions.add(opening);
@@ -346,7 +368,7 @@ export class LiveVoiceSession {
           if (signal.aborted) return;
           this.isSameTurn =
             this.isTalking &&
-            this.talkPhase === "thinking" &&
+            !this.hasAnswered &&
             Date.now() - this.turnEnd < SAME_TURN_MS;
           before = {};
           if (this.isTalking) {
@@ -355,8 +377,15 @@ export class LiveVoiceSession {
           }
           this.update({ phase: "hearing", notice: null });
         },
+        onPause: (text) => {
+          if (signal.aborted || this.isTalking) return;
+          if (!text || asksForPause(text)) return;
+          this.deps.draftReply?.(this.joinToLast(text));
+        },
+        onResume: () => this.deps.dropDraft?.(),
         onNoise: () => {
           if (signal.aborted) return;
+          this.deps.dropDraft?.();
           if (this.isHeld) this.release();
           else this.update({ phase: "listening", ...before });
         },
@@ -404,6 +433,7 @@ export class LiveVoiceSession {
     const turn = new AbortController();
     this.turn = turn;
     this.isTalking = true;
+    this.hasAnswered = false;
     this.showTalk("thinking", { heard: text, reply: "" });
     this.captions.reset();
 
@@ -411,17 +441,20 @@ export class LiveVoiceSession {
     let written = "";
     let speech = Promise.resolve();
     let isMute = false;
-    const say = (sentences: string[]) => {
+    let hasSaid = false;
+    const say = (sentences: string[], isOpener = false) => {
       for (const sentence of sentences) {
+        hasSaid = true;
         this.deps.prepareSpeech?.(sentence);
         this.captions.add(sentence);
         speech = speech.then(async () => {
           if (turn.signal.aborted || isMute) return;
           this.showTalk("speaking");
+          if (!isOpener) this.hasAnswered = true;
           this.captions.start();
           isMute = !(await this.speak(sentence));
           // The rest of the answer is still being written.
-          if (isMute && !turn.signal.aborted) {
+          if ((isMute || isOpener) && !turn.signal.aborted) {
             this.showTalk("thinking");
           }
         });
@@ -430,12 +463,19 @@ export class LiveVoiceSession {
 
     let result: ReplyResult;
     try {
-      result = await this.deps.reply(text, turn.signal, (reply) => {
-        if (turn.signal.aborted) return;
-        written = reply;
-        this.update({ reply });
-        say(reader.read(reply));
-      });
+      result = await this.deps.reply(
+        text,
+        turn.signal,
+        (reply) => {
+          if (turn.signal.aborted) return;
+          written = reply;
+          this.update({ reply });
+          say(reader.read(reply));
+        },
+        (opener) => {
+          if (!turn.signal.aborted && !hasSaid) say([opener], true);
+        },
+      );
     } catch {
       result = { success: false, message: NOTICES.reply };
     }

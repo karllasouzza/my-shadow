@@ -12,7 +12,14 @@ interface AiNativeModule {
   /** Takes 16-bit mono audio at 16 kHz. */
   transcribe(pcm: Uint8Array): Promise<string>;
   /** Resolves with null when speech was stopped meanwhile. */
-  synthesize(text: string, speaker: number): Promise<number | null>;
+  synthesize(
+    text: string,
+    speaker: number,
+    /** The sound can be played many times, also after `stopSpeaking`. */
+    keep: boolean,
+  ): Promise<number | null>;
+  /** Frees a sound that will not be played. */
+  dropSound(sound: number): void;
   /** Resolves when the sound ends or is stopped. */
   play(sound: number, isFirst: boolean): Promise<Playback>;
   stopSpeaking(): void;
@@ -69,6 +76,7 @@ export const nativeSpeech: Pick<
   | "loadSpeaking"
   | "transcribe"
   | "synthesize"
+  | "dropSound"
   | "play"
   | "stopSpeaking"
   | "holdSpeaking"
