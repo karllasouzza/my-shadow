@@ -103,7 +103,8 @@ export function CatScene({
         <Text variant="h1" className="text-left text-wall-foreground">
           {title}
         </Text>
-        <Text className="leading-6 text-wall-foreground">{message}</Text>
+        {/* Ends short of the column, where the tall grass begins. */}
+        <Text className="pr-3 leading-6 text-wall-foreground">{message}</Text>
       </View>
 
       {action && (

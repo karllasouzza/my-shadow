@@ -7,6 +7,7 @@ import type { ChatActivity } from "@/features/chat/components/chat-cat";
 import type { StreamingMessage } from "@/features/chat/view-model/hooks/useStreamingGeneration";
 import { ChatOptions } from "@/features/chat/components/chat-options";
 import { useCachePersistence } from "@/features/chat/view-model/hooks/useCachePersistence";
+import { afterKeyboardCloses } from "@/features/chat/utils/after-keyboard-closes";
 import {
   leaveConversation,
   startVoiceConversation,
@@ -21,7 +22,7 @@ import { observer } from "@legendapp/state/react";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { EllipsisVertical } from "lucide-react-native";
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Keyboard, View } from "react-native";
+import { View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { ContextNotice } from "../components/context-notice";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -99,16 +100,8 @@ const ChatScreenInner = observer(function ChatScreenInner() {
   }, []);
 
   const openOptions = useCallback(() => {
-    if (!Keyboard.isVisible()) {
-      setOptionsOpen(true);
-      return;
-    }
     // The sheet would open behind a keyboard that is still closing.
-    const hidden = Keyboard.addListener("keyboardDidHide", () => {
-      hidden.remove();
-      setOptionsOpen(true);
-    });
-    Keyboard.dismiss();
+    afterKeyboardCloses(() => setOptionsOpen(true));
   }, []);
 
   const handleVoiceConversation = useCallback(() => {
