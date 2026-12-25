@@ -54,8 +54,6 @@ export interface VoiceSessionDeps {
     onText: (text: string) => void,
     onWait: (opener: string) => void,
   ) => Promise<ReplyResult>;
-  /** The person is still talking, and what they said can already be read. */
-  readAhead?: (text: string) => void;
   /** The person may be done with `text`, so its answer can begin in silence. */
   draftReply?: (text: string) => void;
   /** They were not done, or the conversation stopped. */
@@ -64,9 +62,13 @@ export interface VoiceSessionDeps {
   prepareSpeech?: (sentence: string) => void;
   /**
    * Resolves when the sentence ends or is cut short by `stopSpeaking`, and
-   * rejects when it could not be said aloud.
+   * rejects when it could not be said aloud. `onStart` is called when it begins
+   * to be heard, with how long the words last.
    */
-  speak: (sentence: string) => Promise<void>;
+  speak: (
+    sentence: string,
+    onStart: (spokenMs: number) => void,
+  ) => Promise<void>;
   stopSpeaking: () => void;
   /** Silences the voice, which can still go on from the same point. */
   holdSpeaking: () => void;
@@ -277,8 +279,7 @@ export class LiveVoiceSession {
     this.showTalk("speaking", { reply: opening, notice: null });
     this.captions.reset();
     this.captions.add(opening);
-    this.captions.start();
-    const spoken = await this.speak(opening);
+    const spoken = await this.speak(opening, turn.signal);
     if (!turn.signal.aborted) this.captions.finish();
     this.finishTalk(turn);
     return spoken || turn.signal.aborted;
@@ -401,7 +402,6 @@ export class LiveVoiceSession {
           const { heard, reply } = this.state;
           before = { heard, reply, ...before };
           this.update({ heard: text, reply: "" });
-          if (!this.isTalking) this.deps.readAhead?.(this.joinToLast(text));
         },
       });
     } catch {
@@ -422,9 +422,18 @@ export class LiveVoiceSession {
     }
   }
 
-  private async speak(sentence: string): Promise<boolean> {
+  /** The screen follows the voice, which can take a while to be ready. */
+  private async speak(
+    sentence: string,
+    signal: AbortSignal,
+    onStart?: () => void,
+  ): Promise<boolean> {
     try {
-      await this.deps.speak(sentence);
+      await this.deps.speak(sentence, (spokenMs) => {
+        if (signal.aborted) return;
+        onStart?.();
+        this.captions.start(spokenMs);
+      });
       return true;
     } catch {
       return false;
@@ -437,7 +446,7 @@ export class LiveVoiceSession {
     this.turn = turn;
     this.isTalking = true;
     this.hasAnswered = false;
-    this.showTalk("thinking", { heard: text, reply: "" });
+    this.showTalk("thinking", { heard: text, reply: "", caption: ["", ""] });
     this.captions.reset();
 
     const reader = new SentenceReader();
@@ -452,10 +461,11 @@ export class LiveVoiceSession {
         this.captions.add(sentence);
         speech = speech.then(async () => {
           if (turn.signal.aborted || isMute) return;
-          this.showTalk("speaking");
-          if (!isOpener) this.hasAnswered = true;
-          this.captions.start();
-          isMute = !(await this.speak(sentence));
+          const spoken = await this.speak(sentence, turn.signal, () => {
+            this.showTalk("speaking");
+            if (!isOpener) this.hasAnswered = true;
+          });
+          isMute = !spoken;
           // The rest of the answer is still being written.
           if ((isMute || isOpener) && !turn.signal.aborted) {
             this.showTalk("thinking");

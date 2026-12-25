@@ -216,9 +216,9 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-67: The app SHALL cortar o silêncio que o Supertonic põe em volta de cada trecho, e manter só a pausa que a pontuação pede.
 - VOZ-68: WHEN a pessoa faz uma pausa e a transcrição dela fica pronta THEN o app SHALL começar a escrever a resposta e a gerar o primeiro som, sem mostrar, tocar nem guardar nada. IF a pessoa continuar a falar THEN o app SHALL descartar tudo. (Karlla, 25/12/2026: "diminuir a espera para a voz sair")
 - VOZ-69: IF o pedido for de ajuda em perigo, de história ou de algo que o app executa THEN o app SHALL esperar o fim do turno para começar.
-- VOZ-70: WHEN o turno termina e o primeiro som da resposta ainda não está pronto THEN o app SHALL dizer uma abertura curta, já gerada na voz escolhida, sem repetir a última e sem guardá-la na conversa. (Karlla, 25/12/2026, escolheu "Preparar antes e abrir com som curto")
+- VOZ-70: WHEN o turno termina e o primeiro som da resposta ainda não está pronto THEN o app SHALL dizer uma abertura curta, já gerada na voz escolhida, sem repetir a última e sem guardá-la na conversa. A abertura SHALL dizer o que a Sombra está fazendo, como "Estou pensando, um segundo…", e não imitar hesitação. (Karlla, 25/12/2026: "a abertura parece falsa") (Karlla, 25/12/2026, escolheu "Preparar antes e abrir com som curto")
 - VOZ-71: IF a pessoa só cumprimentar, agradecer ou estiver em perigo THEN o app SHALL responder sem abertura.
-- VOZ-72: WHILE a pessoa ainda fala THEN o app SHALL deixar lido pelo modelo o que já foi entendido, para que no fim falte ler só as últimas palavras. (Medido em 24/12/2026, no fuso do Brasil: na conversa longa, ler a fala levava 1,2 s depois do fim dela)
+- VOZ-72: WHEN o som de um trecho começa THEN a tela SHALL destacar a linha dele, e WHILE ele toca as linhas SHALL avançar pela duração real do som. Antes do som, a linha SHALL aparecer só como a próxima. (Karlla, 25/12/2026: "a frase que mostra destacada na tela não é a que está sendo dita")
 
 ### Dimensões implícitas
 

@@ -53,7 +53,12 @@ const ROUNDS = 3;
 const SCREEN_OPEN_MS = 20_000;
 const MANY_TURNS = 20;
 /** Said while the answer is made, as in the real screen. */
-const OPENER = "Hum…";
+const OPENERS = {
+  quick: "Estou pensando…",
+  slow: "Estou pensando, um segundo…",
+};
+/** Messages from which the real screen takes the conversation as long. */
+const LONG_HISTORY = 4;
 const TURN_TIMEOUT_MS = 90_000;
 /** Making the sound takes less than the first, and it lasts for more than the second. */
 const SOUND_READY_MS = 8_000;
@@ -437,6 +442,8 @@ async function speakTurn(
   let liveTexts = 0;
   const starts: number[] = [];
   const ends: number[] = [];
+  /** When the caption changed, to compare with when each piece was heard. */
+  const shown: number[] = [];
   let firstLength = 0;
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
@@ -455,11 +462,13 @@ async function speakTurn(
     () => finish(),
     (startedAt) => {
       at.sound ??= startedAt;
-      if (saying !== OPENER) at.answer ??= startedAt;
+      if (saying !== opener) at.answer ??= startedAt;
       starts.push(startedAt);
     },
   );
-  await speaker.record(OPENER);
+  const opener =
+    OPENERS[conversation.history.length > LONG_HISTORY ? "slow" : "quick"];
+  await speaker.record(opener);
   const write = async (
     history: Message[],
     signal: AbortSignal,
@@ -490,7 +499,6 @@ async function speakTurn(
   };
   const drafts = createDraftReplies<Awaited<ReturnType<typeof write>>>(speaker);
   let hasDraft = false;
-  let isReading = false;
   let timings: CompletionTimings | null = null;
   const withMessage = (content: string): Message[] => [
     ...conversation.history,
@@ -499,17 +507,6 @@ async function speakTurn(
   const session = new LiveVoiceSession({
     listen: ears.listen,
     transcribe: ears.understand,
-    readAhead: (heard) => {
-      if (isStory || isReading || engine.getState().isGenerating) return;
-      isReading = true;
-      engine
-        .prepareConversation(toVoiceMessages(withMessage(heard) as never), {
-          conversationId: voiceCacheId(conversation.id),
-          enableThinking: false,
-        })
-        .catch(() => {})
-        .finally(() => (isReading = false));
-    },
     draftReply: (heard) => {
       if (isStory) return;
       hasDraft = true;
@@ -523,7 +520,7 @@ async function speakTurn(
     reply: async (heard, signal, onText, onWait) => {
       hasDraft = false;
       const draft = drafts.take(heard);
-      if (!draft || !speaker.isRehearsed()) onWait(OPENER);
+      if (!draft || !speaker.isRehearsed()) onWait(opener);
       const lastAnswer = conversation.history.at(-1)?.content ?? "";
       newTokens = (await countTokens(lastAnswer)) + (await countTokens(heard));
       conversation.history = withMessage(heard);
@@ -538,15 +535,18 @@ async function speakTurn(
       return { success: true };
     },
     prepareSpeech: (sentence) => {
-      if (!at.sentence && sentence !== OPENER) {
+      if (!at.sentence && sentence !== opener) {
         firstLength = sentence.length;
         at.sentence = Date.now();
       }
       speaker.prepare(sentence);
     },
-    speak: async (sentence) => {
+    speak: async (sentence, onStart) => {
       saying = sentence;
-      await speaker.speak(sentence);
+      await speaker.speak(sentence, (spokenMs) => {
+        shown.push(Date.now());
+        onStart(spokenMs);
+      });
       ends.push(Date.now());
     },
     stopSpeaking: speaker.stop,
@@ -591,6 +591,7 @@ async function speakTurn(
     firstAnswerMs: at.answer ? fromEnd(at.answer) : null,
     droppedDrafts,
     // Silence between the pieces, besides the pauses of the text
+    captionLagsMs: starts.map((start, i) => shown[i] - start),
     gapsMs: starts.slice(1).map((start, i) => start - ends[i]),
     newTokens,
     ...(timings as CompletionTimings | null),

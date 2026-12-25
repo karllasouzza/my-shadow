@@ -6,7 +6,11 @@ export interface Speaker {
   /** Tells what comes next, so its sound can be ready in time. */
   prepare: (sentence: string) => void;
   /** Resolves when the sentence ends or is stopped. Rejects without sound. */
-  speak: (sentence: string) => Promise<void>;
+  speak: (
+    sentence: string,
+    /** It begins to be heard, and the words last for `spokenMs`. */
+    onStart?: (spokenMs: number) => void,
+  ) => Promise<void>;
   stop: () => void;
   /** The answer ended, so the next one may take the audio from other apps. */
   rest: () => void;
@@ -82,7 +86,7 @@ export function createSpeaker(
       lines.slice(0, 1 + AHEAD).forEach(generate);
     },
 
-    async speak(sentence) {
+    async speak(sentence, onStart) {
       const line =
         lines.find((other) => other.sentence === sentence) ?? add(sentence);
       generate(line);
@@ -93,7 +97,7 @@ export function createSpeaker(
         lines.slice(next, next + AHEAD).forEach(generate);
 
         const asked = Date.now();
-        const playing = play(sound, isFirst);
+        const playing = play(sound, isFirst, onStart);
         isFirst = false;
         const { startMs, lostAudio } = await playing;
         if (startMs !== null) onSound?.(asked + startMs);

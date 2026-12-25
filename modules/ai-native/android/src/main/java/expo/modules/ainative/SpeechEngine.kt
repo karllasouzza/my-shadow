@@ -157,9 +157,10 @@ class SpeechEngine(private val audio: AudioManager) {
   /**
    * Resolves when the sound ends or is stopped. `startMs` is how long it took to
    * begin, and `lostAudio` is true when another app took the audio. Only the
-   * first sentence of an answer may take it back.
+   * first sentence of an answer may take it back. `onStart` is called when the
+   * sound begins, with how long the words last.
    */
-  suspend fun play(id: Int, isFirst: Boolean): Map<String, Any?> {
+  suspend fun play(id: Int, isFirst: Boolean, onStart: (Double) -> Unit): Map<String, Any?> {
     val asked = stops.get()
     return withContext(playing) {
       val sound = kept[id] ?: sounds.remove(id)
@@ -169,7 +170,9 @@ class SpeechEngine(private val audio: AudioManager) {
       if (isFirst || output?.rate != sound.sampleRate) closeOutput()
       val speaker = output ?: SpeechOutput(sound.sampleRate).also { output = it }
       val startMs = try {
-        speaker.play(sound.samples, mayPlay) { isHeld }
+        speaker.play(sound.samples, mayPlay, { isHeld }) {
+          onStart(spokenMs(sound.samples, sound.sampleRate))
+        }
       } catch (error: IllegalStateException) {
         closeOutput()
         throw error
@@ -272,6 +275,10 @@ internal fun withoutEdges(samples: FloatArray, rate: Int, text: String): FloatAr
   return samples.copyOfRange(start, end).copyOf(end - start + rate * pauseMs / 1_000)
 }
 
+/** Without the pause that `withoutEdges` leaves at the end. */
+internal fun spokenMs(samples: FloatArray, rate: Int): Double =
+  (samples.indexOfLast { it != 0f } + 1) * 1_000.0 / rate
+
 private fun speechAttributes() = AudioAttributes.Builder()
   .setUsage(AudioAttributes.USAGE_MEDIA)
   .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
@@ -304,13 +311,19 @@ private class SpeechOutput(val rate: Int) {
    * Returns how long the sound took to start, or null if it never did. It returns
    * a moment before the end, so that the next piece arrives in time.
    */
-  fun play(samples: FloatArray, mayPlay: () -> Boolean, isHeld: () -> Boolean): Long? {
+  fun play(
+    samples: FloatArray,
+    mayPlay: () -> Boolean,
+    isHeld: () -> Boolean,
+    onStart: () -> Unit,
+  ): Long? {
     val asked = SystemClock.elapsedRealtime()
     val first = written
     var startMs: Long? = null
     fun noticeStart() {
       if (startMs == null && track.playbackHeadPosition > first) {
         startMs = SystemClock.elapsedRealtime() - asked
+        onStart()
       }
     }
     /** Returns how long the sound was on hold. */

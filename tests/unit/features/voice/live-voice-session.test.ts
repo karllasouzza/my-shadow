@@ -40,7 +40,8 @@ function setup(turns: string[], overrides: Partial<VoiceSessionDeps> = {}) {
       onText("Primeira frase aqui. E a segunda");
       return { success: true };
     },
-    speak: async (sentence) => {
+    speak: async (sentence, onStart) => {
+      onStart(1);
       spoken.push(sentence);
     },
     stopSpeaking: () => {},
@@ -105,25 +106,6 @@ describe("LiveVoiceSession", () => {
     expect(drafts).toEqual(["Hoje eu", "-", "-", "-"]);
   });
 
-  it("passa adiante o que a pessoa já disse enquanto ela fala", async () => {
-    const read: string[] = [];
-    let ears: Parameters<VoiceSessionDeps["listen"]>[0];
-    const { session } = setup([], {
-      listen: (options) => {
-        ears = options;
-        return untilAborted(options.signal);
-      },
-      readAhead: (text) => read.push(text),
-    });
-    session.start();
-    await settle();
-    ears!.onSpeechStart();
-    ears!.onText!("Hoje eu", VOICE);
-    session.pause();
-    ears!.onText!("Hoje eu fui", VOICE);
-    expect(read).toEqual(["Hoje eu"]);
-  });
-
   it("junta o pedido quando a pessoa continua por cima da abertura", async () => {
     const asked: string[] = [];
     const turns = ["Queria falar.", "Da minha viagem."];
@@ -144,7 +126,10 @@ describe("LiveVoiceSession", () => {
         await untilAborted(signal);
         return { success: true };
       },
-      speak: () => new Promise((resolve) => (end = resolve)),
+      speak: (_sentence, onStart) => {
+        onStart(1);
+        return new Promise((resolve) => (end = resolve));
+      },
       stopSpeaking: () => end(),
     });
     session.start();
@@ -177,7 +162,8 @@ describe("LiveVoiceSession", () => {
         await untilAborted(signal);
         return { success: false, message: "cancelada" };
       },
-      speak: (sentence) => {
+      speak: (sentence, onStart) => {
+        onStart(1);
         spoken.push(sentence);
         return new Promise((resolve) => {
           endSpeech = resolve;
@@ -317,27 +303,39 @@ describe("live-voice-session", () => {
 describe("live-voice-session", () => {
   it("mostra só a linha que está sendo dita e a próxima", async () => {
     let endSpeech = () => {};
+    let startSound = () => {};
     const { session } = setup(["Oi"], {
       reply: async (_text, _signal, onText) => {
         onText("Primeira frase aqui. E a segunda aqui. Agora vem a terceira.");
         return { success: true };
       },
-      speak: () => new Promise((resolve) => (endSpeech = resolve)),
+      speak: (_sentence, onStart) => {
+        startSound = () => onStart(1);
+        return new Promise((resolve) => (endSpeech = resolve));
+      },
     });
     session.start();
     await settle();
     const caption = () => session.getState().caption;
+    // Its sound is still being made
+    expect(caption()).toEqual(["", "Primeira frase aqui."]);
+    expect(session.getState().phase).toBe("thinking");
+    startSound();
+    expect(session.getState().phase).toBe("speaking");
     expect(caption()).toEqual(["Primeira frase aqui.", "E a segunda aqui."]);
     endSpeech();
     await settle();
+    expect(caption()[0]).toBe("Primeira frase aqui.");
+    startSound();
     expect(caption()).toEqual(["E a segunda aqui.", "Agora vem a terceira."]);
     endSpeech();
     await settle();
+    startSound();
     expect(caption()).toEqual(["Agora vem a terceira.", ""]);
     endSpeech();
     await settle();
     // The end of the answer stays while she listens
-    expect(caption()).toEqual(["E a segunda aqui.", "Agora vem a terceira."]);
+    expect(caption()).toEqual(["Agora vem a terceira.", ""]);
     session.pause();
   });
 
