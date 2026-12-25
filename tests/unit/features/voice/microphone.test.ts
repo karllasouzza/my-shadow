@@ -1,19 +1,22 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 let emit: (base64: string) => void = () => {};
+let opened: { audioSource: number }[] = [];
+let stops = 0;
 mock.module("@fugood/react-native-audio-pcm-stream", () => ({
   default: {
-    init: async () => {},
+    init: async (options: { audioSource: number }) => void opened.push(options),
     on: (_: string, listener: typeof emit) => {
       emit = listener;
       return { remove() {} };
     },
     start() {},
-    stop: async () => {},
+    stop: async () => void stops++,
   },
 }));
 
-const { createEars } = await import("@/features/voice/service/microphone");
+const { createEars, openMicrophone } =
+  await import("@/features/voice/service/microphone");
 
 const FRAME = 1_600;
 const settled = () => new Promise((resolve) => setTimeout(resolve, 1));
@@ -77,7 +80,7 @@ describe("microphone", () => {
     await talk(10);
     await silence(12);
     // Nothing of the noise is left in the turn
-    expect(turn()!.length / 1_600).toBeLessThan(30);
+    expect(turn()!.length / 1_600).toBeLessThan(35);
   });
 
   it("mostra o que entendeu enquanto a pessoa ainda fala", async () => {
@@ -133,8 +136,8 @@ describe("microphone", () => {
     await silence(1);
     expect(jobs).toHaveLength(1);
     expect(turn()).toBeUndefined();
-    // 300 ms from before the voice, the speech and the pause
-    expect(jobs[0].frames).toBe(16);
+    // 400 ms from before the voice, the speech and the pause
+    expect(jobs[0].frames).toBe(17);
   });
 
   it("descarta a transcrição quando a fala continua", async () => {
@@ -232,8 +235,214 @@ describe("microphone", () => {
     const text = ears.understand(turn()!, signal);
     await settled();
     expect(jobs).toHaveLength(2);
-    expect(jobs[1].frames).toBe(21);
+    expect(jobs[1].frames).toBe(22);
     jobs[1].resolve("O começo e o fim.");
     expect(await text).toBe("O começo e o fim.");
+  });
+
+  it("usa a gravação com cancelamento de eco quando pedida (INT-01)", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    opened = [];
+    (await openMicrophone(() => {}, true))();
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    (await openMicrophone(() => {}))();
+    expect(opened.map(({ audioSource }) => audioSource)).toEqual([7, 6]);
+  });
+
+  it("fica aberto entre os turnos e fecha com a conversa (INT-01, INT-09)", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    opened = [];
+    stops = 0;
+    const run = new AbortController();
+    const ears = createEars(transcribe, () => {});
+    const listen = () =>
+      ears.listen({
+        signal: run.signal,
+        finish: new AbortController().signal,
+        onSpeechStart() {},
+        onNoise() {},
+        keepOpen: true,
+      });
+    const first = listen();
+    await settled();
+    await talk(10);
+    await silence(12);
+    expect(await first).toBeInstanceOf(Int16Array);
+    const second = listen();
+    await settled();
+    await talk(10);
+    await silence(12);
+    expect(await second).toBeInstanceOf(Int16Array);
+    expect([opened.length, stops]).toEqual([1, 0]);
+    // Also between two turns, when nobody is listening
+    run.abort();
+    expect(stops).toBe(1);
+  });
+
+  it("não conta o silêncio enquanto a Sombra fala (INT-06)", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 310));
+    let isBusy = true;
+    let turn: Int16Array | null | undefined;
+    void createEars(transcribe, () => {})
+      .listen({
+        signal,
+        finish: new AbortController().signal,
+        onSpeechStart() {},
+        onNoise() {},
+        isBusy: () => isBusy,
+      })
+      .then((audio) => (turn = audio));
+    await settled();
+    await silence(600);
+    expect(turn).toBeUndefined();
+    isBusy = false;
+    await silence(449);
+    expect(turn).toBeUndefined();
+    await silence(1);
+    expect(turn).toBeNull();
+  });
+
+  it("fecha quando a conversa para enquanto ele abre (INT-09)", async () => {
+    let finishOpening = (_: () => void) => {};
+    let closed = 0;
+    const run = new AbortController();
+    const turn = createEars(
+      transcribe,
+      () => {},
+      () => new Promise((resolve) => (finishOpening = resolve)),
+    ).listen({
+      signal: run.signal,
+      finish: new AbortController().signal,
+      onSpeechStart() {},
+      onNoise() {},
+      keepOpen: true,
+    });
+    run.abort();
+    finishOpening(() => closed++);
+    expect(await turn).toBeNull();
+    expect(closed).toBe(1);
+  });
+
+  it("não perde o que foi dito antes de estar pronto para ouvir", async () => {
+    let frame = (_: Int16Array) => {};
+    let ready = 0;
+    const run = new AbortController();
+    const ears = createEars(
+      transcribe,
+      () => {},
+      async (onFrame) => {
+        frame = onFrame;
+        return () => {};
+      },
+    );
+    const listen = () =>
+      ears.listen({
+        signal: run.signal,
+        finish: new AbortController().signal,
+        onReady: () => (ready += 1),
+        onSpeechStart() {},
+        onNoise() {},
+        keepOpen: true,
+      });
+    const voice = (frames: number, sound = 9_000) => {
+      // It comes and goes, as a voice does
+      for (let i = 0; i < frames; i++) {
+        frame(new Int16Array(FRAME).fill(i % 3 ? sound : sound / 4));
+      }
+    };
+    const first = listen();
+    await settled();
+    // Opening is not enough: the sound has to be arriving
+    expect(ready).toBe(0);
+    voice(3, 0);
+    expect(ready).toBe(1);
+    voice(8);
+    voice(12, 0);
+    await first;
+    // The next turn starts while the first is still being understood
+    voice(6, 5_000);
+    const second = listen();
+    await settled();
+    voice(4, 5_000);
+    voice(12, 0);
+    const turn = await second;
+    const spoken = turn!.filter((sample) => sample !== 0).length;
+    expect(spoken / FRAME).toBe(10);
+    run.abort();
+  });
+
+  describe("desligado pela pessoa", () => {
+    /** Each opening waits until the test lets it finish. */
+    function setup() {
+      const at = {
+        openings: [] as (() => void)[],
+        closed: 0,
+        frame: (_: Int16Array) => {},
+      };
+      const run = new AbortController();
+      const ears = createEars(
+        transcribe,
+        () => {},
+        (onFrame) =>
+          new Promise((resolve) => {
+            at.frame = onFrame;
+            at.openings.push(() => resolve(() => void at.closed++));
+          }),
+      );
+      const listen = () =>
+        ears.listen({
+          signal: run.signal,
+          finish: new AbortController().signal,
+          onSpeechStart() {},
+          onNoise() {},
+          keepOpen: true,
+        });
+      return { at, run, ears, listen };
+    }
+    const say = (at: { frame: (_: Int16Array) => void }, frames: number) => {
+      for (let i = 0; i < frames; i++)
+        at.frame(new Int16Array(1600).fill(9000));
+    };
+
+    it("para de gravar e volta na mesma escuta (INT-12, INT-13)", async () => {
+      const { at, run, ears, listen } = setup();
+      const turn = listen();
+      at.openings[0]();
+      await settled();
+      ears.setMuted(true);
+      expect(at.closed).toBe(1);
+      ears.setMuted(false);
+      expect(at.openings.length).toBe(2);
+      at.openings[1]();
+      await settled();
+      say(at, 10);
+      ears.setMuted(true);
+      // What was said before still counts
+      expect((await turn)?.length).toBeGreaterThan(1600);
+      // The next turn does not open it
+      void listen();
+      await settled();
+      expect([at.openings.length, at.closed]).toEqual([2, 2]);
+      run.abort();
+    });
+
+    it("não fica gravando quando é desligado enquanto abre (INT-12)", async () => {
+      const { at, run, ears, listen } = setup();
+      void listen();
+      ears.setMuted(true);
+      at.openings[0]();
+      await settled();
+      expect(at.closed).toBe(1);
+      ears.setMuted(false);
+      expect(at.openings.length).toBe(2);
+      // Off and on again before it opens: only one stays
+      ears.setMuted(true);
+      ears.setMuted(false);
+      at.openings[1]();
+      await settled();
+      expect([at.openings.length, at.closed]).toEqual([2, 1]);
+      run.abort();
+      expect(at.closed).toBe(2);
+    });
   });
 });

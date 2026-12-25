@@ -1,7 +1,7 @@
 import { CatScene } from "@/components/cat/cat-scene";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { startConversation } from "@/features/chat/navigation";
+import { startVoiceConversation } from "@/features/chat/navigation";
 import { MemorySuggestions } from "@/features/memory/components/memory-suggestions";
 import { getMemoryStatus, listSuggestions } from "@/shared/memory";
 import { useValue } from "@legendapp/state/react";
@@ -40,7 +40,7 @@ export function MirrorScreen() {
         <Text className="leading-6 text-muted-foreground">
           Quem decide o que faz bem é você. Eu só mostro.
         </Text>
-        <Button className="mt-2" onPress={startConversation}>
+        <Button className="mt-2" onPress={() => startVoiceConversation()}>
           <Text>Pensar em voz alta comigo</Text>
         </Button>
       </View>

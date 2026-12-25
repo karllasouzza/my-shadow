@@ -24,7 +24,8 @@ function setup(turns: string[], overrides: Partial<VoiceSessionDeps> = {}) {
   let heard = "";
 
   const session = new LiveVoiceSession({
-    listen: async ({ signal, onSpeechStart }) => {
+    listen: async ({ signal, onReady, onSpeechStart }) => {
+      onReady?.();
       const next = pending.shift();
       if (next === undefined) return untilAborted(signal);
       onSpeechStart();
@@ -41,6 +42,9 @@ function setup(turns: string[], overrides: Partial<VoiceSessionDeps> = {}) {
       spoken.push(sentence);
     },
     stopSpeaking: () => {},
+    holdSpeaking: () => {},
+    resumeSpeaking: () => {},
+    pauseMicrophone: () => {},
     onChange: ({ phase }) => {
       if (phases.at(-1) !== phase) phases.push(phase);
     },
@@ -268,13 +272,14 @@ describe("live-voice-session", () => {
     const { session } = setup([], {
       listen: (given) => {
         options = given;
+        given.onReady?.();
         return untilAborted(given.signal);
       },
     });
     session.start("Como foi seu dia?");
     await settle();
     options.onSpeechStart();
-    options.onText!("Foi bom");
+    options.onText!("Foi bom", new Int16Array(1));
     expect(session.getState()).toMatchObject({
       phase: "hearing",
       heard: "Foi bom",
@@ -287,7 +292,7 @@ describe("live-voice-session", () => {
       reply: "Como foi seu dia?",
     });
     session.pause();
-    options.onText!("tarde demais");
+    options.onText!("tarde demais", new Int16Array(1));
     expect(session.getState().heard).toBe("");
   });
 });

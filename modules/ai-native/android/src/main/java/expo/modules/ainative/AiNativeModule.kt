@@ -53,6 +53,9 @@ class AiNativeModule : Module() {
       speech.play(id, isFirst)
     }
     Function("stopSpeaking") { speech.stopSpeaking() }
+    Function("holdSpeaking") { speech.isHeld = true }
+    Function("resumeSpeaking") { speech.isHeld = false }
+    Function("cancelsEcho") { cancelsEcho() }
     AsyncFunction("endSpeaking") Coroutine { -> speech.endSpeaking() }
     AsyncFunction("releaseSpeech") Coroutine { -> speech.release() }
 

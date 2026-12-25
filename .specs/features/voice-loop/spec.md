@@ -20,7 +20,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 
 | Feature | Reason |
 | --- | --- |
-| Interromper a Sombra falando por cima | Exige ouvir enquanto ela fala, com cancelamento de eco, que varia por aparelho. O toque para interromper continua |
+| Interromper a Sombra falando por cima | Exige ouvir enquanto ela fala, com cancelamento de eco, que varia por aparelho. Feito depois, em `voice-barge-in` |
 | Transcrição aparecendo palavra por palavra | O Parakeet transcreve o trecho inteiro. Como leva até 2 s, o ganho seria pequeno |
 | Outros idiomas | O app conversa em português |
 | Clonar ou treinar uma voz própria | As vozes 1 e 8 foram escolhidas pela Karlla |
