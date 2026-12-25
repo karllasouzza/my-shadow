@@ -3,7 +3,7 @@ import chatState$ from "@/database/chat";
 import { isAbilityOn } from "@/shared/abilities";
 import { aiError, aiInfo } from "@/shared/ai/log";
 import { getTextEngine } from "@/shared/ai/text-generation";
-import { recall } from "@/shared/memory";
+import { recall, startWithPinned } from "@/shared/memory";
 import {
   agreeWith,
   getProfile,
@@ -144,7 +144,7 @@ export function useChat() {
         { conversationId, modelId },
       );
       await stream.generate(prompt, {
-        history: startWithProfile(messages),
+        history: startWithProfile(startWithPinned(messages)),
         // A text to keep goes to the document as the model wrote it
         polish: (text) =>
           action?.kind === "ask_model" && action.onAnswer

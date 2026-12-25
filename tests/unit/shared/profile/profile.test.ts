@@ -8,6 +8,7 @@ import {
   startWithProfile,
   withProfile,
 } from "@/shared/profile";
+import { forgetEverything, remember } from "@/shared/memory";
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const user = (content: string) => ({ role: "user", content });
@@ -100,11 +101,44 @@ describe("o que o modelo lê", () => {
   });
 });
 
+describe("mensagens que usam o nome da pessoa", () => {
+  const read = (content: string) =>
+    withProfile([user(content)], { name: "Júlia" })[1].content;
+
+  it.each(["Escreva um poema com o meu nome", "Meu nome é bonito?"])(
+    "levam o nome junto: %s",
+    (message) => {
+      expect(read(message)).toBe(
+        `O nome de quem escreve é Júlia.\n\n${message}`,
+      );
+    },
+  );
+
+  it.each(["Meu nome é Ana", "Qual é o nome do rio?"])(
+    "não levam o nome: %s",
+    (message) => expect(read(message)).toBe(message),
+  );
+});
+
 describe("perguntas que o app responde", () => {
   it.each([
     "Qual é o meu nome?",
     "Você sabe como eu me chamo?",
     "qual meu nome",
+    "Como me chamo?",
+    "Como que eu me chamo?",
+    "Como é que eu me chamo?",
+    "Você sabe meu nome?",
+    "Qual que é o meu nome?",
+    "E qual é o meu nome?",
+    "Me diz meu nome, por favor",
+    "Você ainda lembra do meu nome?",
+    "Meu nome é qual?",
+    "Oi, Sombra! Como eu me chamo?",
+    "Não, eu perguntei o meu nome",
+    "Diga para mim qual é o meu nome",
+    "Com quem você está falando?",
+    "Qual é o nome da usuária?",
   ])("%s", (question) => {
     expect(answerFromProfile(question, JULIA as never)).toBe(
       "Seu nome é Júlia.",
@@ -112,10 +146,47 @@ describe("perguntas que o app responde", () => {
     expect(answerFromProfile(question, {})).toContain("não me contou");
   });
 
-  it("repete o que a pessoa contou do trabalho", () => {
-    expect(answerFromProfile("Com o que eu trabalho?", JULIA as never)).toBe(
+  it.each([
+    "Com o que eu trabalho?",
+    "Qual é a minha profissão?",
+    "Você sabe o que eu faço da vida?",
+  ])("repete o que a pessoa contou do trabalho: %s", (question) => {
+    expect(answerFromProfile(question, JULIA as never)).toBe(
       "Você me contou assim: “Sou enfermeira”.",
     );
+    expect(answerFromProfile(question, {})).toContain("não me contou");
+  });
+
+  it("repete os objetivos", () => {
+    const profile = { goals: ["ler", "estudar", "me mexer"] };
+    expect(answerFromProfile("Quais são os meus objetivos?", profile)).toBe(
+      "Você quer mais disto na vida: ler, estudar e me mexer.",
+    );
+  });
+
+  it.each(["O que você sabe sobre mim?", "Quem sou eu?", "Você me conhece?"])(
+    "conta tudo o que sabe: %s",
+    (question) => {
+      expect(answerFromProfile(question, JULIA as never)).toBe(
+        "Você se chama Júlia. Sobre o que faz, você me contou: “Sou enfermeira”. Você quer mais disto na vida: ler.",
+      );
+      expect(answerFromProfile(question, {})).toContain("não me contou");
+    },
+  );
+
+  it("conta também as lembranças mais novas", () => {
+    for (const [day, text] of ["Moro em Recife", "Tenho um irmão"].entries()) {
+      remember({
+        text,
+        saidAt: `2026-12-0${day + 1}T10:00:00.000Z`,
+        conversationId: "c",
+        messageId: `m${day}`,
+      } as never);
+    }
+    expect(answerFromProfile("O que você sabe de mim?", {})).toBe(
+      "Você também me pediu para lembrar: “Tenho um irmão” e “Moro em Recife”.",
+    );
+    forgetEverything();
   });
 
   it("deixa o resto com o modelo", () => {
@@ -123,6 +194,16 @@ describe("perguntas que o app responde", () => {
       "Qual é o nome do meu gato?",
       "Qual é o meu nome em japonês?",
       "O que eu faço agora?",
+      "Meu nome é Ana",
+      "Meu nome é",
+      "Não fala meu nome",
+      "Para de falar meu nome",
+      "Eu não gosto do meu nome",
+      "Escreva um poema com o meu nome",
+      "Quem sou eu para julgar?",
+      "Como chamo um táxi?",
+      "Me ajuda com os meus objetivos",
+      "O que ele sabe sobre mim?",
     ]) {
       expect(answerFromProfile(text, JULIA as never)).toBeNull();
     }
