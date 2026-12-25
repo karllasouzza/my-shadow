@@ -18,7 +18,7 @@ let session: LiveVoiceSession;
 afterEach(() => session?.pause());
 
 /** The person speaks when the test says so, and a sentence ends when it says so. */
-function setup(hasOverlap = true) {
+function setup({ hasOverlap = true, isSlow = false } = {}) {
   const at = {
     listen: null as ListenOptions | null,
     endTurn: (_: Int16Array | null) => {},
@@ -44,6 +44,12 @@ function setup(hasOverlap = true) {
     reply: async (text, signal, onText) => {
       at.asked.push(text);
       signal.addEventListener("abort", () => at.aborted++);
+      if (isSlow) {
+        await new Promise((resolve) =>
+          signal.addEventListener("abort", resolve),
+        );
+        return { success: true };
+      }
       onText("Primeira frase aqui. E a segunda aqui.");
       return { success: true };
     },
@@ -59,6 +65,7 @@ function setup(hasOverlap = true) {
     resumeSpeaking: () => at.calls.push("resume"),
     pauseMicrophone: (isPaused) => (at.isMicrophoneOff = isPaused),
     overlap: hasOverlap,
+    completes: (before) => before === "Pesquisa na internet.",
     onChange: ({ phase }) => {
       if (at.phases.at(-1) !== phase) at.phases.push(phase);
     },
@@ -73,7 +80,7 @@ function setup(hasOverlap = true) {
 }
 
 async function speaking(hasOverlap = true) {
-  const test = setup(hasOverlap);
+  const test = setup({ hasOverlap });
   session.start();
   await settle();
   await test.say("Oi");
@@ -170,6 +177,31 @@ describe("falar por cima da Sombra", () => {
     await settle();
     expect(at.calls.at(-1)).toBe("resume");
     expect(session.getState().phase).toBe("hearing");
+  });
+
+  it("junta o que a pessoa diz antes de a resposta começar", async () => {
+    const { at, say } = setup({ isSlow: true });
+    session.start();
+    await settle();
+    await say("Me conta uma história.");
+    expect(session.getState().phase).toBe("thinking");
+    await say("de um gato que voa");
+    expect(at.asked).toEqual([
+      "Me conta uma história.",
+      "Me conta uma história de um gato que voa",
+    ]);
+  });
+
+  it("junta o que faltava em um pedido incompleto", async () => {
+    const { at, say } = await speaking();
+    await say("Pesquisa na internet.");
+    await say("de pão de queijo.");
+    await say("Agora outra coisa");
+    expect(at.asked.slice(1)).toEqual([
+      "Pesquisa na internet.",
+      "Pesquisa na internet de pão de queijo.",
+      "Agora outra coisa",
+    ]);
   });
 
   it("aceita a interrupção na pergunta de abertura", async () => {

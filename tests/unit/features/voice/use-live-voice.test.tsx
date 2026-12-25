@@ -76,6 +76,7 @@ mock.module("@/shared/memory", () => ({
 mock.module("@/features/voice/service/transcriber", () => ({
   transcribeTurn: async () => "Oi",
   isTurnFinished: () => false,
+  completesSearch: () => false,
 }));
 mock.module("@/features/voice/service/microphone", () => ({
   openMicrophone: async () => () => {},
