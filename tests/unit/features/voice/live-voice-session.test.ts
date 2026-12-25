@@ -412,7 +412,24 @@ describe("live-voice-session", () => {
     expect(session.getState().heard).toBe("");
   });
 
-  it("fala numa pausa e volta a ouvir, sem perder quem fala por cima (PRO-10)", async () => {
+  it("diz a abertura em trechos, e avisa uma vez que começou (PRO-06)", async () => {
+    let starts = 0;
+    const { session, spoken } = setup([]);
+    session.start(
+      "Você queria estudar mais nesta semana. O que costuma atrapalhar?",
+      null,
+      () => starts++,
+    );
+    await settle();
+    expect(spoken).toEqual([
+      "Você queria estudar mais nesta semana.",
+      "O que costuma atrapalhar?",
+    ]);
+    expect(starts).toBe(1);
+    session.pause();
+  });
+
+  it("fala numa pausa e volta a ouvir, sem perder quem fala por cima (PRO-19)", async () => {
     let hear = (_: Int16Array | null) => {};
     let release = () => {};
     const microphone: boolean[] = [];
@@ -469,7 +486,7 @@ describe("live-voice-session", () => {
     expect(await session.nudge("Oi?", () => starts++)).toBe("failed");
   });
 
-  it("fecha o microfone na fala da pausa quando ouviria a si mesma (PRO-10)", async () => {
+  it("fecha o microfone na fala da pausa quando ouviria a si mesma (PRO-19)", async () => {
     const log: string[] = [];
     const { session } = setup([], {
       overlap: false,

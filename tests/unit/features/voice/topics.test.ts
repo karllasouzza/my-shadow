@@ -80,7 +80,7 @@ describe("topics", () => {
     expect(findOpening(null)?.kind).toBe("pinned");
   });
 
-  it("desligado, só responde ao toque no widget (PRO-19)", () => {
+  it("desligado, só responde ao toque no widget (PRO-21)", () => {
     isOn = false;
     expect(findOpening(null)).toBeNull();
     expect(findOpening(null, "E aí?")).toMatchObject({

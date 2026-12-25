@@ -24,9 +24,9 @@ export function toWritingMessages(
 /**
  * What the model reads in a spoken conversation. What the cat said before the
  * person goes in the instructions, as `question` does before it is saved, so
- * that it is there once and the conversation begins with the person. Messages in a row from the
- * same side are joined, because an interrupted answer can leave two of them and
- * some models refuse that.
+ * that it is there once and the conversation begins with the person. Messages
+ * in a row from the same side are joined, because an interrupted answer can
+ * leave two of them and some models refuse that.
  */
 export function toVoiceMessages(
   history: readonly Pick<ChatMessage, "role" | "content">[],

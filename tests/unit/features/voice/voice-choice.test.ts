@@ -21,7 +21,7 @@ describe("speech", () => {
     expect(speakerOf(getVoice())).toBe(5);
   });
 
-  it("puxa assunto até a pessoa desligar (PRO-19)", () => {
+  it("puxa assunto até a pessoa desligar (PRO-21)", () => {
     expect(bringsUpTopics()).toBe(true);
     setBringsUpTopics(false);
     expect(bringsUpTopics()).toBe(false);

@@ -239,7 +239,7 @@ describe("documentos", () => {
     });
   });
 
-  test("a última resposta não é o que o gato puxou na chamada (PRO-06)", async () => {
+  test("a última resposta não é o que o gato puxou na chamada (PRO-07)", async () => {
     await ask("guarde isso", [
       { role: "assistant", content: "Beba água." },
       { role: "assistant", content: "E o dia?", isProactive: true } as never,
