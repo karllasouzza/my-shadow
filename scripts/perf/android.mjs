@@ -26,6 +26,8 @@ const { values: options } = parseArgs({
     model: { type: "string" },
     voice: { type: "boolean" },
     stories: { type: "boolean" },
+    // Sentences to read aloud, with and without the echo taken out
+    reading: { type: "boolean" },
     // Minutes of stories with the real microphone and loudspeaker
     over: { type: "string" },
     // Another name on the phone, to keep the model that is already there
@@ -160,6 +162,10 @@ if (options.import) {
 }
 if (options.stories) {
   await run("stories", (event) => console.log(JSON.stringify(event)));
+  process.exit();
+}
+if (options.reading) {
+  await run("recordings", (event) => console.log(JSON.stringify(event)));
   process.exit();
 }
 if (options.over) {
