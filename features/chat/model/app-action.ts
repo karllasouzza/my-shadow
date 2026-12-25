@@ -2,6 +2,7 @@ import { isAbilityOn } from "@/shared/abilities";
 import { answerFromProfile, calledAsSombra } from "@/shared/profile";
 import { keywords, normalize } from "@/shared/memory/text";
 import type { ToolResultForEngine } from "@/shared/ai/text-generation";
+import type { WebPage } from "@/shared/ai/tools";
 import {
   appendToDocument,
   areDocumentsAvailable,
@@ -233,6 +234,50 @@ const asSource = (result: WebResult): string => {
   return `- ${asLink(result)}: ${text.length > MAX_SNIPPET_CHARS ? `${text.slice(0, MAX_SNIPPET_CHARS)}…` : text}`;
 };
 
+/** What could turn into a link or formatting written by the page. */
+const withoutMarkdown = (text: string): string =>
+  text
+    .replace(/[*_`~<>[\]\\]/g, "")
+    .replace(/^\s*(?:#+|[-+•–]|\d+[.)])\s+/, "")
+    .trim();
+
+function asCopy(blocks: WebPage["blocks"]): string {
+  let text = "";
+  let last = "";
+  for (const { kind, text: written } of blocks) {
+    const line = withoutMarkdown(written);
+    if (!line) continue;
+    text += kind === "item" && last === "item" ? "\n" : "\n\n";
+    text +=
+      kind === "heading" ? `**${line}**` : kind === "item" ? `- ${line}` : line;
+    last = kind;
+  }
+  return text.trim();
+}
+
+/** Opens the results at the same time, and keeps the first about the subject. */
+async function openBest(
+  results: readonly WebResult[],
+  query: string,
+  signal?: AbortSignal,
+): Promise<{ result: WebResult; page: WebPage } | null> {
+  const pages = results.map(async (result) => {
+    const read = await runChatTool(
+      "read_page",
+      { url: result.url, about: query },
+      signal,
+    );
+    return read.success ? { result, page: read.data as WebPage } : null;
+  });
+  let first = null;
+  for (const opening of pages) {
+    const opened = await opening;
+    if (opened?.page.isAboutIt) return opened;
+    first ??= opened;
+  }
+  return first;
+}
+
 /**
  * The model stays out of this one: asked for a summary, it told what is not in
  * the pages and changed prices, and that reads as the result of the search.
@@ -266,8 +311,18 @@ async function searchWeb(
   if (results.length === 0) {
     return answer(`Pesquisei “${query}” e não achei nada.`);
   }
+  const best = await openBest(results, query, signal);
+  if (!best) {
+    return answer(
+      `Não consegui abrir os sites, mas o DuckDuckGo mostrou isto sobre “${query}”:\n\n${results.map(asSource).join("\n")}`,
+    );
+  }
+  const others = results.filter((result) => result !== best.result);
+  const more = others.length
+    ? `\n\nOutros sites:\n\n${others.map(asSource).join("\n")}`
+    : "";
   return answer(
-    `O que achei no DuckDuckGo sobre “${query}”:\n\n${results.map(asSource).join("\n")}`,
+    `Achei isto em ${asLink(best.result)}, copiado do site:\n\n${asCopy(best.page.blocks)}${more}`,
   );
 }
 
