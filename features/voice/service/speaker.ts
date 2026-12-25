@@ -18,8 +18,6 @@ export interface Speaker {
   rehearse: (sentence: string) => void;
   /** What was rehearsed will not be said. */
   forget: () => void;
-  /** Whether what was rehearsed can already be heard. */
-  isRehearsed: () => boolean;
   /** Makes a sound that stays ready to be said many times. */
   record: (sentence: string) => Promise<void>;
   isRecorded: (sentence: string) => boolean;
@@ -48,7 +46,7 @@ export function createSpeaker(
   /** The sentence being said and those after it, in order. */
   let lines: Line[] = [];
   let isFirst = true;
-  let rehearsal: (Line & { isReady: boolean }) | null = null;
+  let rehearsal: Line | null = null;
   /** Of each voice, because the person may change it during the conversation. */
   const recorded = new Map<string, number>();
   const keyOf = (sentence: string) => `${speakerOf(getVoice())} ${sentence}`;
@@ -115,18 +113,12 @@ export function createSpeaker(
 
     rehearse(sentence) {
       forget();
-      const next = { sentence, sound: null, isReady: false };
+      const next: Line = { sentence, sound: null };
       generate(next);
-      (next as Line).sound
-        ?.then((sound) => {
-          next.isReady = sound !== null;
-        })
-        .catch(() => {});
       rehearsal = next;
     },
 
     forget,
-    isRehearsed: () => rehearsal?.isReady ?? false,
 
     async record(sentence) {
       const key = keyOf(sentence);

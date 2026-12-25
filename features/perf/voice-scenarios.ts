@@ -53,12 +53,7 @@ const ROUNDS = 3;
 const SCREEN_OPEN_MS = 20_000;
 const MANY_TURNS = 20;
 /** Said while the answer is made, as in the real screen. */
-const OPENERS = {
-  quick: "Estou pensando…",
-  slow: "Estou pensando, um segundo…",
-};
-/** Messages from which the real screen takes the conversation as long. */
-const LONG_HISTORY = 4;
+const OPENER = "Estou pensando, um segundo…";
 const TURN_TIMEOUT_MS = 90_000;
 /** Making the sound takes less than the first, and it lasts for more than the second. */
 const SOUND_READY_MS = 8_000;
@@ -462,13 +457,11 @@ async function speakTurn(
     () => finish(),
     (startedAt) => {
       at.sound ??= startedAt;
-      if (saying !== opener) at.answer ??= startedAt;
+      if (saying !== OPENER) at.answer ??= startedAt;
       starts.push(startedAt);
     },
   );
-  const opener =
-    OPENERS[conversation.history.length > LONG_HISTORY ? "slow" : "quick"];
-  await speaker.record(opener);
+  await speaker.record(OPENER);
   const write = async (
     history: Message[],
     signal: AbortSignal,
@@ -517,10 +510,10 @@ async function speakTurn(
       hasDraft = false;
       drafts.discard();
     },
-    reply: async (heard, signal, onText, onWait) => {
+    lateOpener: () => OPENER,
+    reply: async (heard, signal, onText) => {
       hasDraft = false;
       const draft = drafts.take(heard);
-      if (!draft || !speaker.isRehearsed()) onWait(opener);
       const lastAnswer = conversation.history.at(-1)?.content ?? "";
       newTokens = (await countTokens(lastAnswer)) + (await countTokens(heard));
       conversation.history = withMessage(heard);
@@ -535,7 +528,7 @@ async function speakTurn(
       return { success: true };
     },
     prepareSpeech: (sentence) => {
-      if (!at.sentence && sentence !== opener) {
+      if (!at.sentence && sentence !== OPENER) {
         firstLength = sentence.length;
         at.sentence = Date.now();
       }
