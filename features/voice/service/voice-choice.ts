@@ -19,3 +19,10 @@ export function setVoice(voice: VoiceId): void {
 export function speakerOf(voice: VoiceId): number {
   return SPEAKERS[voice];
 }
+
+export const isHeadphoneMode = (): boolean =>
+  userPreferencesState$.isHeadphoneMode.get() ?? false;
+
+export function setHeadphoneMode(value: boolean): void {
+  userPreferencesState$.isHeadphoneMode.set(value);
+}

@@ -33,7 +33,7 @@ mock.module("@/shared/abilities", () => ({
   isAbilityOn: (ability: keyof typeof on) => on[ability],
 }));
 
-const { needsNoModel, runAppAction } =
+const { isOnlyConversation, needsNoModel, runAppAction } =
   await import("@/features/chat/model/app-action");
 const docs = await import("@/shared/documents");
 
@@ -54,6 +54,17 @@ beforeEach(() => {
 
 test("uma conversa comum segue para o modelo", async () => {
   expect(await ask("oi, tudo bem?")).toBeNull();
+});
+
+test("sabe se há algo a fazer sem fazer nada", () => {
+  const isPlain = (content: string) =>
+    isOnlyConversation([{ role: "user", content }], "c1");
+  expect(isPlain("Hoje foi um dia longo.")).toBe(true);
+  expect(isPlain("Pesquisa na internet uma receita de pão.")).toBe(false);
+  expect(isPlain("Qual é o meu nome?")).toBe(false);
+  expect(isPlain("Anota que amanhã tem prova.")).toBe(false);
+  expect(runChatTool).not.toHaveBeenCalled();
+  expect(docs.listDocuments()).toEqual([]);
 });
 
 const endingOf = (action: unknown, written: string) =>

@@ -16,6 +16,7 @@ import {
   openMicrophone,
 } from "@/features/voice/service/microphone";
 import { askForMicrophone } from "@/features/voice/service/microphone-access";
+import { createDraftReplies } from "@/features/voice/service/draft-replies";
 import { createSpeaker } from "@/features/voice/service/speaker";
 import {
   isTurnFinished,
@@ -51,6 +52,8 @@ const ROUNDS = 3;
 /** The person takes a while to start talking after opening a long chat. */
 const SCREEN_OPEN_MS = 20_000;
 const MANY_TURNS = 20;
+/** Said while the answer is made, as in the real screen. */
+const OPENER = "Estou pensando, um segundo…";
 const TURN_TIMEOUT_MS = 90_000;
 /** Making the sound takes less than the first, and it lasts for more than the second. */
 const SOUND_READY_MS = 8_000;
@@ -424,13 +427,18 @@ async function speakTurn(
 ) {
   const recording = createRecording(speech);
   const at: Partial<
-    Record<VoicePhase | "live" | "text" | "sentence" | "sound", number>
+    Record<
+      VoicePhase | "live" | "text" | "sentence" | "sound" | "answer",
+      number
+    >
   > = {};
-  let timings: CompletionTimings | null = null;
+  let droppedDrafts = 0;
   let newTokens = 0;
   let liveTexts = 0;
   const starts: number[] = [];
   const ends: number[] = [];
+  /** When the caption changed, to compare with when each piece was heard. */
+  const shown: number[] = [];
   let firstLength = 0;
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
@@ -444,53 +452,94 @@ async function speakTurn(
     recording.open,
     isTurnFinished,
   );
+  let saying = "";
   const speaker = createSpeaker(
     () => finish(),
     (startedAt) => {
       at.sound ??= startedAt;
+      if (saying !== OPENER) at.answer ??= startedAt;
       starts.push(startedAt);
     },
   );
+  await speaker.record(OPENER);
+  const write = async (
+    history: Message[],
+    signal: AbortSignal,
+    onText: (text: string) => void,
+  ) => {
+    delete at.text;
+    let written = "";
+    const result = await engine.generate(
+      isStory ? toStoryMessages(STORIES[0]) : toVoiceMessages(history as never),
+      {
+        ...(isStory
+          ? { isLongReply: true }
+          : { conversationId: voiceCacheId(conversation.id) }),
+        enableThinking: false,
+        temperature: 0,
+        maxTokens: isStory ? STORY_TOKENS : REPLY_TOKENS,
+        abortSignal: signal,
+        onEvent: (event) => {
+          if (event.type !== "text") return;
+          at.text ??= Date.now();
+          written += event.token;
+          onText(written);
+        },
+      },
+    );
+    if (!result.success) throw new Error(result.error.message);
+    return { written, timings: result.data.timings };
+  };
+  const drafts = createDraftReplies<Awaited<ReturnType<typeof write>>>(speaker);
+  let hasDraft = false;
+  let timings: CompletionTimings | null = null;
+  const withMessage = (content: string): Message[] => [
+    ...conversation.history,
+    { role: "user", content },
+  ];
   const session = new LiveVoiceSession({
     listen: ears.listen,
     transcribe: ears.understand,
+    draftReply: (heard) => {
+      if (isStory) return;
+      hasDraft = true;
+      drafts.start(heard, (...to) => write(withMessage(heard), ...to));
+    },
+    dropDraft: () => {
+      if (hasDraft) droppedDrafts += 1;
+      hasDraft = false;
+      drafts.discard();
+    },
+    lateOpener: () => OPENER,
     reply: async (heard, signal, onText) => {
+      hasDraft = false;
+      const draft = drafts.take(heard);
       const lastAnswer = conversation.history.at(-1)?.content ?? "";
       newTokens = (await countTokens(lastAnswer)) + (await countTokens(heard));
-      conversation.history.push({ role: "user", content: heard });
-      let written = "";
-      const result = await engine.generate(
-        isStory
-          ? toStoryMessages(STORIES[0])
-          : toVoiceMessages(conversation.history as never),
-        {
-          ...(isStory
-            ? { isLongReply: true }
-            : { conversationId: voiceCacheId(conversation.id) }),
-          enableThinking: false,
-          temperature: 0,
-          maxTokens: isStory ? STORY_TOKENS : REPLY_TOKENS,
-          abortSignal: signal,
-          onEvent: (event) => {
-            if (event.type !== "text") return;
-            at.text ??= Date.now();
-            written += event.token;
-            onText(written);
-          },
-        },
-      );
-      if (!result.success) throw new Error(result.error.message);
-      timings = result.data.timings;
-      conversation.history.push({ role: "assistant", content: written });
+      conversation.history = withMessage(heard);
+      const outcome = draft
+        ? await draft(signal, onText)
+        : await write(conversation.history, signal, onText);
+      timings = outcome.timings;
+      conversation.history.push({
+        role: "assistant",
+        content: outcome.written,
+      });
       return { success: true };
     },
     prepareSpeech: (sentence) => {
-      if (!at.sentence) firstLength = sentence.length;
-      at.sentence ??= Date.now();
+      if (!at.sentence && sentence !== OPENER) {
+        firstLength = sentence.length;
+        at.sentence = Date.now();
+      }
       speaker.prepare(sentence);
     },
-    speak: async (sentence) => {
-      await speaker.speak(sentence);
+    speak: async (sentence, onStart) => {
+      saying = sentence;
+      await speaker.speak(sentence, (spokenMs) => {
+        shown.push(Date.now());
+        onStart(spokenMs);
+      });
       ends.push(Date.now());
     },
     stopSpeaking: speaker.stop,
@@ -531,7 +580,11 @@ async function speakTurn(
     firstSentenceMs: fromEnd(at.sentence!),
     firstSentenceLength: firstLength,
     firstSoundMs: fromEnd(at.sound),
+    // Without the opener
+    firstAnswerMs: at.answer ? fromEnd(at.answer) : null,
+    droppedDrafts,
     // Silence between the pieces, besides the pauses of the text
+    captionLagsMs: starts.map((start, i) => shown[i] - start),
     gapsMs: starts.slice(1).map((start, i) => start - ends[i]),
     newTokens,
     ...(timings as CompletionTimings | null),

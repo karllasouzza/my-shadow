@@ -1,0 +1,8 @@
+<resources>
+  <string name="voice_call_channel">Conversa por voz</string>
+  <string name="voice_call_open">Em andamento. Toque para voltar.</string>
+  <string name="voice_call_paused">Em pausa, com o microfone fechado.</string>
+  <string name="voice_call_pause">Pausar</string>
+  <string name="voice_call_resume">Continuar</string>
+  <string name="voice_call_end">Encerrar</string>
+</resources>

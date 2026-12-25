@@ -1,6 +1,17 @@
 import { requireOptionalNativeModule } from "expo";
 
+/** A sound began to be heard. */
+interface SoundStart {
+  sound: number;
+  /** How long the words last, without the pause after them. */
+  spokenMs: number;
+}
+
 interface AiNativeModule {
+  addListener(
+    event: "onSoundStart",
+    listener: (started: SoundStart) => void,
+  ): { remove(): void };
   getAvailableMemory(): number | null;
   getCpuMaxFrequencies(): number[];
   encryptFile(source: string, target: string, header: string): Promise<void>;
@@ -12,7 +23,14 @@ interface AiNativeModule {
   /** Takes 16-bit mono audio at 16 kHz. */
   transcribe(pcm: Uint8Array): Promise<string>;
   /** Resolves with null when speech was stopped meanwhile. */
-  synthesize(text: string, speaker: number): Promise<number | null>;
+  synthesize(
+    text: string,
+    speaker: number,
+    /** The sound can be played many times, also after `stopSpeaking`. */
+    keep: boolean,
+  ): Promise<number | null>;
+  /** Frees a sound that will not be played. */
+  dropSound(sound: number): void;
   /** Resolves when the sound ends or is stopped. */
   play(sound: number, isFirst: boolean): Promise<Playback>;
   stopSpeaking(): void;
@@ -69,7 +87,9 @@ export const nativeSpeech: Pick<
   | "loadSpeaking"
   | "transcribe"
   | "synthesize"
+  | "dropSound"
   | "play"
+  | "addListener"
   | "stopSpeaking"
   | "holdSpeaking"
   | "resumeSpeaking"

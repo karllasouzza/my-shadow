@@ -43,6 +43,35 @@ function pickRecalled(candidates: readonly Memory[]): Memory[] {
 const block = (header: string, memories: readonly Memory[]): string =>
   [header, ...memories.map(memoryLine)].join("\n");
 
+/** Opens the conversation with what never changes between its messages. */
+function openWith<T extends PromptMessage>(
+  messages: readonly T[],
+  pinned: readonly Memory[],
+): (T | { role: "system"; content: string })[] {
+  if (pinned.length === 0) return [...messages];
+  const text = block(PINNED_HEADER, pinned);
+  const [first, ...rest] = messages;
+  return first?.role === "system"
+    ? [{ ...first, content: `${first.content}\n\n${text}` }, ...rest]
+    : [{ role: "system", content: text }, ...messages];
+}
+
+/** The part of `recall` that is the same for every message. */
+export function startWithPinned<T extends PromptMessage>(
+  messages: readonly T[],
+): (T | { role: "system"; content: string })[] {
+  try {
+    if (getMemoryStatus() !== "on") return [...messages];
+    return openWith(
+      messages,
+      listMemories().filter((memory) => memory.pinned),
+    );
+  } catch {
+    // Without it, the model only takes longer to read the conversation
+    return [...messages];
+  }
+}
+
 /**
  * Adds to a prompt what the person asked to remember.
  *
@@ -76,26 +105,17 @@ export function recall<T extends PromptMessage>(
       ),
     );
 
-    const next: (T | { role: "system"; content: string })[] = [...messages];
+    const next = [...messages];
     if (recalled.length > 0) {
       next[last] = {
         ...messages[last],
         content: `${block(RECALLED_HEADER, recalled)}\n\n${messages[last].content}`,
       };
     }
-    if (pinned.length > 0) {
-      const text = block(PINNED_HEADER, pinned);
-      const [first] = messages;
-      if (first.role === "system") {
-        next[0] = { ...first, content: `${first.content}\n\n${text}` };
-      } else {
-        next.unshift({ role: "system", content: text });
-      }
-    }
 
     const memoryIds = [...pinned, ...recalled].map(({ id }) => id);
     markUsed(memoryIds, conversationId);
-    return { messages: next, memoryIds };
+    return { messages: openWith(next, pinned), memoryIds };
   } catch (error) {
     // The message of an error could carry what the person wrote.
     console.error(
