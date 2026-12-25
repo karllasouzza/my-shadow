@@ -754,6 +754,21 @@ describe("use-live-voice", () => {
     act(() => screen.unmount());
   });
 
+  it("lê a conversa só depois da abertura, que assim sai na hora (PRO-01)", async () => {
+    topicsOn = true;
+    opening = OPENING;
+    holdSpeech = true;
+    const screen = await start();
+    expect(voice.state?.phase).toBe("speaking");
+    expect(log).not.toContain("read conversation");
+    holdSpeech = false;
+    releaseSentence!();
+    await wait(20);
+    expect(voice.state?.phase).toBe("listening");
+    expect(log.filter((line) => line === "read conversation")).toHaveLength(1);
+    act(() => screen.unmount());
+  });
+
   /** Counts the pause of the person again, in a time that can be moved. */
   async function inPause(seconds: number) {
     inSilence(() => {

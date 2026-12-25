@@ -554,14 +554,21 @@ export function useLiveVoice({
       const isNew = before.length === 0;
       questionRef.current = isNew ? opening?.text : undefined;
 
-      // The first answer does not wait for the whole conversation to be read
-      const reading = getTextEngine().prepareConversation(
-        toOpening(before, questionRef.current),
-        {
-          conversationId: id ? voiceCacheId(id) : undefined,
-          enableThinking: false,
-        },
-      );
+      // The first answer does not wait for the whole conversation to be read.
+      // The opening goes first: at the same time, its voice took 8 s to begin
+      let startReading = () => {};
+      const reading = new Promise<void>((resolve) => (startReading = resolve))
+        .then(() =>
+          getTextEngine().prepareConversation(
+            toOpening(before, questionRef.current),
+            {
+              conversationId: id ? voiceCacheId(id) : undefined,
+              enableThinking: false,
+            },
+          ),
+        )
+        .catch(() => {});
+      if (!opening) startReading();
 
       const hearsOnlyPerson = cancelsEcho();
       setCanTalkOver(hearsOnlyPerson);
@@ -612,6 +619,7 @@ export function useLiveVoice({
           if (!active) return;
           clock.follow(next.phase);
           followNudges();
+          if (next.phase !== "speaking") startReading();
           setState(next);
         },
       });
@@ -641,6 +649,7 @@ export function useLiveVoice({
       });
       if (AppState.currentState === "background" && !call) {
         setState(session.getState());
+        startReading();
       } else {
         session.start(
           opening?.text,
@@ -653,7 +662,7 @@ export function useLiveVoice({
           },
         );
       }
-      await reading.catch(() => {});
+      await reading;
       await recordPhrases(
         // Soon after the opening, one of the first may be needed
         [...(bringsUpTopics() ? PRESENCE : []), ...OPENERS_IN_ORDER],

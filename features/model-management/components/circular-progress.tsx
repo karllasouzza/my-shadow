@@ -25,7 +25,7 @@ interface CircularProgressProps {
  * How it works:
  *  - A right-half clipping container (overflow: hidden) reveals 0-50%.
  *  - A left-half clipping container reveals 50-100%.
- *  - Each contains a full-size filled circle that rotates from -180° → 0°.
+ *  - Each contains half of a filled circle that rotates from -180° → 0°.
  *  - A centre hole (bg-background) on top creates the ring appearance.
  */
 export function CircularProgress({
@@ -49,6 +49,13 @@ export function CircularProgress({
 
   const halfSize = size / 2;
   const innerSize = size - strokeWidth * 2;
+  // A whole circle looks the same at any angle, so only half of it is filled
+  const halfDisc = {
+    position: "absolute",
+    width: halfSize,
+    height: size,
+    backgroundColor: strokeColor,
+  } as const;
 
   // Right half: reveals 0–50% sweeping CW from 12 o'clock to 6 o'clock.
   // The inner circle rotates around the overall centre (its default origin).
@@ -90,17 +97,21 @@ export function CircularProgress({
       >
         <Animated.View
           style={[
-            {
-              position: "absolute",
-              width: size,
-              height: size,
-              borderRadius: halfSize,
-              backgroundColor: strokeColor,
-              left: -halfSize,
-            },
+            { position: "absolute", width: size, height: size, left: -halfSize },
             rightStyle,
           ]}
-        />
+        >
+          <View
+            style={[
+              halfDisc,
+              {
+                left: halfSize,
+                borderTopRightRadius: halfSize,
+                borderBottomRightRadius: halfSize,
+              },
+            ]}
+          />
+        </Animated.View>
       </View>
 
       {/* Left-half fill (50–100%): overflow hides the right half of the circle */}
@@ -115,17 +126,21 @@ export function CircularProgress({
       >
         <Animated.View
           style={[
-            {
-              position: "absolute",
-              width: size,
-              height: size,
-              borderRadius: halfSize,
-              backgroundColor: strokeColor,
-              left: 0,
-            },
+            { position: "absolute", width: size, height: size, left: 0 },
             leftStyle,
           ]}
-        />
+        >
+          <View
+            style={[
+              halfDisc,
+              {
+                left: 0,
+                borderTopLeftRadius: halfSize,
+                borderBottomLeftRadius: halfSize,
+              },
+            ]}
+          />
+        </Animated.View>
       </View>
 
       {/* Centre hole — creates the ring appearance */}
