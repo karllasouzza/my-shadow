@@ -43,6 +43,7 @@
         }
       ],
       "./plugins/with-cat-splash",
+      "./plugins/with-call-window",
       "expo-sqlite",
       "react-native-edge-to-edge",
       "expo-secure-store",

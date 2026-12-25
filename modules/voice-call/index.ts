@@ -7,6 +7,12 @@ interface VoiceCallModule {
   start(title: string): void;
   setPaused(isPaused: boolean): void;
   stop(): void;
+  /**
+   * From now on, leaving the app opens a small window over the others. `picture`
+   * is the name of a drawable of the app.
+   */
+  showWindow(picture: string, label: string, isPaused: boolean): void;
+  hideWindow(): void;
   addListener(
     event: "onAction",
     listener: (pressed: { action: VoiceCallAction }) => void,

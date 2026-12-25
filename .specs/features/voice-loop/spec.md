@@ -223,6 +223,8 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 - VOZ-74: WHEN a pessoa sai da tela da conversa sem encerrar THEN o app SHALL manter a conversa e mostrar uma barra no topo das outras telas, que volta para ela ou a encerra. (Karlla, 25/12/2026: "mostra uma barra na parte de cima indicando que está nessa chamada mas não precisa finalizar")
 - VOZ-75: WHEN a pessoa envia uma mensagem escrita ou dita no chat durante a conversa por voz THEN o app SHALL pausar a voz, porque as duas usam o mesmo modelo e o mesmo microfone.
 - VOZ-76: IF ninguém falar por 3 minutos THEN o app SHALL pausar a conversa, e IF ela ficar em pausa por 10 minutos THEN o app SHALL encerrá-la.
+- VOZ-77: WHEN a pessoa sai do app durante a conversa por voz THEN o app SHALL mostrar o gato em uma janela pequena por cima dos outros apps, com o que ele está fazendo e os botões "Pausar" e "Encerrar". Fechar a janela não encerra a conversa. (Karlla, 25/12/2026: "nesse fica uma telinha/popup com o gatinho? seria interessante")
+- VOZ-78: WHILE o modo fone está ligado THEN fora do app SHALL ficar só o aviso nas notificações. (Karlla, 25/12/2026: "ter a opção de fone que aí só fica nas notificações")
 
 ### Dimensões implícitas
 
@@ -320,5 +322,7 @@ As metas valem para o POCO 22111317PG com o Qwen3 0.6B Q4_K_M. A de memória som
 | VOZ-74 | Edge Cases | Implementado, falta testar no celular | Implemented |
 | VOZ-75 | Edge Cases | Implementado, falta testar no celular | Implemented |
 | VOZ-76 | Edge Cases | Implementado, falta testar no celular | Implemented |
+| VOZ-77 | Edge Cases | Implementado, falta testar no celular | Implemented |
+| VOZ-78 | Edge Cases | Implementado, falta testar no celular | Implemented |
 
 **Coverage:** 67 no total, 67 em tarefas, 0 sem tarefa.

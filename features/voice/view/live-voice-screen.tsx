@@ -11,6 +11,11 @@ import {
   NOTICES,
   type VoicePhase,
 } from "@/features/voice/model/live-voice-session";
+import { canLeaveApp } from "@/features/voice/service/live-call";
+import {
+  isHeadphoneMode,
+  setHeadphoneMode,
+} from "@/features/voice/service/voice-choice";
 import type { VoiceBlocker } from "@/features/voice/view-model/use-live-voice";
 import {
   endVoiceCall,
@@ -25,6 +30,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import {
   Check,
   Hand,
+  Headphones,
   MessageCircle,
   Mic,
   MicOff,
@@ -36,6 +42,7 @@ import {
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, ScrollView, View } from "react-native";
+import { toast } from "sonner-native";
 import Animated, {
   useAnimatedStyle,
   withTiming,
@@ -178,6 +185,36 @@ function CallButton({
   );
 }
 
+/** Chooses what stays outside the app: the window with the cat or the notice. */
+function HeadphoneButton() {
+  const isOn = useValue(isHeadphoneMode);
+  return (
+    <Button
+      variant={isOn ? "default" : "ghost"}
+      size="icon"
+      onPress={() => {
+        setHeadphoneMode(!isOn);
+        toast.info(
+          isOn
+            ? `Ao sair do app, ${getCat().the} fica em uma janelinha.`
+            : "Modo fone: ao sair do app, fica só a notificação.",
+        );
+      }}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: isOn }}
+      accessibilityLabel="Modo fone, sem janelinha fora do app"
+    >
+      <Icon
+        as={Headphones}
+        className={cn(
+          "size-6",
+          isOn ? "text-primary-foreground" : "text-wall-foreground",
+        )}
+      />
+    </Button>
+  );
+}
+
 export function LiveVoiceScreen() {
   const insets = useSafeAreaInsets();
   const cat = useValue(getCat);
@@ -304,7 +341,7 @@ export function LiveVoiceScreen() {
 
         <View className="absolute inset-0 justify-between p-3">
           <View className="flex-row items-start gap-2">
-            <View className="size-11" />
+            {canLeaveApp ? <HeadphoneButton /> : <View className="size-11" />}
             <View
               className="flex-1 items-center pt-1"
               accessibilityLiveRegion="polite"
