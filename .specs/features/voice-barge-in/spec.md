@@ -64,6 +64,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 14. INT-15: WHEN a pessoa pede só uma pausa, como "pausa" ou "espera um pouco", THEN o app SHALL pausar no mesmo ponto, sem gerar uma resposta.
 15. INT-16: WHEN a pessoa volta a falar em até 2 s, antes de a resposta começar, THEN o app SHALL juntar as duas partes em um pedido só.
 16. INT-17: WHEN o pedido de pesquisa ainda não diz o quê THEN o app SHALL esperar 1,2 s de silêncio, e não 0,7 s, e juntar o que a pessoa disser depois.
+17. INT-18: WHEN a gravação tira o eco, e a voz da pessoa chega mais baixa, THEN o app SHALL notar a fala desde o começo e não a dar por encerrada no meio.
 
 **Independent Test**: Pedir uma história por voz, falar por cima e ouvir a resposta ao que foi dito.
 
@@ -104,6 +105,7 @@ Medido no POCO 22111317PG em 24/12/2026 (`evidence/`): com a fonte `VOICE_COMMUN
 | INT-15 | Interromper falando | Pending |
 | INT-16 | Interromper falando | Pending |
 | INT-17 | Interromper falando | Pending |
+| INT-18 | Interromper falando | Pending |
 | INT-10 | Abrir direto na voz | Pending |
 
 ## Success Criteria
@@ -166,3 +168,6 @@ Proof: run voz | (pass) falar por cima da Sombra > junta o que a pessoa diz ante
 
 **C17** - A pesquisa incompleta recebe o que faltava (INT-17)
 Proof: run voz | (pass) falar por cima da Sombra > junta o que faltava em um pedido incompleto
+
+**C18** - Uma voz baixa é ouvida inteira (INT-18)
+Proof: run voz | (pass) ouve inteira uma voz baixa, como a da gravação sem eco
