@@ -36,12 +36,10 @@ export interface ListenOptions {
   onResume?: () => void;
   /** The microphone stays open after the turn, until `signal` aborts. */
   keepOpen?: boolean;
-  /** While true, silence does not end the turn: it is not the person's turn. */
-  isBusy?: () => boolean;
 }
 
 export interface VoiceSessionDeps {
-  /** Resolves with one spoken turn, or null when nobody talked for a while. */
+  /** Resolves with one spoken turn, or null when `signal` aborts. */
   listen: (options: ListenOptions) => Promise<Int16Array | null>;
   transcribe: (audio: Int16Array, signal: AbortSignal) => Promise<string>;
   /**
@@ -372,7 +370,6 @@ export class LiveVoiceSession {
         signal,
         finish: finish.signal,
         keepOpen: !!this.deps.overlap,
-        isBusy: () => this.isTalking,
         onReady: () => {
           if (signal.aborted || this.isTalking || this.isSuspended) return;
           this.update({ phase: "listening", notice });

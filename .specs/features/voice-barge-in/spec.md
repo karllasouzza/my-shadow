@@ -134,7 +134,7 @@ Proof: run voz | (pass) falar por cima da Sombra > cancela e responde ao que a p
 Proof: run voz | (pass) falar por cima da Sombra > retoma quando era um ruído de máquina (INT-05)
 
 **C6** - O silêncio não conta enquanto ela fala (INT-06)
-Proof: run voz | (pass) microphone > não conta o silêncio enquanto a Sombra fala (INT-06)
+Proof: run voz | (pass) microphone > continua ouvindo, por mais longo que seja o silêncio (INT-06)
 
 **C7** - A tela mostra Pausar (INT-07)
 Proof: run voz | (pass) voice-screens > troca Interromper por Pausar onde dá para falar por cima (INT-07, INT-08)

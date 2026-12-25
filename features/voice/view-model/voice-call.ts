@@ -4,7 +4,7 @@ import type {
 } from "@/features/voice/view-model/use-live-voice";
 import { useSyncExternalStore } from "react";
 
-export type VoiceCallOptions = Omit<LiveVoiceOptions, "onEnd">;
+export type VoiceCallOptions = Omit<LiveVoiceOptions, "onEnd" | "onSilence">;
 
 interface VoiceCall {
   /** From when it opens until it ends, also while it is paused. */
@@ -14,6 +14,8 @@ interface VoiceCall {
   options: VoiceCallOptions;
   /** Null until the first render of the call. */
   voice: LiveVoice | null;
+  /** The last call ended by itself, and the person was not told yet. */
+  hasEndedInSilence: boolean;
 }
 
 let call: VoiceCall = {
@@ -21,6 +23,7 @@ let call: VoiceCall = {
   key: 0,
   options: { conversationId: null },
   voice: null,
+  hasEndedInSilence: false,
 };
 const listeners = new Set<() => void>();
 
@@ -41,7 +44,13 @@ export function openVoiceCall(options: VoiceCallOptions): void {
     (!conversationId || conversationId === current) &&
     (!question || question === call.options.question);
   if (call.isActive && isSame) return;
-  update({ isActive: true, key: call.key + 1, options, voice: null });
+  update({
+    isActive: true,
+    key: call.key + 1,
+    options,
+    voice: null,
+    hasEndedInSilence: false,
+  });
 }
 
 export function endVoiceCall(): void {
@@ -51,6 +60,15 @@ export function endVoiceCall(): void {
     call.voice?.getConversationId() ?? call.options.conversationId;
   update({ isActive: false, options: { conversationId }, voice: null });
 }
+
+/** Nothing happened for a while. */
+export function endSilentCall(): void {
+  if (!call.isActive) return;
+  endVoiceCall();
+  update({ hasEndedInSilence: true });
+}
+
+export const forgetSilence = () => update({ hasEndedInSilence: false });
 
 /** Only for the component that runs the call. */
 export function publishVoice(key: number, voice: LiveVoice): void {
