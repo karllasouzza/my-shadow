@@ -6,7 +6,7 @@ export interface PageBlock {
   text: string;
 }
 
-interface PageContent {
+export interface PageContent {
   title: string;
   /** As the page says, like "pt-BR". Many do not say. */
   language: string;
@@ -17,6 +17,8 @@ interface PageContent {
   headlines: string[];
   /** Every line and link, for a price or score that is out of the main text. */
   lines: string[];
+  /** The first row of the table that each row belongs to. */
+  headers: ReadonlyMap<string, string>;
   date: number | null;
 }
 
@@ -48,6 +50,7 @@ const NOISE =
 const RECIPE_HEADING =
   /^(?:ingredientes|modo de (?:preparo|fazer)|preparo|massa|cobertura|calda|recheio|montagem)(?: d[aeo] [\wÀ-ÿ ]+)?:?$/i;
 
+const CELLS = " | ";
 const MIN_PARAGRAPH = 25;
 /** With less, the main part was probably another one. */
 const MIN_TEXT = 200;
@@ -114,6 +117,8 @@ function readBlocks(html: string) {
   const headlines: Headline[] = [];
   const lines = new Set<string>();
   const dates: string[] = [];
+  const headers = new Map<string, string>();
+  const firstRows = new Map<Node, string>();
   const data: string[] = [];
   let title = "";
   let language = "";
@@ -146,6 +151,13 @@ function readBlocks(html: string) {
     while (owner.parent && !BLOCKS.has(owner.tag)) owner = owner.parent;
     if (/[\p{L}\p{N}]/u.test(written)) {
       lines.add(written);
+      if (written.includes(CELLS)) {
+        let table: Node | null = owner;
+        while (table && table.tag !== "table") table = table.parent;
+        const first = table && firstRows.get(table);
+        if (first) headers.set(written, first);
+        else if (table) firstRows.set(table, written);
+      }
       let holder: Node | null = owner;
       let kind: PageBlock["kind"] = "paragraph";
       for (let up = 0; holder && up < 3; up++, holder = holder.parent) {
@@ -187,7 +199,7 @@ function readBlocks(html: string) {
         if (VOID.has(tag)) return;
         // Cells of a row stay in one line.
         const isCell = tag === "td" || tag === "th";
-        if (isCell && text.trim()) text += " | ";
+        if (isCell && text.trim()) text += CELLS;
         else if (BLOCKS.has(tag) && !isCell) flush();
         node = {
           tag,
@@ -243,6 +255,7 @@ function readBlocks(html: string) {
     blocks,
     headlines,
     lines: [...lines],
+    headers,
     // Pages that are always updated give the date they were created.
     dates: isArticle ? dates : [],
     data,
@@ -386,10 +399,11 @@ function pricesIn(all: readonly Data[]): string[] {
   });
 }
 
+/** "ReportageNewsArticle" is an article too. */
 const isWritten = (data: Data): boolean =>
-  ["Article", "NewsArticle", "BlogPosting", "Recipe"].some((type) =>
-    isA(data, type),
-  );
+  [data["@type"]]
+    .flat()
+    .some((type) => /(?:Article|BlogPosting|Recipe)$/.test(String(type)));
 
 function latest(dates: readonly unknown[]): number | null {
   const times = dates
