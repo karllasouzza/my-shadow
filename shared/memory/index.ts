@@ -3,7 +3,7 @@ export type {
   MemorySource,
   MemorySuggestion,
 } from "@/database/memory/types";
-export { recall, type Recall } from "./recall";
+export { recall, startWithPinned, type Recall } from "./recall";
 export { normalize } from "./text";
 export {
   acceptSuggestion,

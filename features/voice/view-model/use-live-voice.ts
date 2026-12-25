@@ -62,7 +62,7 @@ import {
   type GenerateOptions,
   type Message,
 } from "@/shared/ai/text-generation";
-import { recall } from "@/shared/memory";
+import { recall, startWithPinned } from "@/shared/memory";
 import {
   agreeWith,
   getProfile,
@@ -167,6 +167,10 @@ function planReply(
   return { prompt: withProfile(messages), memoryIds };
 }
 
+/** How every prompt of this conversation begins, whatever is said next. */
+const toOpening = (history: readonly ChatMessage[], question?: string) =>
+  toVoiceMessages(startWithProfile(startWithPinned(history)), question);
+
 /** Records the openers one by one, only while nothing else needs the phone. */
 async function recordOpeners(
   speaker: Speaker,
@@ -246,7 +250,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         ),
         {
           conversationId: id ? voiceCacheId(id) : undefined,
-          history: toVoiceMessages(startWithProfile(history), question),
+          history: toOpening(history, question),
         },
         (answer) => agreeWith(answer, treatment, text, cat?.sex),
         signal,
@@ -382,6 +386,32 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     [addMessage, converse, create, getMessages, offerOpener],
   );
 
+  /** Reads what was said so far, so that less is left for the end. */
+  const isReadingRef = useRef(false);
+  const readAhead = useCallback(
+    (text: string) => {
+      // The next words come with everything that was said before
+      if (isReadingRef.current || getTextEngine().getState().isGenerating) {
+        return;
+      }
+      isReadingRef.current = true;
+      const id = conversationRef.current;
+      const history = id ? getMessages(id) : [];
+      getTextEngine()
+        .prepareConversation(
+          toOpening([...history, createChatMessage("user", text)], question),
+          {
+            conversationId: id ? voiceCacheId(id) : undefined,
+            enableThinking: false,
+          },
+        )
+        // It is read with the answer
+        .catch(() => {})
+        .finally(() => (isReadingRef.current = false));
+    },
+    [getMessages, question],
+  );
+
   /** Begins to answer in silence, when it can be thrown away with no trace. */
   const draftReply = useCallback(
     (text: string) => {
@@ -417,7 +447,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       // The first answer does not wait for the whole conversation to be read
       const id = conversationRef.current;
       const reading = getTextEngine().prepareConversation(
-        toVoiceMessages(startWithProfile(id ? getMessages(id) : []), question),
+        toOpening(id ? getMessages(id) : [], question),
         {
           conversationId: id ? voiceCacheId(id) : undefined,
           enableThinking: false,
@@ -452,6 +482,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
           speaker.rest();
           return reply(...request);
         },
+        readAhead,
         draftReply,
         dropDraft: () => draftsRef.current?.discard(),
         prepareSpeech: speaker.prepare,
@@ -499,7 +530,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       sessionRef.current = null;
       void releaseSpeech();
     };
-  }, [attempt, draftReply, getMessages, level, question, reply]);
+  }, [attempt, draftReply, getMessages, level, question, readAhead, reply]);
 
   // The microphone never stays open while the app is out of sight.
   useEffect(() => {

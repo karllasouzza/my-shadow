@@ -105,6 +105,25 @@ describe("LiveVoiceSession", () => {
     expect(drafts).toEqual(["Hoje eu", "-", "-", "-"]);
   });
 
+  it("passa adiante o que a pessoa já disse enquanto ela fala", async () => {
+    const read: string[] = [];
+    let ears: Parameters<VoiceSessionDeps["listen"]>[0];
+    const { session } = setup([], {
+      listen: (options) => {
+        ears = options;
+        return untilAborted(options.signal);
+      },
+      readAhead: (text) => read.push(text),
+    });
+    session.start();
+    await settle();
+    ears!.onSpeechStart();
+    ears!.onText!("Hoje eu", VOICE);
+    session.pause();
+    ears!.onText!("Hoje eu fui", VOICE);
+    expect(read).toEqual(["Hoje eu"]);
+  });
+
   it("junta o pedido quando a pessoa continua por cima da abertura", async () => {
     const asked: string[] = [];
     const turns = ["Queria falar.", "Da minha viagem."];
