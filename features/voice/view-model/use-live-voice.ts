@@ -556,7 +556,7 @@ export function useLiveVoice({
       questionRef.current = isNew ? opening?.text : undefined;
 
       // The first answer does not wait for the whole conversation to be read.
-      // The opening goes first: at the same time, its voice took 8 s to begin
+      // The opening goes first, because both would compete for the processor
       let startReading = () => {};
       const reading = new Promise<void>((resolve) => (startReading = resolve))
         .then(() =>
