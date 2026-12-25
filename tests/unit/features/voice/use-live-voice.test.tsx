@@ -32,9 +32,18 @@ mock.module("expo-audio", () => ({
     getRecordingPermissionsAsync: async () => ({ granted: true }),
   },
 }));
-mock.module("expo-keep-awake", () => ({
-  activateKeepAwakeAsync: async () => {},
-  deactivateKeepAwake: async () => {},
+/** What the notice of the call does. Null where Android does not allow it. */
+let press: ((action: "pause" | "resume" | "end") => void) | null = null;
+let canStayAlive = false;
+mock.module("@/features/voice/service/live-call", () => ({
+  keepCallAlive: async (onAction: typeof press) => {
+    if (!canStayAlive) return null;
+    press = onAction;
+    return {
+      setPaused: (value: boolean) => void log.push(`notice paused ${value}`),
+      end: () => void log.push("remove notice"),
+    };
+  },
 }));
 mock.module("@/database/chat", () => ({
   default: observable({ conversations: {} }),
@@ -199,9 +208,10 @@ mock.module("@/features/voice/service/keep-story", () => ({
 const { useLiveVoice } =
   await import("@/features/voice/view-model/use-live-voice");
 
+const onEnd = () => void log.push("end");
 let voice: ReturnType<typeof useLiveVoice>;
 function Screen() {
-  voice = useLiveVoice({ conversationId: null });
+  voice = useLiveVoice({ conversationId: null, onEnd });
   return null;
 }
 const wait = (ms = 5) => act(() => Bun.sleep(ms));
@@ -217,6 +227,7 @@ async function open() {
 
 beforeEach(() => {
   log = [];
+  canStayAlive = false;
   isChatAnswering = false;
   models = { listening: "full" };
   saved = [];
@@ -263,6 +274,44 @@ describe("use-live-voice", () => {
     expect(log).toContain("close microphone");
     expect(log).toContain("stop sound");
     expect(voice.state?.phase).toBe("paused");
+    act(() => screen.unmount());
+  });
+
+  it("continua em segundo plano com o aviso da chamada (VOZ-73)", async () => {
+    canStayAlive = true;
+    const screen = await open();
+    act(() => onAppState("background"));
+    finishLoading();
+    await wait();
+    act(() => onAppState("background"));
+    await wait();
+    expect(voice.state?.phase).toBe("listening");
+    expect(log).not.toContain("close microphone");
+
+    act(() => press!("pause"));
+    await wait();
+    expect(voice.state?.phase).toBe("paused");
+    expect(log).toContain("close microphone");
+    expect(log.at(-1)).toBe("notice paused true");
+    act(() => press!("resume"));
+    await wait();
+    expect(voice.state?.phase).toBe("listening");
+    expect(log.at(-1)).toBe("notice paused false");
+
+    act(() => press!("end"));
+    expect(log.at(-1)).toBe("end");
+    act(() => screen.unmount());
+    expect(log).toContain("remove notice");
+  });
+
+  it("tira o aviso da chamada quando falta um modelo", async () => {
+    canStayAlive = true;
+    models = { missing: "voice" };
+    const screen = await open();
+    finishLoading();
+    await wait();
+    expect(voice.blocker).toBe("voice");
+    expect(log).toContain("remove notice");
     act(() => screen.unmount());
   });
 

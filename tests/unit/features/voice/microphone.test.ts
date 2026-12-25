@@ -313,10 +313,10 @@ describe("microphone", () => {
       })
       .then((audio) => (turn = audio));
     await settled();
-    await silence(600);
+    await silence(2_000);
     expect(turn).toBeUndefined();
     isBusy = false;
-    await silence(449);
+    await silence(1_799);
     expect(turn).toBeUndefined();
     await silence(1);
     expect(turn).toBeNull();

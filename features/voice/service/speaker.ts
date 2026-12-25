@@ -49,7 +49,9 @@ export function createSpeaker(
   let lines: Line[] = [];
   let isFirst = true;
   let rehearsal: (Line & { isReady: boolean }) | null = null;
+  /** Of each voice, because the person may change it during the conversation. */
   const recorded = new Map<string, number>();
+  const keyOf = (sentence: string) => `${speakerOf(getVoice())} ${sentence}`;
 
   const forget = () => {
     // The sound may still be in the making
@@ -70,7 +72,7 @@ export function createSpeaker(
 
   const add = (sentence: string) => {
     const line: Line = { sentence, sound: null };
-    const ready = recorded.get(sentence);
+    const ready = recorded.get(keyOf(sentence));
     if (ready !== undefined) line.sound = Promise.resolve(ready);
     else if (rehearsal?.sentence === sentence) {
       line.sound = rehearsal.sound;
@@ -127,10 +129,11 @@ export function createSpeaker(
     isRehearsed: () => rehearsal?.isReady ?? false,
 
     async record(sentence) {
+      const key = keyOf(sentence);
       const sound = await synthesize(sentence, speakerOf(getVoice()), true);
-      if (sound !== null) recorded.set(sentence, sound);
+      if (sound !== null) recorded.set(key, sound);
     },
-    isRecorded: (sentence) => recorded.has(sentence),
+    isRecorded: (sentence) => recorded.has(keyOf(sentence)),
 
     stop() {
       lines = [];

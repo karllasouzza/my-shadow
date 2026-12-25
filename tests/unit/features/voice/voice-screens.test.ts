@@ -31,7 +31,7 @@ describe("voice-screens", () => {
   it("mostra inteira a ajuda e a resposta sem som", async () => {
     const screen = await source("features/voice/view/live-voice-screen.tsx");
     expect(screen).toContain(
-      "isReplyWhole = !!voice.helpRisk || state?.notice === NOTICES.speech",
+      "isReplyWhole = !!voice?.helpRisk || state?.notice === NOTICES.speech",
     );
     expect(screen).toMatch(/isReplyWhole \? \( <Text[^>]*> \{state\.reply\}/);
   });
@@ -40,7 +40,7 @@ describe("voice-screens", () => {
     const screen = await source("features/voice/view/live-voice-screen.tsx");
     expect(screen).toMatch(/thinking: \{[^}]*action: "Pausar"/);
     expect(screen).toMatch(/speaking: \{[^}]*action: "Pausar"/);
-    expect(screen).toContain("needsTouch = isTalking && !voice.canTalkOver");
+    expect(screen).toContain("needsTouch = isTalking && !voice?.canTalkOver");
     expect(screen).toContain('needsTouch && { action: "Interromper" }');
     expect(screen).toContain(
       "if (needsTouch) voice.interrupt(); else voice.pause()",
@@ -69,5 +69,18 @@ describe("voice-screens", () => {
     expect(screen).toMatch(
       /onPress=\{\(\) => startVoiceConversation\(\)\}> <Text>Pensar em voz alta comigo/,
     );
+  });
+
+  it("vai para o chat sem encerrar a conversa (VOZ-74)", async () => {
+    const screen = await source("features/voice/view/live-voice-screen.tsx");
+    expect(screen).toMatch(
+      /onPress=\{leave\} accessibilityLabel="Ver por escrito, sem encerrar"/,
+    );
+    const bar = await source("features/voice/view/voice-call-host.tsx");
+    expect(bar).toContain('onPress={() => router.push("/falar")}');
+    expect(bar).toMatch(
+      /onPress=\{endVoiceCall\} accessibilityLabel="Encerrar conversa por voz"/,
+    );
+    expect(await source("app/_layout.tsx")).toContain("<VoiceCallHost> <Stack");
   });
 });

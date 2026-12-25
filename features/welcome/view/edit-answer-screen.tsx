@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useVoiceCallBarHeight } from "@/features/voice/view/voice-call-host";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   GoalsField,
@@ -39,6 +40,7 @@ const ANSWERS = {
 
 export function EditAnswerScreen({ id }: { id: AnswerId }) {
   const insets = useSafeAreaInsets();
+  const callBarHeight = useVoiceCallBarHeight();
   const { title, key, Field } = ANSWERS[id];
   const [draft, setDraft] = useState<Profile>(getProfile);
 
@@ -49,7 +51,11 @@ export function EditAnswerScreen({ id }: { id: AnswerId }) {
 
   return (
     <View className="flex-1 bg-background">
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={callBarHeight}
+        style={{ flex: 1 }}
+      >
         <TopBar title={title} showBack onBack={() => router.back()} />
         <ScrollView
           contentContainerStyle={{
