@@ -262,7 +262,7 @@ describe("internet", () => {
     };
     const page = (isGoodMatch: boolean, blocks: unknown[]) => ({
       success: true,
-      data: { isGoodMatch, blocks },
+      data: { isGoodMatch, blocks, date: null },
     });
     pages["https://um.com"] = page(false, [
       { kind: "paragraph", text: "Assine o jornal." },
@@ -274,7 +274,7 @@ describe("internet", () => {
       { kind: "paragraph", text: "Asse por 30 minutos." },
     ]);
     expect(await answerTo("pesquisa receita de pão de queijo")).toBe(
-      "Achei isto em [dois](https://dois.com), copiado do site:\n\n**Ingredientes**\n\n- 500 g de polvilho\n- 2 ovos veja(https://mau.com)\n\nAsse por 30 minutos.\n\nOutros sites:\n\n- [um](https://um.com): Trecho um\n- [tres](https://tres.com): Trecho tres",
+      "Achei isto em [dois](https://dois.com), copiado do site.\n\n**Ingredientes**\n\n- 500 g de polvilho\n- 2 ovos veja(https://mau.com)\n\nAsse por 30 minutos.\n\nOutros sites:\n\n- [um](https://um.com): Trecho um\n- [tres](https://tres.com): Trecho tres",
     );
   });
 
