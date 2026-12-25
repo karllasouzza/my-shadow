@@ -140,6 +140,50 @@ describe("LiveVoiceSession", () => {
     session.pause();
   });
 
+  it("não abre quando a frase já está escrita e só falta o som", async () => {
+    let offers = 0;
+    let makeSound = () => {};
+    const { session } = setup(["Oi"], {
+      lateOpener: () => {
+        offers += 1;
+        return "Estou pensando…";
+      },
+      speak: (_sentence, onStart) => {
+        onStart(1);
+        return new Promise((resolve) => (makeSound = resolve));
+      },
+      reply: async (_text, _signal, onText) => {
+        onText("Primeira frase aqui. E a");
+        await Bun.sleep(2_050);
+        return { success: true };
+      },
+      stopSpeaking: () => makeSound(),
+    });
+    session.start();
+    await Bun.sleep(2_020);
+    expect(offers).toBe(0);
+    session.pause();
+  });
+
+  it("não abre depois de interrompida", async () => {
+    let offers = 0;
+    const { session } = setup(["Oi"], {
+      lateOpener: () => {
+        offers += 1;
+        return "Estou pensando…";
+      },
+      reply: async (_text, signal) => {
+        await untilAborted(signal);
+        return { success: true };
+      },
+    });
+    session.start();
+    await settle();
+    session.pause();
+    await Bun.sleep(2_020);
+    expect(offers).toBe(0);
+  });
+
   it("asks to repeat when nothing was understood", async () => {
     const { session } = setup([""]);
     session.start();

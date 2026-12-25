@@ -62,7 +62,6 @@ let saved: Saved[] = [];
 let ears: Pick<ListenOptions, "onPause" | "onResume"> = {};
 /** Sounds ready to be said at once. */
 let recorded: string[] = [];
-let isRehearsed = false;
 let rehearsed: string[] = [];
 let stopped: boolean[] = [];
 /** Holds the end of the answer of the model. */
@@ -125,7 +124,6 @@ mock.module("@/features/voice/service/speaker", () => ({
       rest() {},
       rehearse: (sentence: string) => void rehearsed.push(sentence),
       forget() {},
-      isRehearsed: () => isRehearsed,
       record: async () => {},
       isRecorded: (sentence: string) => recorded.includes(sentence),
       async speak(sentence: string, onStart: (spokenMs: number) => void) {
@@ -239,7 +237,6 @@ beforeEach(() => {
   action = null;
   isSearching = false;
   recorded = [];
-  isRehearsed = false;
   rehearsed = [];
   stopped = [];
   writing = null;
@@ -444,15 +441,41 @@ describe("use-live-voice", () => {
     act(() => screen.unmount());
   });
 
-  it("abre com um som pronto, que não fica na conversa", async () => {
-    recorded = ["Estou pensando…"];
+  it("não diz nada antes de uma resposta rápida (VOZ-70)", async () => {
+    recorded = ["Estou pensando, um segundo…", "Estou trabalhando nisso…"];
     const screen = await start();
     await talk("Hoje foi um dia longo.");
-    expect(spoken).toEqual(["Estou pensando…", "Olá"]);
-    expect(voice.state?.reply).toBe("Olá");
-    expect(saved.at(-1)?.content).toBe("Olá");
+    await talk("Conta uma história de um gato.");
+    expect(spoken).toEqual(["Olá", "Olá"]);
     act(() => screen.unmount());
   });
+
+  it("diz o que faz só quando a resposta demora (VOZ-70)", async () => {
+    recorded = ["Estou pensando, um segundo…", "Estou trabalhando nisso…"];
+    let finishWriting = () => {};
+    const screen = await start();
+    const askSlowly = async (text: string) => {
+      spoken = [];
+      writing = new Promise<void>((resolve) => (finishWriting = resolve));
+      await talk(text);
+      await wait(2_000);
+      finishWriting();
+      await wait(20);
+      return spoken;
+    };
+    expect(await askSlowly("Hoje foi um dia longo.")).toEqual([
+      "Estou pensando, um segundo…",
+      "Olá",
+    ]);
+    expect(voice.state?.reply).toBe("Olá");
+    expect(saved.at(-1)?.content).toBe("Olá");
+    expect(await askSlowly("Conta uma história de um gato.")).toEqual([
+      "Estou trabalhando nisso…",
+      "Olá",
+    ]);
+    expect(await askSlowly("Obrigada!")).toEqual(["Olá"]);
+    act(() => screen.unmount());
+  }, 15_000);
 
   it("abre a pesquisa dizendo que vai procurar", async () => {
     recorded = ["Estou pesquisando isso…"];
@@ -461,20 +484,6 @@ describe("use-live-voice", () => {
     const screen = await start();
     await talk("Pesquisa uma receita.");
     expect(spoken).toEqual(["Estou pesquisando isso…", "Achei três receitas."]);
-    act(() => screen.unmount());
-  });
-
-  it("não usa abertura com a resposta pronta nem em perigo", async () => {
-    recorded = ["Estou pensando…"];
-    isRehearsed = true;
-    const screen = await start();
-    act(() => ears.onPause!("Hoje foi um dia longo."));
-    await wait(20);
-    await talk("Hoje foi um dia longo.");
-    expect(spoken).toEqual(["Olá"]);
-    isRehearsed = false;
-    await talk("Não quero mais viver.");
-    expect(spoken).not.toContain("Estou pensando…");
     act(() => screen.unmount());
   });
 

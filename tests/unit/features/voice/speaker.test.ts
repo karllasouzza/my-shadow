@@ -52,10 +52,8 @@ describe("speaker", () => {
   it("usa o som ensaiado quando a frase é a mesma", async () => {
     const speaker = createSpeaker(() => {});
     speaker.rehearse("um");
-    expect(speaker.isRehearsed()).toBe(false);
     jobs[0].done(1);
     await settle();
-    expect(speaker.isRehearsed()).toBe(true);
     speaker.prepare("um");
     void speaker.speak("um");
     await settle();
@@ -73,7 +71,6 @@ describe("speaker", () => {
     jobs[0].done(1);
     await settle();
     expect(dropped).toEqual([1]);
-    expect(speaker.isRehearsed()).toBe(false);
     speaker.forget();
     jobs[1].done(2);
     await settle();

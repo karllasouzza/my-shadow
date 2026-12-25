@@ -21,7 +21,7 @@ import {
 } from "@/features/voice/model/live-voice-session";
 import {
   createOpeners,
-  openerKind,
+  isWorthThinking,
   OPENERS_IN_ORDER,
   type OpenerKind,
 } from "@/features/voice/model/openers";
@@ -228,19 +228,13 @@ export function useLiveVoice({
   /** Shows who to call while the last answer was help. */
   const [helpRisk, setHelpRisk] = useState<Risk | null>(null);
 
-  const speakerRef = useRef<Speaker | null>(null);
   const draftsRef = useRef<ReturnType<
     typeof createDraftReplies<Outcome>
   > | null>(null);
   const openersRef = useRef<ReturnType<typeof createOpeners> | null>(null);
 
-  const offerOpener = useCallback(
-    (kind: OpenerKind | null, onWait: (opener: string) => void) => {
-      const opener = kind && openersRef.current?.(kind);
-      if (opener) onWait(opener);
-    },
-    [],
-  );
+  /** What to say if this answer takes longer than usual. */
+  const lateKindRef = useRef<OpenerKind | null>(null);
 
   /** The answer of a conversation, which the drafts also begin. */
   const converse = useCallback(
@@ -280,6 +274,7 @@ export function useLiveVoice({
       onText: (text: string) => void,
       onWait: (opener: string) => void,
     ): Promise<ReplyResult> => {
+      lateKindRef.current = isWorthThinking(text) ? "think" : null;
       const engine = getTextEngine();
       const modelId = engine.getState().modelId ?? "unknown";
       const id = conversationRef.current ?? create(modelId);
@@ -301,7 +296,10 @@ export function useLiveVoice({
       const history = getMessages(id);
       const action = await runAppAction(history, id, {
         signal,
-        onSearch: () => offerOpener("search", onWait),
+        onSearch: () => {
+          const opener = openersRef.current?.("search");
+          if (opener) onWait(opener);
+        },
       }).catch(() => null);
       if (action?.kind === "answer") {
         const { documentIds, text: said } = action;
@@ -330,10 +328,7 @@ export function useLiveVoice({
       // A draft exists only for conversation
       const draft = draftsRef.current?.take(text);
       const isLong = isStory || isWriting;
-      if (!draft || !speakerRef.current?.isRehearsed()) {
-        const letters = history.reduce((sum, m) => sum + m.content.length, 0);
-        offerOpener(isLong ? "work" : openerKind(text, letters), onWait);
-      }
+      if (isLong) lateKindRef.current = "work";
 
       /** The app saves what it asked the model to write. */
       const keep = (
@@ -396,7 +391,7 @@ export function useLiveVoice({
         ? { success: true }
         : { success: false, message: NOTICES.reply };
     },
-    [addMessage, converse, create, getMessages, offerOpener],
+    [addMessage, converse, create, getMessages],
   );
 
   /** Begins to answer in silence, when it can be thrown away with no trace. */
@@ -460,7 +455,6 @@ export function useLiveVoice({
       const hearsOnlyPerson = cancelsEcho();
       setCanTalkOver(hearsOnlyPerson);
       const speaker = createSpeaker(() => sessionRef.current?.pause());
-      speakerRef.current = speaker;
       draftsRef.current = createDraftReplies(speaker);
       openersRef.current = createOpeners(speaker.isRecorded);
       const ears = createEars(
@@ -484,6 +478,10 @@ export function useLiveVoice({
         reply: (...request) => {
           speaker.rest();
           return reply(...request);
+        },
+        lateOpener: () => {
+          const kind = lateKindRef.current;
+          return kind && (openersRef.current?.(kind) ?? null);
         },
         draftReply,
         dropDraft: () => draftsRef.current?.discard(),

@@ -46,7 +46,7 @@ export interface VoiceSessionDeps {
   transcribe: (audio: Int16Array, signal: AbortSignal) => Promise<string>;
   /**
    * Calls `onText` with the whole answer so far as it is written. `onWait`
-   * takes something short to say at once, when the answer will take a while.
+   * takes something short to say at once, when the app goes to look for something.
    */
   reply: (
     text: string,
@@ -54,6 +54,11 @@ export interface VoiceSessionDeps {
     onText: (text: string) => void,
     onWait: (opener: string) => void,
   ) => Promise<ReplyResult>;
+  /**
+   * Something short to say when nothing of the answer is written after a while.
+   * Null to stay in silence.
+   */
+  lateOpener?: () => string | null;
   /** The person may be done with `text`, so its answer can begin in silence. */
   draftReply?: (text: string) => void;
   /** They were not done, or the conversation stopped. */
@@ -96,6 +101,11 @@ export const NOTICES = {
   speech: "Não consegui falar em voz alta. O texto ficou na tela.",
 } as const;
 
+/**
+ * An answer usually has its first sentence by then. Once it is written, only the
+ * sound is missing, and an opener would delay it.
+ */
+const LATE_MS = 2_000;
 /** Who goes on this soon, and before any answer, had not finished talking. */
 const SAME_TURN_MS = 2_000;
 
@@ -474,6 +484,13 @@ export class LiveVoiceSession {
       }
     };
 
+    const late = setTimeout(() => {
+      const isSilenced = this.isHeld || this.isSuspended;
+      if (hasSaid || isSilenced || turn.signal.aborted) return;
+      const opener = this.deps.lateOpener?.();
+      if (opener) say([opener], true);
+    }, LATE_MS);
+
     let result: ReplyResult;
     try {
       result = await this.deps.reply(
@@ -492,6 +509,7 @@ export class LiveVoiceSession {
     } catch {
       result = { success: false, message: NOTICES.reply };
     }
+    clearTimeout(late);
 
     if (!turn.signal.aborted) say(reader.finish(written));
     await speech;
