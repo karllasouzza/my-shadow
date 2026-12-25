@@ -28,6 +28,7 @@ mock.module("@legendapp/state/react", () => ({
 }));
 mock.module("@/shared/memory", () => ({
   recall: (prompt: ChatMessage[]) => ({ messages: prompt, memoryIds: [] }),
+  startWithPinned: (prompt: ChatMessage[]) => prompt,
 }));
 mock.module("@/shared/ai/text-generation", () => ({
   getTextEngine: () => ({
