@@ -76,7 +76,8 @@ function parseParams(params: Record<string, unknown>): WebSearchParams {
 
 function buildSearchUrl(query: string, freshness?: string): string {
   const baseUrl = "https://html.duckduckgo.com/html/";
-  const searchParams = new URLSearchParams({ q: query });
+  // Without the region, a Portuguese request can bring pages in English.
+  const searchParams = new URLSearchParams({ q: query, kl: "br-pt" });
 
   if (freshness) {
     const map: Record<string, string> = {

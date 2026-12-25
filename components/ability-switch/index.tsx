@@ -15,7 +15,7 @@ const LABELS: Record<Ability, { title: string; description: string }> = {
   web: {
     title: "Pesquisar na internet",
     description:
-      "Só quando você pede ou pergunta algo do dia, como notícias. Esse pedido vai para o DuckDuckGo; o resto da conversa fica aqui.",
+      "Só quando você pede ou pergunta algo do dia, como notícias. Esse pedido vai para o DuckDuckGo, e eu abro os primeiros sites que ele achar. O resto da conversa fica aqui.",
   },
   files: {
     title: "Procurar nos arquivos do celular",
