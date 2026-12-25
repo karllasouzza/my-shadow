@@ -95,3 +95,18 @@ test("instruções começam pelo passo a passo", () => {
     "Trocar a resistência: passo a passo",
   );
 });
+
+test("a linha de uma tabela vem com o cabeçalho, para saber o dia", () => {
+  const html = `<table><thead><tr><th>Dado</th><th>Hoje</th><th>Amanhã</th></tr></thead>
+    <tr><td>Vento</td><td>9 km/h</td><td>8 km/h</td></tr><tr><td>Chuva</td><td>25 mm</td><td>15 mm</td></tr></table>`;
+  expect(texts(html, "vai chover amanhã em São Paulo")?.slice(0, 2)).toEqual([
+    "Dado | Hoje | Amanhã",
+    "Chuva | 25 mm | 15 mm",
+  ]);
+});
+
+test("reconhece a data dos vários tipos de reportagem", () => {
+  const data = { "@type": "ReportageNewsArticle", datePublished: "2022-05-27" };
+  const html = `<script type="application/ld+json">${JSON.stringify(data)}</script><p>${INTRO} ${INTRO}</p>`;
+  expect(read(html, "bolo de cenoura")?.date).toBe(Date.parse("2022-05-27"));
+});

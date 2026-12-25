@@ -1,6 +1,6 @@
 import { keywords, normalize } from "@/shared/memory/text";
 import type { WebPage } from "../types";
-import { readPage, type PageBlock } from "./page-text";
+import { readPage, type PageBlock, type PageContent } from "./page-text";
 
 /** Recipes and instructions are only useful whole. */
 const MAX_WHOLE_CHARS = 4_000;
@@ -117,7 +117,7 @@ function instructions(
 
 /** The short lines with the number that was asked, even inside a link. */
 function answerLines(
-  lines: readonly string[],
+  { lines, headers }: Pick<PageContent, "lines" | "headers">,
   words: readonly string[],
   number: RegExp,
   isTomorrow: boolean,
@@ -134,7 +134,9 @@ function answerLines(
   return found
     .filter(({ score }) => score === best)
     .slice(0, MAX_ANSWER_LINES)
-    .map(({ text }) => ({ kind: "item", text }));
+    .flatMap(({ text }) => [headers.get(text) ?? "", text])
+    .filter((text, index, all) => text && all.indexOf(text) === index)
+    .map((text) => ({ kind: "item", text }));
 }
 
 /** What the page says about the request, copied, or null when it says nothing. */
@@ -145,7 +147,12 @@ export function answerFromPage(
 ): WebPage | null {
   const page = readPage(html);
   const asked = normalize(about);
-  const words = wordsOf(about);
+  // The site of a newspaper does not say "news" in each of its titles.
+  const words = wordsOf(
+    ASKS_NEWS.test(asked)
+      ? asked.replace(/\b(?:noticias?|manchetes?|novidades|ultimas)\b/g, "")
+      : about,
+  );
   const number = ASKS_RAIN.test(asked)
     ? RAIN
     : ASKS_MONEY.test(asked)
@@ -162,7 +169,7 @@ export function answerFromPage(
       : null;
   const lines = number
     ? answerLines(
-        page.lines,
+        page,
         // "Vai chover" is answered with "chuva".
         number === RAIN ? [...words, ...keywords("chuva")] : words,
         number,
@@ -173,6 +180,7 @@ export function answerFromPage(
     blocks = takeWhile(recipe, MAX_WHOLE_CHARS);
   } else if (ASKS_NEWS.test(asked) && page.headlines.length >= MIN_HEADLINES) {
     blocks = page.headlines
+      .filter((text) => !page.title.startsWith(text))
       .slice(0, MAX_HEADLINES)
       .map((text) => ({ kind: "item", text }));
   } else {
