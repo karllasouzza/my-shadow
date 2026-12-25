@@ -2,9 +2,6 @@ import { CatPortrait, type CatMood } from "@/components/cat/cat-portrait";
 import { Text } from "@/components/ui/text";
 import { View } from "react-native";
 
-/** The 3D here shares the phone with the AI model. False keeps still images. */
-const HAS_LIVE_CAT = true;
-
 const CAT_HEIGHT = 88;
 
 /** Free space the end of the message list needs to stay clear of the cat. */
@@ -36,7 +33,7 @@ export function ChatCat({ activity }: { activity: ChatActivity }) {
       pointerEvents="none"
     >
       <View style={{ width: 150 }}>
-        <CatPortrait mood={mood} height={CAT_HEIGHT} animated={HAS_LIVE_CAT} />
+        <CatPortrait mood={mood} height={CAT_HEIGHT} />
       </View>
       <View className="mb-3" accessibilityLiveRegion="polite">
         {label && (

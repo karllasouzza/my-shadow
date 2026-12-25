@@ -63,41 +63,40 @@ export type CatMood = keyof typeof MOODS;
 interface CatPortraitProps {
   mood: CatMood;
   height: number;
-  /** False keeps the still image, for when the phone is too busy. */
-  animated?: boolean;
   /** Over all the screens, and in none of them. */
   isFloating?: boolean;
 }
 
 /**
- * The cat up close, as wide as its parent, for conversations: the face shows
- * who is speaking. It is cut at the bottom, so something must stand in front.
+ * The 3D cat up close, as wide as its parent, for conversations: the face shows
+ * who is speaking. The still image is only for phones that cannot draw it, or
+ * where the person asked for less motion. It is cut at the bottom, so something must stand in front.
  */
 export function CatPortrait({
   mood,
   height,
-  animated = true,
   isFloating = false,
 }: CatPortraitProps) {
   const { look } = useValue(getCat);
-  const [isMoving, setIsMoving] = useState(false);
+  const [isStill, setIsStill] = useState(false);
   const { image, state, camera } = MOODS[mood];
   const Canvas = isFloating ? FloatingCatCanvas : CatCanvas;
 
   return (
     <View style={{ width: "100%", height }}>
-      <Image
-        {...CAT_IMAGE_CACHE}
-        source={CAT_IMAGES[look][image]}
-        style={{ width: "100%", height: "100%", opacity: isMoving ? 0 : 1 }}
-        contentFit="cover"
-      />
-      {animated && (
+      {isStill ? (
+        <Image
+          {...CAT_IMAGE_CACHE}
+          source={CAT_IMAGES[look][image]}
+          style={{ width: "100%", height: "100%" }}
+          contentFit="cover"
+        />
+      ) : (
         <Canvas
           state={state}
           look={look}
           camera={camera}
-          onVisibleChange={setIsMoving}
+          onUnavailable={() => setIsStill(true)}
         />
       )}
     </View>

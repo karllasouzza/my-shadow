@@ -69,7 +69,7 @@ export function Stage({
             <WindowLight />
           </View>
           <View style={{ marginBottom: -hidden }}>
-            <CatFigure pose={pose} height={catHeight} look={look} animated />
+            <CatFigure pose={pose} height={catHeight} look={look} />
           </View>
         </View>
 
