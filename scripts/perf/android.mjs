@@ -26,6 +26,8 @@ const { values: options } = parseArgs({
     model: { type: "string" },
     voice: { type: "boolean" },
     stories: { type: "boolean" },
+    // Minutes of stories with the real microphone and loudspeaker
+    over: { type: "string" },
     // Another name on the phone, to keep the model that is already there
     as: { type: "string", default: "model" },
     // Puts the model in the test app, ready for the chat
@@ -94,7 +96,7 @@ async function run(step, onEvent) {
   );
   const timeout = setTimeout(() => log.kill(), STEP_TIMEOUT_MS);
   try {
-    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}&folder=${encodeURIComponent(PHONE_FOLDER)}&cat=${options.cat ? 1 : 0}&recordings=${recordings}`;
+    const link = `myshadowperf://perf?step=${step}&model=${encodeURIComponent(PHONE_MODEL)}&folder=${encodeURIComponent(PHONE_FOLDER)}&cat=${options.cat ? 1 : 0}&recordings=${recordings}&minutes=${options.over ?? ""}`;
     shell(`am start -a android.intent.action.VIEW -d '${link}' ${PACKAGE}`);
     for await (const line of createInterface({ input: log.stdout })) {
       const json = line.match(/PERF (\{.*\})/)?.[1];
@@ -158,6 +160,10 @@ if (options.import) {
 }
 if (options.stories) {
   await run("stories", (event) => console.log(JSON.stringify(event)));
+  process.exit();
+}
+if (options.over) {
+  await run("over", (event) => console.log(JSON.stringify(event)));
   process.exit();
 }
 if (options.voice) {

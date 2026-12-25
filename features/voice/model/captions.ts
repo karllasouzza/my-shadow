@@ -24,6 +24,8 @@ export class Captions {
   private starts: number[] = [];
   private position = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Shows the next line, when the piece being said has one. */
+  private advance: (() => void) | null = null;
 
   constructor(private readonly onChange: (caption: Caption) => void) {}
 
@@ -42,9 +44,22 @@ export class Captions {
     this.moveTo(first, this.starts[0] ?? this.lines.length);
   }
 
+  /** The voice is on hold, so the line stays. */
+  hold(): void {
+    clearTimeout(this.timer);
+  }
+
+  resume(): void {
+    this.hold();
+    if (!this.advance) return;
+    const letters = this.lines[this.position].length;
+    this.timer = setTimeout(this.advance, letters * MS_PER_LETTER);
+  }
+
   /** Forgets everything, for a new answer. */
   reset(): void {
-    clearTimeout(this.timer);
+    this.hold();
+    this.advance = null;
     this.lines = [];
     this.starts = [];
     this.position = 0;
@@ -52,20 +67,18 @@ export class Captions {
 
   /** The voice ended, and the last two lines stay. */
   finish(): void {
-    clearTimeout(this.timer);
+    this.hold();
+    this.advance = null;
     this.position = Math.max(0, this.lines.length - 2);
     this.show();
   }
 
   private moveTo(position: number, end: number): void {
-    clearTimeout(this.timer);
     this.position = position;
     this.show();
-    if (position + 1 >= end) return;
-    this.timer = setTimeout(
-      () => this.moveTo(position + 1, end),
-      this.lines[position].length * MS_PER_LETTER,
-    );
+    this.advance =
+      position + 1 < end ? () => this.moveTo(position + 1, end) : null;
+    this.resume();
   }
 
   private show(): void {

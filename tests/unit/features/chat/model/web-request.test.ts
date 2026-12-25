@@ -16,6 +16,10 @@ test.each([
   ["quanto está o dólar", "quanto está o dólar"],
   ["Vai chover amanhã em São Paulo?", "Vai chover amanhã em São Paulo"],
   ["Pesquisa isso na internet", ""],
+  // The voice missed "pesquisa" on the phone.
+  ["Na internet, uma receita de pão de queijo.", "receita de pão de queijo"],
+  ["na internet o preço do arroz e do feijão", "o preço do arroz e do feijão"],
+  ["Na internet, como fazer um bolo", "como fazer um bolo"],
 ])("pesquisa: %s", (text, query) => {
   expect(webQuery(text)).toBe(query);
 });
@@ -26,6 +30,12 @@ test.each([
   "Minha pesquisa da faculdade está atrasada",
   "A pesquisa mostra que dormir é bom",
   "Trabalho no Google",
+  "Na internet vi uma coisa ruim",
+  "Na internet, um cara brigou com a Ana",
+  "Na internet todo mundo parece feliz",
+  "Na internet, uma receita de bolo me deixou triste",
+  "Na internet o vídeo da Ana viralizou",
+  "Na internet, fotos da minha filha",
   "Olha o que vi na internet",
   "Recebi notícias da minha mãe",
   "O que aconteceu hoje no trabalho foi horrível",

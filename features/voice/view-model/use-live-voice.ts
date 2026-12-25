@@ -23,7 +23,10 @@ import {
   toWritingMessages,
 } from "@/features/voice/model/voice-messages";
 import { keepStory, lastStory } from "@/features/voice/service/keep-story";
-import { createEars } from "@/features/voice/service/microphone";
+import {
+  createEars,
+  openMicrophone,
+} from "@/features/voice/service/microphone";
 import {
   askForMicrophone,
   setRecordingMode,
@@ -38,7 +41,12 @@ import {
   loadVoiceModels,
   type MissingModel,
 } from "@/features/voice/service/voice-models";
-import { releaseSpeech } from "@/shared/ai/speech";
+import {
+  cancelsEcho,
+  holdSpeaking,
+  releaseSpeech,
+  resumeSpeaking,
+} from "@/shared/ai/speech";
 import { getTextEngine, voiceCacheId } from "@/shared/ai/text-generation";
 import { recall } from "@/shared/memory";
 import {
@@ -93,6 +101,11 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
 
   const [state, setState] = useState<VoiceState | null>(null);
   const [blocker, setBlocker] = useState<VoiceBlocker | null>(null);
+  /** Whether talking over the cat interrupts her. */
+  const [canTalkOver, setCanTalkOver] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const isMutedRef = useRef(false);
+  const earsRef = useRef<ReturnType<typeof createEars> | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** Shows who to call while the last answer was help. */
   const [helpRisk, setHelpRisk] = useState<Risk | null>(null);
@@ -221,7 +234,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       if (written.trim()) {
         const { documentIds, problem } = keep(written.trim());
         // Where the answer came from is only for reading
-        const ending = action?.ending ?? "";
+        const ending = action?.ending?.(written) ?? "";
         addMessage(id, {
           ...createChatMessage(
             "assistant",
@@ -263,16 +276,18 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         },
       );
 
+      const hearsOnlyPerson = cancelsEcho();
+      setCanTalkOver(hearsOnlyPerson);
       const speaker = createSpeaker(() => sessionRef.current?.pause());
       const ears = createEars(
         transcribeTurn,
         (value) => level.set(value),
-        undefined,
+        (onFrame) => openMicrophone(onFrame, hearsOnlyPerson),
         isTurnFinished,
       );
+      earsRef.current = ears;
       const session = new LiveVoiceSession({
         listen: async (options) => {
-          speaker.rest();
           await setRecordingMode(true);
           // Whisper is too slow to follow the person
           return ears.listen(
@@ -282,13 +297,21 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
           );
         },
         transcribe: ears.understand,
-        reply,
+        reply: (...request) => {
+          speaker.rest();
+          return reply(...request);
+        },
         prepareSpeech: speaker.prepare,
         speak: async (sentence) => {
           await setRecordingMode(false);
           await speaker.speak(sentence);
         },
         stopSpeaking: speaker.stop,
+        holdSpeaking,
+        resumeSpeaking,
+        pauseMicrophone: (isPaused) =>
+          ears.setMuted(isPaused || isMutedRef.current),
+        overlap: hearsOnlyPerson,
         onChange: (next) => {
           if (active) setState(next);
         },
@@ -319,7 +342,9 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   // The microphone never stays open while the app is out of sight.
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "background") sessionRef.current?.pause();
+      const session = sessionRef.current;
+      // Paused by the person, the microphone is already off
+      if (status === "background" && !session?.canGoOn) session?.pause();
     });
     return () => subscription.remove();
   }, []);
@@ -338,7 +363,11 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
     return () => subscription.remove();
   }, [blocker, retry]);
 
-  const awake = state !== null && state.phase !== "paused";
+  // Waiting with the microphone off, the screen may turn off and pause it all
+  const awake =
+    state !== null &&
+    state.phase !== "paused" &&
+    !(isMuted && state.phase === "listening");
   useEffect(() => {
     if (!awake) return;
     // Failing here only lets the screen turn off by itself.
@@ -351,12 +380,20 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
   return {
     state,
     blocker,
+    canTalkOver,
     helpRisk,
+    isMuted,
     level,
     getConversationId: useCallback(() => conversationRef.current, []),
-    resume: useCallback(() => sessionRef.current?.start(), []),
-    pause: useCallback(() => sessionRef.current?.pause(), []),
+    resume: useCallback(() => sessionRef.current?.resume(), []),
+    pause: useCallback(() => sessionRef.current?.suspend(), []),
     interrupt: useCallback(() => sessionRef.current?.interrupt(), []),
+    setMuted: useCallback((value: boolean) => {
+      const isPaused = sessionRef.current?.getState().phase === "paused";
+      isMutedRef.current = value;
+      earsRef.current?.setMuted(value || isPaused);
+      setIsMuted(value);
+    }, []),
     finishTurn: useCallback(() => sessionRef.current?.finishTurn(), []),
     retry,
   };
