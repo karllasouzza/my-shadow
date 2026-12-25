@@ -319,7 +319,8 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       const draft = draftsRef.current?.take(text);
       const isLong = isStory || isWriting;
       if (!draft || !speakerRef.current?.isRehearsed()) {
-        offerOpener(isLong ? "question" : openerKind(text), onWait);
+        const letters = history.reduce((sum, m) => sum + m.content.length, 0);
+        offerOpener(isLong ? "work" : openerKind(text, letters), onWait);
       }
 
       /** The app saves what it asked the model to write. */
@@ -384,32 +385,6 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
         : { success: false, message: NOTICES.reply };
     },
     [addMessage, converse, create, getMessages, offerOpener],
-  );
-
-  /** Reads what was said so far, so that less is left for the end. */
-  const isReadingRef = useRef(false);
-  const readAhead = useCallback(
-    (text: string) => {
-      // The next words come with everything that was said before
-      if (isReadingRef.current || getTextEngine().getState().isGenerating) {
-        return;
-      }
-      isReadingRef.current = true;
-      const id = conversationRef.current;
-      const history = id ? getMessages(id) : [];
-      getTextEngine()
-        .prepareConversation(
-          toOpening([...history, createChatMessage("user", text)], question),
-          {
-            conversationId: id ? voiceCacheId(id) : undefined,
-            enableThinking: false,
-          },
-        )
-        // It is read with the answer
-        .catch(() => {})
-        .finally(() => (isReadingRef.current = false));
-    },
-    [getMessages, question],
   );
 
   /** Begins to answer in silence, when it can be thrown away with no trace. */
@@ -482,13 +457,12 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
           speaker.rest();
           return reply(...request);
         },
-        readAhead,
         draftReply,
         dropDraft: () => draftsRef.current?.discard(),
         prepareSpeech: speaker.prepare,
-        speak: async (sentence) => {
+        speak: async (sentence, onStart) => {
           await setRecordingMode(false);
-          await speaker.speak(sentence);
+          await speaker.speak(sentence, onStart);
         },
         stopSpeaking: speaker.stop,
         holdSpeaking,
@@ -530,7 +504,7 @@ export function useLiveVoice({ conversationId, question }: LiveVoiceOptions) {
       sessionRef.current = null;
       void releaseSpeech();
     };
-  }, [attempt, draftReply, getMessages, level, question, readAhead, reply]);
+  }, [attempt, draftReply, getMessages, level, question, reply]);
 
   // The microphone never stays open while the app is out of sight.
   useEffect(() => {

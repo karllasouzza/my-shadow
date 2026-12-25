@@ -119,7 +119,8 @@ mock.module("@/features/voice/service/speaker", () => ({
       isRehearsed: () => isRehearsed,
       record: async () => {},
       isRecorded: (sentence: string) => recorded.includes(sentence),
-      async speak(sentence: string) {
+      async speak(sentence: string, onStart: (spokenMs: number) => void) {
+        onStart(1);
         spoken.push(sentence);
         if (holdSpeech) await new Promise<void>((r) => (releaseSentence = r));
       },
@@ -395,27 +396,27 @@ describe("use-live-voice", () => {
   });
 
   it("abre com um som pronto, que não fica na conversa", async () => {
-    recorded = ["Hum…"];
+    recorded = ["Estou pensando…"];
     const screen = await start();
     await talk("Hoje foi um dia longo.");
-    expect(spoken).toEqual(["Hum…", "Olá"]);
+    expect(spoken).toEqual(["Estou pensando…", "Olá"]);
     expect(voice.state?.reply).toBe("Olá");
     expect(saved.at(-1)?.content).toBe("Olá");
     act(() => screen.unmount());
   });
 
   it("abre a pesquisa dizendo que vai procurar", async () => {
-    recorded = ["Vou procurar…"];
+    recorded = ["Estou pesquisando isso…"];
     isSearching = true;
     action = { kind: "answer", text: "Achei três receitas." };
     const screen = await start();
     await talk("Pesquisa uma receita.");
-    expect(spoken).toEqual(["Vou procurar…", "Achei três receitas."]);
+    expect(spoken).toEqual(["Estou pesquisando isso…", "Achei três receitas."]);
     act(() => screen.unmount());
   });
 
   it("não usa abertura com a resposta pronta nem em perigo", async () => {
-    recorded = ["Hum…"];
+    recorded = ["Estou pensando…"];
     isRehearsed = true;
     const screen = await start();
     act(() => ears.onPause!("Hoje foi um dia longo."));
@@ -424,7 +425,7 @@ describe("use-live-voice", () => {
     expect(spoken).toEqual(["Olá"]);
     isRehearsed = false;
     await talk("Não quero mais viver.");
-    expect(spoken).not.toContain("Hum…");
+    expect(spoken).not.toContain("Estou pensando…");
     act(() => screen.unmount());
   });
 

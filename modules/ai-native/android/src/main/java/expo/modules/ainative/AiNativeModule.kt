@@ -25,6 +25,7 @@ class AiNativeModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("AiNative")
+    Events("onSoundStart")
 
     Function("getAvailableMemory") { readAvailableMemory(File("/proc/meminfo")) }
     Function("getCpuMaxFrequencies") { readCpuMaxFrequencies(File("/sys/devices/system/cpu")) }
@@ -51,7 +52,9 @@ class AiNativeModule : Module() {
     }
     Function("dropSound") { id: Int -> speech.dropSound(id) }
     AsyncFunction("play") Coroutine { id: Int, isFirst: Boolean ->
-      speech.play(id, isFirst)
+      speech.play(id, isFirst) { spokenMs ->
+        sendEvent("onSoundStart", mapOf("sound" to id, "spokenMs" to spokenMs))
+      }
     }
     Function("stopSpeaking") { speech.stopSpeaking() }
     Function("holdSpeaking") { speech.isHeld = true }

@@ -241,7 +241,9 @@ export function LiveVoiceScreen() {
           action: null,
         };
 
-  const hasText = !blocker && !!(state?.heard || state?.reply);
+  /** The opener is said before there is any answer. */
+  const hasCaption = !!state?.reply || !!state?.caption.some(Boolean);
+  const hasText = !blocker && !!(state?.heard || hasCaption);
 
   return (
     <View
@@ -320,7 +322,7 @@ export function LiveVoiceScreen() {
                   {`Você: ${state.heard}`}
                 </Text>
               ) : null}
-              {state?.reply ? (
+              {state && hasCaption ? (
                 isReplyWhole ? (
                   <Text className="text-center text-xl leading-8 text-white">
                     {state.reply}

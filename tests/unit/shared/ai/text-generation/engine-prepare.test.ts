@@ -224,18 +224,6 @@ describe("engine", () => {
     await engine.unloadModel();
   });
 
-  it("lê o que a pessoa já disse enquanto ela ainda fala", async () => {
-    const engine = await loadEngine();
-    const reading = engine.prepareConversation([question], {
-      conversationId: "a",
-    });
-    await Bun.sleep(5);
-    expect(preparations()).toHaveLength(1);
-    expect(preparations()[0]).toMatchObject({ messages: [question] });
-    await engine.unloadModel();
-    await reading;
-  });
-
   it("não lê a conversa enquanto o chat responde", async () => {
     const engine = await loadEngine();
     const answer = engine.generate([question], { conversationId: "a" });

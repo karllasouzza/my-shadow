@@ -53,7 +53,8 @@ function setup({ hasOverlap = true, isSlow = false } = {}) {
       onText("Primeira frase aqui. E a segunda aqui.");
       return { success: true };
     },
-    speak: (sentence) => {
+    speak: (sentence, onStart) => {
+      onStart(1);
       at.spoken.push(sentence);
       return new Promise((resolve) => (at.endSentence = resolve));
     },
