@@ -504,6 +504,54 @@ describe("live-voice-session", () => {
     session.pause();
   });
 
+  it.each(["said", "failed", "cut"] as const)(
+    "mantém a pausa e o microfone fechado ao terminar a fala da pausa (%s)",
+    async (result) => {
+      let muted = false;
+      const { session } = setup([], {
+        overlap: false,
+        pauseMicrophone: (value) => (muted = value),
+        speak: async (_, onStart) => {
+          onStart(1);
+          if (result === "failed") throw new Error("no sound");
+        },
+      });
+      session.start();
+      const told = session.nudge("Estou aqui.", () => {});
+      if (result === "cut") session.pause();
+      else session.suspend();
+      expect(await told).toBe(result);
+      expect(session.getState().phase).toBe("paused");
+      expect(muted).toBe(true);
+      expect(session.canGoOn).toBe(result !== "cut");
+
+      if (result === "cut") session.start();
+      else session.resume();
+      expect(muted).toBe(false);
+      expect(session.getState().phase).toBe("listening");
+      session.pause();
+    },
+  );
+
+  it("o fim da fala interrompida não muda a abertura de uma nova chamada", async () => {
+    const opening = Promise.withResolvers<void>();
+    const { session } = setup([], {
+      speak: async (sentence) => {
+        if (sentence === "Bom dia.") await opening.promise;
+      },
+    });
+    session.start();
+    const told = session.nudge("Estou aqui.", () => {});
+    session.pause();
+    session.start("Bom dia.");
+    expect(await told).toBe("cut");
+    expect(session.getState().phase).toBe("speaking");
+    session.suspend();
+    expect(session.canGoOn).toBe(true);
+    opening.resolve();
+    session.pause();
+  });
+
   it("não conta como dita a fala que ficou sem som", async () => {
     const { session } = setup([], {
       speak: async () => {
