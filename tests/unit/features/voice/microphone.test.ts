@@ -402,9 +402,9 @@ describe("microphone", () => {
             at.openings.push(() => resolve(() => void at.closed++));
           }),
       );
-      const listen = () =>
+      const listen = (signal = run.signal) =>
         ears.listen({
-          signal: run.signal,
+          signal,
           finish: new AbortController().signal,
           onSpeechStart() {},
           onNoise() {},
@@ -438,6 +438,36 @@ describe("microphone", () => {
       expect([at.openings.length, at.closed]).toEqual([2, 2]);
       run.abort();
     });
+
+    it.each([true, false])(
+      "a escuta cancelada não descarta o áudio da próxima",
+      async (opened) => {
+        const { at, run, ears, listen } = setup();
+        const first = listen();
+        const previous = at.frame;
+        if (opened) {
+          at.openings[0]();
+          await settled();
+        }
+        ears.setMuted(true);
+        run.abort();
+        ears.setMuted(false);
+        const next = new AbortController();
+        const second = listen(next.signal);
+        previous(new Int16Array(FRAME).fill(9000));
+        if (!opened) at.openings[0]();
+        await first;
+        await settled();
+        expect(at.openings).toHaveLength(2);
+        at.openings[1]();
+        await settled();
+        say(at, 5);
+        ears.setMuted(true);
+        next.abort();
+        expect((await second)?.length).toBe(5 * FRAME);
+        expect(at.closed).toBe(2);
+      },
+    );
 
     it("não fica gravando quando é desligado enquanto abre (INT-12)", async () => {
       const { at, run, ears, listen } = setup();

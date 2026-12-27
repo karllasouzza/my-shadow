@@ -110,13 +110,14 @@ export function createEars(
   };
   const open = async (signal: AbortSignal) => {
     const isWanted = () => !isMuted && !signal.aborted;
-    if (isOpening) return;
+    if (isOpening || !isWanted()) return;
     isOpening = true;
     try {
       // Muting and unmuting again can happen while it opens
       while (!closeAudio && isWanted()) {
         between = [];
         const stop = await openAudio((frame) => {
+          if (signal.aborted) return;
           if (receive) receive(frame);
           else between = [...between, frame].slice(-LEAD_IN_FRAMES);
         });
@@ -125,6 +126,8 @@ export function createEars(
       }
     } finally {
       isOpening = false;
+      // A new call may have tried to open while the old one was stopping.
+      if (signal.aborted) current?.unmute();
     }
     // The conversation can also stop between two turns
     signal.addEventListener("abort", close, { once: true });
@@ -141,6 +144,7 @@ export function createEars(
     onResume,
     keepOpen,
   }: ListenOptions): Promise<Int16Array | null> {
+    if (signal.aborted) return null;
     const detector = new TurnDetector(roomNoise);
     let frames: Int16Array[] = [];
     let talking = false;
@@ -271,12 +275,15 @@ export function createEars(
     } finally {
       signal.removeEventListener("abort", onAbort);
       finish.removeEventListener("abort", onFinish);
-      receive = null;
-      current = null;
-      if (!keepOpen || signal.aborted) closeWith(signal);
-      onLevel(0);
-      if (!paused && guess) (guess as Guess).isWhole = false;
-      roomNoise = detector.roomNoise;
+      // A restart can replace this listener before its abort settles.
+      if (current?.mute === onFinish) {
+        receive = null;
+        current = null;
+        if (!keepOpen || signal.aborted) closeWith(signal);
+        onLevel(0);
+        if (!paused && guess) (guess as Guess).isWhole = false;
+        roomNoise = detector.roomNoise;
+      }
     }
   }
 
