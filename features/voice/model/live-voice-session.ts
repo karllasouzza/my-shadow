@@ -135,8 +135,8 @@ export class LiveVoiceSession {
   private run: AbortController | null = null;
   private turn: AbortController | null = null;
   private finish: AbortController | null = null;
-  /** The cat is answering or saying the opening. */
-  private isTalking = false;
+  /** Whether the session must undo its mute when listening starts again. */
+  private isMicrophonePaused = false;
   /** When the last turn of the person ended. */
   private turnEnd = 0;
   /** Some of the answer was already heard, besides the opener. */
@@ -156,6 +156,15 @@ export class LiveVoiceSession {
 
   constructor(private readonly deps: VoiceSessionDeps) {}
 
+  private get isTalking(): boolean {
+    return this.turn !== null;
+  }
+
+  private pauseMicrophone(value: boolean): void {
+    this.isMicrophonePaused = value;
+    this.deps.pauseMicrophone(value);
+  }
+
   getState(): VoiceState {
     return this.state;
   }
@@ -170,6 +179,7 @@ export class LiveVoiceSession {
     if (this.run) return;
     const run = new AbortController();
     this.run = run;
+    if (this.isMicrophonePaused) this.pauseMicrophone(false);
     void this.loop(run.signal, opening, notice, onOpen);
   }
 
@@ -178,18 +188,21 @@ export class LiveVoiceSession {
    * closes meanwhile.
    */
   async nudge(text: string, onStart: () => void): Promise<Told> {
-    if (!this.run || this.isTalking || this.state.phase !== "listening") {
+    const run = this.run;
+    if (!run || this.isTalking || this.state.phase !== "listening") {
       return "failed";
     }
-    const { overlap, pauseMicrophone } = this.deps;
-    if (!overlap) pauseMicrophone(true);
+    const { overlap } = this.deps;
+    if (!overlap) this.pauseMicrophone(true);
     const nudging = this.tell(text, onStart);
+    if (this.run !== run) return nudging;
     this.nudging = nudging;
     const told = await nudging;
+    if (this.run !== run) return told;
     this.nudging = null;
-    if (!overlap) {
-      pauseMicrophone(false);
-      if (this.run) this.update({ phase: "listening" });
+    if (!overlap && !this.isSuspended) {
+      this.pauseMicrophone(false);
+      if (this.run === run) this.update({ phase: "listening" });
     }
     return told;
   }
@@ -203,7 +216,7 @@ export class LiveVoiceSession {
     if (!this.isTalking || this.isHeld) return this.pause(notice);
     this.isSuspended = true;
     this.hold();
-    this.deps.pauseMicrophone(true);
+    this.pauseMicrophone(true);
     this.update({ phase: "paused", notice });
   }
 
@@ -211,7 +224,7 @@ export class LiveVoiceSession {
   resume(): void {
     // Without `overlap` it opens only when she ends what she was bringing up
     const isAlone = this.deps.overlap || !this.nudging;
-    if (isAlone || !this.isSuspended) this.deps.pauseMicrophone(false);
+    if (isAlone || !this.isSuspended) this.pauseMicrophone(false);
     if (!this.isSuspended) return this.start();
     this.isSuspended = false;
     this.unhold();
@@ -242,8 +255,10 @@ export class LiveVoiceSession {
     this.isSuspended = false;
     this.run.abort();
     this.run = null;
+    this.nudging = null;
     this.deps.dropDraft?.();
     this.interrupt();
+    this.turn = null;
     this.update({ phase: "paused", notice });
   }
 
@@ -318,7 +333,6 @@ export class LiveVoiceSession {
   private async tell(text: string, onStart?: () => void): Promise<Told> {
     const turn = new AbortController();
     this.turn = turn;
-    this.isTalking = true;
     this.hasAnswered = true;
     this.showTalk("speaking", { reply: text, notice: null });
     this.captions.reset();
@@ -353,8 +367,8 @@ export class LiveVoiceSession {
   }
 
   private finishTalk(turn: AbortController): void {
-    if (this.turn === turn) this.turn = null;
-    this.isTalking = false;
+    if (this.turn !== turn) return;
+    this.turn = null;
     if (this.isHeld) {
       // The person is still talking, now in their own turn
       this.isHeld = false;
@@ -500,7 +514,6 @@ export class LiveVoiceSession {
   private async answer(text: string): Promise<string | null> {
     const turn = new AbortController();
     this.turn = turn;
-    this.isTalking = true;
     this.hasAnswered = false;
     this.showTalk("thinking", { heard: text, reply: "", caption: ["", ""] });
     this.captions.reset();
